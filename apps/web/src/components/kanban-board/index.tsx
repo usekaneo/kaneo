@@ -1,6 +1,4 @@
-import { invalidateMyWork } from "@/lib/invalidate-my-work";
 import { markBoardCacheChanged } from "@/lib/board-cache-version";
-import { selectReorderBoard } from "./select-reorder-board";
 import {
   DndContext,
   type DragEndEvent,
@@ -16,53 +14,75 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
-import { useMutation } from "@tanstack/react-query";
-import reorderTasks, { type TaskReorder } from "@/fetchers/task/reorder-tasks";
+import { MAX_REORDER_TASKS } from "@/lib/task-reorder-limits";
+import type { SortField } from "@/lib/sort-tasks";
 import { toast } from "@/lib/toast";
+import {
+  type BoardColumn,
+  type BoardTask,
+  boardTaskProject,
+  findBoardTask,
+} from "@/lib/board-task";
+import { useBulkSelectionEnabled } from "@/hooks/use-bulk-selection-enabled";
+import { useSortFieldLabels } from "@/components/project/display/use-sort-field-labels";
 import { useTranslation } from "react-i18next";
-import { rollbackBoardReorder } from "./apply-reorder";
+import { canReplayMove, captureBoardMove } from "./can-replay-move";
+import { columnKey, duplicateStatuses } from "./column-key";
 import { boardCollisionDetection } from "./board-collision-detection";
 import { findTaskColumn } from "./drag-preview/find-task-column";
 import { moveBoardTask } from "./move-task";
 import { useDragPreview } from "./drag-preview/use-drag-preview";
 import { useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
+import { useReorderTasks } from "@/hooks/mutations/task/use-reorder-tasks";
 import { useTaskViewShortcuts } from "@/components/project/task-view-keys/use-task-view-shortcuts";
 import { useProjectBackground } from "@/hooks/use-project-background";
 import { cn } from "@/lib/cn";
 import { EASE_OUT_CSS } from "@/lib/motion";
 import { useBackgroundStore } from "@/store/background";
 import useBulkSelectionStore from "@/store/bulk-selection";
-import useProjectStore from "@/store/project";
 import type { ProjectWithTasks } from "@/types/project";
+import type Task from "@/types/task";
 import BulkToolbar from "../bulk-selection/bulk-toolbar";
 import Column from "./column";
 import TaskCardContent from "./task-card/task-card-content";
-import { useBoardMoveQueue } from "./use-board-move-queue";
+import { type BoardMove, useBoardMoveQueue } from "./use-board-move-queue";
 import { previewBoardMoves } from "./preview-board-moves";
 
 type KanbanBoardProps = {
   project: ProjectWithTasks;
+  completeProject?: ProjectWithTasks;
+  projectTasks?: (tasks: Task[]) => Task[];
   disableDragDrop?: boolean;
   disableCollectionActions?: boolean;
-  sortedByNumber?: boolean;
-  sortedByPriority?: boolean;
+  disableTaskCreation?: boolean;
+  disableBulkActions?: boolean;
+  /** Columns keep the server order; a drop only changes the column. */
+  automaticSort?: SortField;
+  /**
+   * Cross-project boards cannot reorder, so a drop or keyboard move only
+   * changes the task's status. When set, moves never reach the reorder request.
+   */
+  onTaskStatusChange?: (task: BoardTask, column: BoardColumn) => void;
 };
 
 function KanbanBoard({
   project,
+  completeProject = project,
+  projectTasks,
   disableDragDrop = false,
   disableCollectionActions = false,
-  sortedByNumber = false,
-  sortedByPriority = false,
+  disableTaskCreation = false,
+  disableBulkActions = false,
+  automaticSort,
+  onTaskStatusChange,
 }: KanbanBoardProps) {
-  const isAutomaticallySorted = sortedByNumber || sortedByPriority;
+  const isAutomaticallySorted = automaticSort !== undefined;
   const queryClient = useQueryClient();
   const isFetching =
     useIsFetching({ queryKey: ["tasks", project.id], exact: true }) > 0;
   const isLoadingPages =
     isFetching && queryClient.getQueryData(["tasks", project.id]) === undefined;
-  const { project: storedProject, setProject } = useProjectStore();
   const setAvailableTasks = useBulkSelectionStore(
     (state) => state.setAvailableTasks,
   );
@@ -70,45 +90,14 @@ function KanbanBoard({
   const [activeIsFinal, setActiveIsFinal] = useState<boolean | undefined>();
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
   const [sortHintColumnId, setSortHintColumnId] = useState<string | null>(null);
+  const [disableDropAnimation, setDisableDropAnimation] = useState(false);
+  const [optimisticMove, setOptimisticMove] = useState<{
+    base: ProjectWithTasks;
+    move: BoardMove;
+  } | null>(null);
   const { t } = useTranslation();
-  const { mutate: reorder, isPending: isReordering } = useMutation({
-    mutationFn: ({
-      previousBoard: _previousBoard,
-      ...request
-    }: TaskReorder & { previousBoard: ProjectWithTasks }) =>
-      reorderTasks(request),
-    onMutate: (variables) => ({ previousBoard: variables.previousBoard }),
-    onSuccess: (_result, variables) => {
-      if (variables.tasks.some((task) => task.status !== undefined)) {
-        invalidateMyWork(queryClient);
-        void queryClient.invalidateQueries({ queryKey: ["projects"] });
-      }
-      void queryClient.invalidateQueries({
-        queryKey: ["tasks", variables.projectId],
-      });
-      for (const task of variables.tasks)
-        void queryClient.invalidateQueries({ queryKey: ["task", task.id] });
-    },
-    onError: (_error, variables, context) => {
-      const previous = context?.previousBoard;
-      if (previous) {
-        const current = queryClient.getQueryData<ProjectWithTasks>([
-          "tasks",
-          variables.projectId,
-        ]);
-        const restored = current
-          ? rollbackBoardReorder(current, previous, variables.tasks)
-          : null;
-        if (restored) {
-          queryClient.setQueryData(["tasks", variables.projectId], restored);
-          if (useProjectStore.getState().project?.id === variables.projectId)
-            setProject(restored);
-        }
-      }
-      toast.error(t("tasks:board.reorderFailed"));
-      void queryClient.invalidateQueries({ queryKey: ["tasks", project.id] });
-    },
-  });
+  const sortFieldLabels = useSortFieldLabels();
+  const { mutate: reorder, isPending: isReordering } = useReorderTasks();
   const background = useProjectBackground({
     backgroundVersion: project.backgroundVersion,
     projectId: project.id,
@@ -137,6 +126,8 @@ function KanbanBoard({
     clearFocus();
   }, [clearFocus]);
 
+  useBulkSelectionEnabled(!disableBulkActions);
+
   const sensors = useSensors(
     useSensor(MouseSensor, {
       activationConstraint: { distance: disableDragDrop ? 999999 : 8 },
@@ -164,6 +155,7 @@ function KanbanBoard({
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveId(event.active.id);
+    setDisableDropAnimation(false);
     const isFinal = event.active.data?.current?.isFinalColumn;
     setActiveIsFinal(typeof isFinal === "boolean" ? isFinal : undefined);
   };
@@ -175,7 +167,9 @@ function KanbanBoard({
   };
 
   const handleDragOver = ({ active, over }: DragOverEvent) => {
-    if (!over || disableDragDrop) {
+    const destination =
+      over && findTaskColumn(queuedProject, over.id.toString());
+    if (!over || !destination || disableDragDrop) {
       setSortHintColumnId(null);
       dragPreview.clear();
       return;
@@ -184,29 +178,36 @@ function KanbanBoard({
       dragPreview.hover(active, over);
       return;
     }
-    setSortHintColumnId(
-      findTaskColumn(queuedProject, over.id.toString())?.id ?? null,
-    );
+    setSortHintColumnId(columnKey(destination));
   };
 
+  const onCancel = () => toast.error(t("tasks:board.reorderFailed"));
   const commitMove = (
-    activeId: string,
-    overId: string,
+    queued: BoardMove,
     onSettled: (failed?: boolean) => void,
-    insertAfterTarget?: boolean,
   ) => {
+    const { activeId, overId, insertAfterTarget } = queued;
     if (!project?.columns || disableDragDrop) {
       onSettled();
       return;
     }
-    const canonical = selectReorderBoard(
-      project.id,
-      activeId,
-      queryClient.getQueryData<ProjectWithTasks>(["tasks", project.id]),
-      storedProject,
-    );
-    if (!canonical) {
+    if (onTaskStatusChange) {
+      const task = findBoardTask(project, String(activeId));
+      const target = findTaskColumn(project, overId);
+      if (task && target && target.slug !== task.status)
+        onTaskStatusChange(task, target);
+      // The status change keeps its own optimistic state and rollback, so the
+      // queue does not need to hold the move until the server answers.
       onSettled();
+      return;
+    }
+    const canonical = queryClient.getQueryData<ProjectWithTasks>([
+      "tasks",
+      project.id,
+    ]);
+    if (canonical?.id !== project.id || !canReplayMove(canonical, queued)) {
+      onSettled(true);
+      onCancel();
       return;
     }
 
@@ -218,9 +219,14 @@ function KanbanBoard({
       onSettled();
       return;
     }
+    if (moved.tasks.length > MAX_REORDER_TASKS) {
+      onSettled(true);
+      onCancel();
+      return;
+    }
+    setOptimisticMove({ base: completeProject, move: queued });
     for (const task of moved.tasks)
       markBoardCacheChanged(queryClient, project.id, task.id);
-    setProject(moved.project);
     queryClient.setQueryData(["tasks", project.id], moved.project);
     reorder(
       {
@@ -229,7 +235,12 @@ function KanbanBoard({
         expectedTasks: moved.expectedTasks,
         previousBoard: canonical,
       },
-      { onSettled: (_result, error) => onSettled(Boolean(error)) },
+      {
+        onSettled: (_result, error) => {
+          if (error) setOptimisticMove(null);
+          onSettled(Boolean(error));
+        },
+      },
     );
   };
 
@@ -237,15 +248,41 @@ function KanbanBoard({
     projectId: project.id,
     waiting: isReordering || isFetching,
     disabled: disableDragDrop,
-    onMove: ({ activeId, overId, insertAfterTarget }, onSettled) =>
-      commitMove(activeId, overId, onSettled, insertAfterTarget),
-    onCancel: () => toast.error(t("tasks:board.reorderFailed")),
+    onMove: commitMove,
+    onCancel,
   });
-  const queuedProject = useMemo(
-    () => previewBoardMoves(project, pendingMoves, isAutomaticallySorted),
-    [project, pendingMoves, isAutomaticallySorted],
-  );
+  const queuedProject = useMemo(() => {
+    const moves =
+      optimisticMove?.base === completeProject
+        ? [optimisticMove.move, ...pendingMoves]
+        : pendingMoves;
+    const preview = previewBoardMoves(project, moves, isAutomaticallySorted);
+    if (!moves.length || !projectTasks) return preview;
+    return {
+      ...preview,
+      columns: preview.columns.map((column) => ({
+        ...column,
+        tasks: projectTasks(column.tasks),
+      })),
+    };
+  }, [
+    project,
+    completeProject,
+    optimisticMove,
+    pendingMoves,
+    isAutomaticallySorted,
+    projectTasks,
+  ]);
   const dragPreview = useDragPreview(queuedProject);
+  const ambiguous = useMemo(
+    () => duplicateStatuses(completeProject.columns),
+    [completeProject.columns],
+  );
+  const queueBoardMove = (move: BoardMove) => {
+    const captured = captureBoardMove(queuedProject, move);
+    if (!captured) return onCancel();
+    queueMove(captured);
+  };
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     const activeId = active.id.toString();
@@ -253,9 +290,10 @@ function KanbanBoard({
     const placement = overId
       ? dragPreview.getDropPlacement(activeId, overId)
       : null;
+    setDisableDropAnimation(Boolean(overId));
     resetDrag();
     if (!overId) return;
-    queueMove({
+    queueBoardMove({
       activeId,
       overId: placement?.overId ?? overId,
       insertAfterTarget: placement?.insertAfterTarget,
@@ -267,14 +305,24 @@ function KanbanBoard({
     selection: useBulkSelectionStore,
     getGroups: () =>
       queuedProject.columns.map((column) => ({
-        id: column.id,
+        id: columnKey(column),
         taskIds: column.tasks.map((task) => task.id),
       })),
     project,
+    resolveTaskProject: (taskId) => boardTaskProject(project, taskId),
     enabled: activeId === null,
     canMove: !disableDragDrop,
-    onMove: (activeId, overId) => queueMove({ activeId, overId }),
+    onMove: (activeId, overId, expectedGroupId) =>
+      queueBoardMove({ activeId, overId, expectedGroupId }),
   });
+
+  const completeColumns = useMemo(
+    () =>
+      new Map(
+        completeProject.columns.map((column) => [columnKey(column), column]),
+      ),
+    [completeProject.columns],
+  );
 
   if (!project?.columns) {
     return (
@@ -354,11 +402,17 @@ function KanbanBoard({
           <div className="flex h-full min-w-max gap-4 px-4 py-4 md:px-5">
             {(dragPreview.preview ?? queuedProject).columns.map((column) => (
               <div
-                key={column.id}
+                key={columnKey(column)}
                 className="h-full max-w-96 min-w-[min(20rem,calc(100vw-4.5rem))] shrink-0 flex-1 snap-start"
               >
                 <Column
+                  workspaceId={project.workspaceId}
+                  projectId={project.id}
                   column={column}
+                  archiveTasks={
+                    completeColumns.get(columnKey(column))?.tasks ??
+                    column.tasks
+                  }
                   activeTaskId={
                     activeId !== null &&
                     column.tasks.some((task) => task.id === activeId)
@@ -366,27 +420,30 @@ function KanbanBoard({
                       : null
                   }
                   sortHint={
-                    column.id === sortHintColumnId
+                    columnKey(column) === sortHintColumnId && automaticSort
                       ? t("tasks:kanban.automaticallySortedHint", {
-                          sort: t(
-                            sortedByNumber
-                              ? "tasks:sort.fields.number"
-                              : "tasks:sort.fields.priority",
-                          ),
+                          sort: sortFieldLabels[automaticSort],
                         })
                       : undefined
                   }
-                  disableDragDrop={disableDragDrop}
+                  disableDragDrop={
+                    disableDragDrop || ambiguous.has(column.slug)
+                  }
                   disableSorting={isAutomaticallySorted}
                   disableCollectionActions={disableCollectionActions}
                   animateEntries={!isLoadingPages}
+                  disableTaskCreation={disableTaskCreation}
                 />
               </div>
             ))}
           </div>
         </div>
       </div>
-      <DragOverlay dropAnimation={reduceMotion ? null : dropAnimation}>
+      <DragOverlay
+        dropAnimation={
+          reduceMotion || disableDropAnimation ? null : dropAnimation
+        }
+      >
         {activeTask ? (
           <div className="rotate-1 scale-[1.03] shadow-lg transition-[rotate,scale] duration-150 ease-out starting:rotate-0 starting:scale-100 motion-reduce:transition-none">
             <div className="ring-2 ring-ring/35 rounded-lg">
@@ -401,7 +458,7 @@ function KanbanBoard({
         ) : null}
       </DragOverlay>
 
-      <BulkToolbar />
+      {!disableBulkActions && <BulkToolbar />}
     </DndContext>
   );
 }

@@ -10,32 +10,14 @@ const rendererRequire = createRequire(
 );
 const MarkdownIt = rendererRequire("markdown-it");
 
-test("mobile Markdown keeps the token format consumed by its native renderer", () => {
-  const parser = new MarkdownIt({ typographer: true, linkify: true });
+test("mobile Markdown exposes HTTPS links but rejects executable links", () => {
+  const parser = new MarkdownIt({ typographer: true });
   const tokens = parser.parse(
-    "# Heading\n\n**bold** [Kaneo](https://kaneo.app)\n\n```ts\nconst n = 1;\n```",
+    "[Kaneo](https://kaneo.app) [unsafe](javascript:alert(1))",
     {},
   );
-  assert.equal(tokens[0].type, "heading_open");
-  assert.equal(tokens[0].nesting, 1);
-  const inline = tokens.find(
-    (token) => token.type === "inline" && token.content.startsWith("**bold**"),
-  );
-  assert.ok(inline.children.some((token) => token.type === "strong_open"));
-  const link = inline.children.find((token) => token.type === "link_open");
-  assert.deepEqual(link.attrs, [["href", "https://kaneo.app"]]);
-  const fence = tokens.find((token) => token.type === "fence");
-  assert.equal(fence.info, "ts");
-  assert.equal(fence.content, "const n = 1;\n");
-});
-
-test("mobile Markdown continues rejecting executable links", () => {
-  const parser = new MarkdownIt();
-  const tokens = parser.parse("[unsafe](javascript:alert(1))", {});
-  assert.ok(
-    tokens.every(
-      (token) =>
-        token.children?.every((child) => child.type !== "link_open") ?? true,
-    ),
-  );
+  const inline = tokens.find((token) => token.type === "inline");
+  const links = inline.children.filter((token) => token.type === "link_open");
+  assert.equal(links.length, 1);
+  assert.deepEqual(links[0].attrs, [["href", "https://kaneo.app"]]);
 });

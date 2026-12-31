@@ -1,14 +1,11 @@
 import { type Cell, renderCell, text } from "../render/cell.js";
 import { type Column, renderTable } from "../render/table.js";
+import { taskCount } from "../render/task-format.js";
 import type { Ui } from "../render/ui.js";
 import type { ImportReportJson, ImportTaskReport } from "./import-report.js";
 
-function tasks(count: number): string {
-  return count === 1 ? "1 task" : `${count} tasks`;
-}
-
 function tasksDo(count: number, singular: string, plural: string): string {
-  return `${tasks(count)} ${count === 1 ? singular : plural}`;
+  return `${taskCount(count)} ${count === 1 ? singular : plural}`;
 }
 
 export function renderImportWarnings(
@@ -56,10 +53,10 @@ export function renderImportReport(ui: Ui, report: ImportReportJson): string[] {
   const { theme, glyphs } = ui;
   const project = `${renderCell([text(report.project.name, theme.strong, report.project.url)], ui)} ${theme.muted(glyphs.separator)} ${report.project.key}`;
   const headline = report.dryRun
-    ? `  ${theme.muted(glyphs.dot)} Dry run: ${tasks(report.total)} would be imported into ${project}`
+    ? `  ${theme.muted(glyphs.dot)} Dry run: ${taskCount(report.total)} would be imported into ${project}`
     : report.failed === 0
-      ? `  ${theme.success(glyphs.tick)} Imported ${tasks(report.imported)} into ${project}`
-      : `  ${theme.danger(glyphs.cross)} Imported ${report.imported} of ${tasks(report.total)} into ${project}; ${report.failed} failed`;
+      ? `  ${theme.success(glyphs.tick)} Imported ${taskCount(report.imported)} into ${project}`
+      : `  ${theme.danger(glyphs.cross)} Imported ${report.imported} of ${taskCount(report.total)} into ${project}; ${report.failed} failed`;
   const warnings = report.dryRun ? renderImportWarnings(ui, report) : [];
   const withIds = report.tasks.some((task) => task.ticketId !== null);
   const idColumn: Column<ImportTaskReport> = {

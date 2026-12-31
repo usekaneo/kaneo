@@ -9,6 +9,10 @@ import { APIError } from "better-auth/api";
 import { asc, eq, inArray } from "drizzle-orm";
 import { hasOtherInstanceAdmin } from "../utils/has-other-instance-admin";
 import { hasInstanceAdminRole } from "../utils/instance-admin-role";
+import {
+  apiKeyWindowOperations,
+  apiKeyWindowSchema,
+} from "./api-key-rate-window";
 import db, { schema } from ".";
 
 type OtherSessionRevocationAdapter = DBAdapter & {
@@ -43,6 +47,13 @@ export async function revokeOtherUserSessions(
 export function authDatabaseAdapter(config: DrizzleAdapterConfig) {
   return (options: BetterAuthOptions): OtherSessionRevocationAdapter => {
     const adapter = drizzleAdapter(db, config)(options);
+    const keyUsageAdapter = drizzleAdapter(
+      db,
+      config,
+    )({
+      ...options,
+      plugins: [...(options.plugins ?? []), apiKeyWindowSchema],
+    });
     const otherSessionRevocation = new AsyncLocalStorage<{
       adapter: DBAdapter;
       where: Parameters<DBAdapter["deleteMany"]>[0]["where"];
@@ -78,6 +89,7 @@ export function authDatabaseAdapter(config: DrizzleAdapterConfig) {
     }
     return {
       ...adapter,
+      ...apiKeyWindowOperations(adapter, keyUsageAdapter),
       async revokeOtherUserSessions(userId, currentToken, remove) {
         await db.transaction(async (tx) => {
           // Lock even when no other session existed before waiting. MCP code

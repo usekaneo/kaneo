@@ -14,7 +14,7 @@ import { confirmDestructive } from "../../../prompts/confirm-destructive.js";
 import { resolveTask } from "../../../tasks/resolve-task.js";
 import { ApiLayer } from "../../api-layer.js";
 
-export const runTaskLinkRemove = Effect.fn("command.task.link.remove")(
+const runTaskLinkRemove = Effect.fn("command.task.link.remove")(
   function* (options: {
     readonly task: string;
     readonly link: string;
@@ -91,7 +91,7 @@ export const taskLinkRemove = Command.make(
       Flag.withDefault(false),
     ),
   },
-  (options) => runTaskLinkRemove(options),
+  runTaskLinkRemove,
 ).pipe(
   Command.withDescription("Remove a link you added from a task"),
   Command.provide(ApiLayer),

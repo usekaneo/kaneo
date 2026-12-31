@@ -1,3 +1,7 @@
+import {
+  baseUrlFromRepositoryHtmlUrl,
+  type GiteaWebhookRepository,
+} from "../utils/webhook-repo";
 import { and, eq } from "drizzle-orm";
 import db from "../../../database";
 import { integrationTable } from "../../../database/schema";
@@ -6,12 +10,12 @@ import { normalizeGiteaBaseUrl } from "../config";
 import { activeIntegrationCondition } from "../../active-integration-condition";
 
 export async function findAllIntegrationsByGiteaRepo(
-  baseUrl: string,
-  owner: string,
-  repo: string,
+  repository: GiteaWebhookRepository,
   integrationId?: string,
 ) {
-  const normalized = normalizeGiteaBaseUrl(baseUrl);
+  const normalized = baseUrlFromRepositoryHtmlUrl(repository.html_url);
+  const owner = repository.owner?.login ?? repository.owner?.username;
+  if (!normalized || !owner || !repository.name) return [];
   const conditions = [
     eq(integrationTable.type, "gitea"),
     activeIntegrationCondition(),
@@ -33,7 +37,7 @@ export async function findAllIntegrationsByGiteaRepo(
       const matches =
         normalizeGiteaBaseUrl(config.baseUrl) === normalized &&
         config.repositoryOwner === owner &&
-        config.repositoryName === repo;
+        config.repositoryName === repository.name;
       if (integrationId && !matches) {
         console.warn("[Gitea Webhook] Signed integration repository mismatch", {
           integrationId,
@@ -44,10 +48,4 @@ export async function findAllIntegrationsByGiteaRepo(
       return false;
     }
   });
-}
-
-export function repoOwnerLogin(repo: {
-  owner?: { login?: string; username?: string };
-}): string {
-  return repo.owner?.login ?? repo.owner?.username ?? "";
 }

@@ -17,8 +17,6 @@ import { ChangePasswordSettings } from "./change-password-settings";
 
 const m = vi.hoisted(() => ({
   changePassword: vi.fn(),
-  success: vi.fn(),
-  error: vi.fn(),
 }));
 let accounts: Array<{ providerId: string }> | undefined = [];
 let isError = false;
@@ -38,10 +36,11 @@ vi.mock("@/hooks/mutations/use-change-password", () => ({
 }));
 
 vi.mock("@/lib/toast", () => ({
-  toast: { success: m.success, error: m.error },
+  toast: { success: vi.fn(), error: vi.fn() },
 }));
 
 function openDialog() {
+  render(<ChangePasswordSettings />);
   fireEvent.click(
     screen.getByRole("button", {
       name: "settings:securityPage.changePassword",
@@ -49,8 +48,8 @@ function openDialog() {
   );
 }
 
-function fillField(placeholderKey: string, value: string) {
-  fireEvent.change(screen.getByPlaceholderText(placeholderKey), {
+function fillField(labelKey: string, value: string) {
+  fireEvent.change(screen.getByLabelText(labelKey), {
     target: { value },
   });
 }
@@ -99,46 +98,12 @@ describe("ChangePasswordSettings", () => {
     ).toBeNull();
   });
 
-  it("opens the dialog with labelled password fields and a disabled submit", async () => {
-    render(<ChangePasswordSettings />);
-    openDialog();
-
-    expect(
-      await screen.findByLabelText("settings:securityPage.currentPassword"),
-    ).toHaveAttribute("type", "password");
-    expect(
-      screen.getByLabelText("settings:securityPage.newPassword"),
-    ).toHaveAttribute("type", "password");
-    expect(
-      screen.getByLabelText("settings:securityPage.confirmPassword"),
-    ).toHaveAttribute("type", "password");
-    expect(submitButton()).toBeDisabled();
-  });
-
-  it("keeps the submit disabled when the confirmation does not match", async () => {
-    render(<ChangePasswordSettings />);
-    openDialog();
-
-    fillField("settings:securityPage.currentPasswordPlaceholder", "oldpass12");
-    fillField("settings:securityPage.newPasswordPlaceholder", "newpass12");
-    fillField(
-      "settings:securityPage.confirmPasswordPlaceholder",
-      "different12",
-    );
-
-    expect(
-      await screen.findByText("settings:securityPage.validation.mismatch"),
-    ).toBeTruthy();
-    expect(submitButton()).toBeDisabled();
-    expect(m.changePassword).not.toHaveBeenCalled();
-  });
-
   it("flags a new password that equals the current one", async () => {
-    render(<ChangePasswordSettings />);
     openDialog();
 
-    fillField("settings:securityPage.currentPasswordPlaceholder", "samepass12");
-    fillField("settings:securityPage.newPasswordPlaceholder", "samepass12");
+    fillField("settings:securityPage.currentPassword", "samepass12");
+    fillField("settings:securityPage.newPassword", "samepass12");
+    fillField("settings:securityPage.confirmPassword", "samepass12");
 
     expect(
       await screen.findByText("settings:securityPage.validation.sameAsCurrent"),
@@ -146,32 +111,35 @@ describe("ChangePasswordSettings", () => {
     expect(submitButton()).toBeDisabled();
   });
 
-  it("submits a valid change, confirms it, and closes the dialog", async () => {
-    render(<ChangePasswordSettings />);
+  it("allows a password change only after correcting the confirmation", async () => {
     openDialog();
+    expect(submitButton()).toBeDisabled();
+    expect(
+      screen.getByLabelText("settings:securityPage.newPassword"),
+    ).toHaveAttribute("type", "password");
 
-    fillField("settings:securityPage.currentPasswordPlaceholder", "oldpass12");
-    fillField("settings:securityPage.newPasswordPlaceholder", "newpass12");
-    fillField("settings:securityPage.confirmPasswordPlaceholder", "newpass12");
+    fillField("settings:securityPage.currentPassword", "oldpass12");
+    fillField("settings:securityPage.newPassword", "newpass12");
+    fillField("settings:securityPage.confirmPassword", "different12");
+    expect(
+      await screen.findByText("settings:securityPage.validation.mismatch"),
+    ).toBeVisible();
+    expect(submitButton()).toBeDisabled();
+
+    fillField("settings:securityPage.confirmPassword", "newpass12");
 
     await waitFor(() => expect(submitButton()).toBeEnabled());
     fireEvent.click(submitButton());
 
     await waitFor(() =>
-      expect(m.changePassword).toHaveBeenCalledWith({
+      expect(m.changePassword).toHaveBeenCalledExactlyOnceWith({
         currentPassword: "oldpass12",
         newPassword: "newpass12",
       }),
     );
-    expect(m.success).toHaveBeenCalledWith(
-      "settings:securityPage.updateSuccess",
-      { icon: expect.anything() },
-    );
     await waitFor(() =>
       expect(
-        screen.queryByPlaceholderText(
-          "settings:securityPage.currentPasswordPlaceholder",
-        ),
+        screen.queryByLabelText("settings:securityPage.currentPassword"),
       ).toBeNull(),
     );
   });

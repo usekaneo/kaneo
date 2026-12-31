@@ -1,4 +1,5 @@
 import type { FetchLike } from "../types.js";
+import { wait } from "../wait.js";
 
 export const MAX_PACE_MS = 60_000;
 
@@ -12,7 +13,7 @@ export function createPacedFetch(
   options: PacingOptions = {},
 ): FetchLike {
   const now = options.now ?? Date.now;
-  const sleep = options.sleep ?? sleepFor;
+  const sleep = options.sleep ?? wait;
   let resumeAt = 0;
 
   return async (input, init) => {
@@ -40,22 +41,4 @@ function headerNumber(value: string | null): number | undefined {
   if (value === null || !value.trim()) return undefined;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : undefined;
-}
-
-function sleepFor(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(signal.reason);
-      return;
-    }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-    function onAbort() {
-      clearTimeout(timer);
-      reject(signal?.reason);
-    }
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
 }

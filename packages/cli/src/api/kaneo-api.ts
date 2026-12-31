@@ -10,7 +10,7 @@ import {
 } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { ConfigStore } from "../config/config-store.js";
-import { withProfile } from "../config/format.js";
+import { forgetToken } from "../config/forget-token.js";
 import {
   type ApiFailure,
   NotSignedIn,
@@ -92,20 +92,6 @@ export const KaneoApiLayer = Layer.effect(
     const session = yield* Session;
     const store = yield* ConfigStore;
     const client = yield* HttpClient.HttpClient;
-
-    const forgetStoredToken = store.load.pipe(
-      Effect.flatMap((config) =>
-        store.save(
-          withProfile(config, session.profileName, (profile) => {
-            const { token: _token, ...rest } = profile ?? {
-              apiUrl: session.apiUrl,
-            };
-            return rest;
-          }),
-        ),
-      ),
-      Effect.ignore,
-    );
 
     const sessionStillValid = (token: Redacted.Redacted<string>) =>
       client
@@ -190,9 +176,10 @@ export const KaneoApiLayer = Layer.effect(
           );
         }
         const text = yield* response.text.pipe(Effect.orElseSucceed(() => ""));
+        const body = parseErrorBody(text, response.status);
         const failure = toApiFailure({
           status: response.status,
-          body: parseErrorBody(text, response.status),
+          body,
           retryAfterSeconds: parseRetryAfter(
             response.headers["retry-after"],
             Date.now(),
@@ -200,15 +187,19 @@ export const KaneoApiLayer = Layer.effect(
           tokenSource: source,
           apiUrl: session.apiUrl,
         });
-        if (failure._tag === "SessionExpired" && path !== "/api/user/me") {
-          if (yield* sessionStillValid(token)) {
+        if (failure._tag === "SessionExpired") {
+          if (path !== "/api/user/me" && (yield* sessionStillValid(token))) {
             return yield* new PermissionDenied({
-              message: parseErrorBody(text, response.status).message,
+              message: body.message,
               missingPermissions: [],
             });
           }
+          yield* forgetToken(
+            store,
+            session.profileName,
+            Redacted.value(token),
+          ).pipe(Effect.ignore);
         }
-        if (failure._tag === "SessionExpired") yield* forgetStoredToken;
         return yield* Effect.fail(failure);
       });
 

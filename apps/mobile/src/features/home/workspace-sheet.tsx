@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Mail, Plus, Settings, Tag, Users } from "lucide-react-native";
 import type { ReactNode } from "react";
@@ -8,10 +7,12 @@ import { View } from "react-native";
 import { Sheet } from "@/components/sheet";
 import { Txt } from "@/components/text";
 import { CountBadge, Divider, SelectionSlot, Touch } from "@/components/ui";
-import { api } from "@/lib/api/endpoints";
 import type { Workspace } from "@/lib/api/types";
-import { selectWorkspace, useWorkspaces } from "@/lib/hooks";
-import { qk } from "@/lib/query";
+import {
+  selectWorkspace,
+  usePendingInvitations,
+  useWorkspaces,
+} from "@/lib/hooks";
 import { roleLabel } from "@/lib/style";
 import { useColors } from "@/theme";
 
@@ -58,13 +59,7 @@ export function WorkspaceSheet({
   const { t } = useTranslation(["mobile"]);
   const c = useColors();
   const workspaces = useWorkspaces();
-  const invitations = useQuery({
-    queryKey: qk.invitations,
-    queryFn: api.pendingInvitations,
-  });
-  const pending = (invitations.data ?? []).filter(
-    (i) => i.status === "pending",
-  ).length;
+  const pending = usePendingInvitations().data?.length ?? 0;
   const go = (path: Parameters<typeof router.push>[0]) => {
     onClose();
     router.push(path);

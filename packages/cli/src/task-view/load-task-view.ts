@@ -21,13 +21,13 @@ import type { TaskViewSections } from "./task-view-sections.js";
 
 const SECTION_CONCURRENCY = 6;
 
-export type LoadedTaskView = {
+type LoadedTaskView = {
   readonly resolved: ResolvedTask;
   readonly sections: TaskViewSections;
   readonly projectSlugs: ReadonlyMap<string, string>;
 };
 
-export const loadTaskSections = (
+const loadTaskSections = (
   taskId: string,
   options: { readonly comments: boolean },
 ) =>

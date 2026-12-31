@@ -23,14 +23,11 @@ describe("instance permissions", () => {
     expect(parseInstanceRoles(null)).toEqual([]);
   });
 
-  it.each(["support", "help-desk", "ops2"])("accepts the name %s", (name) => {
-    expect(INSTANCE_ROLE_NAME_PATTERN.test(name)).toBe(true);
+  it("accepts a lowercase slug with hyphens and digits", () => {
+    expect(INSTANCE_ROLE_NAME_PATTERN.test("help-desk2")).toBe(true);
   });
 
-  it.each(["a", "Support", "2ops", "help desk", "a,b", "-x"])(
-    "rejects the name %s",
-    (name) => {
-      expect(INSTANCE_ROLE_NAME_PATTERN.test(name)).toBe(false);
-    },
-  );
+  it.each(["a", "Support", "2ops", "a,b"])("rejects the name %s", (name) => {
+    expect(INSTANCE_ROLE_NAME_PATTERN.test(name)).toBe(false);
+  });
 });

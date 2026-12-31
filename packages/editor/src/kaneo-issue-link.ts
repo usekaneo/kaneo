@@ -52,11 +52,9 @@ export const KaneoIssueLink = Node.create({
     ];
   },
 
-  renderMarkdown(
-    node: { attrs?: { url?: string; issueKey?: string; taskId?: string } },
-    _helpers: unknown,
-    _context: unknown,
-  ) {
+  renderMarkdown(node: {
+    attrs?: { url?: string; issueKey?: string; taskId?: string };
+  }) {
     const url = String(node.attrs?.url || "");
     const issueKey = String(node.attrs?.issueKey || "");
     const taskId = String(node.attrs?.taskId || "");

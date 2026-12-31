@@ -17,10 +17,10 @@ import {
 } from "../../../relations/relation-types.js";
 import { renderRelationsRemoved } from "../../../relations/render-relation-change.js";
 import { resolvePair } from "../../../relations/resolve-pair.js";
-import { taskLabel, taskRef } from "../../../relations/task-ref.js";
+import { taskLabel, taskRef } from "../../../tasks/task-ref.js";
 import { ApiLayer } from "../../api-layer.js";
 
-export const runRelationRemove = Effect.fn("command.task.relation.remove")(
+const runRelationRemove = Effect.fn("command.task.relation.remove")(
   function* (options: {
     readonly task: string;
     readonly other: string;
@@ -100,5 +100,5 @@ export const relationRemove = Command.make(
       Flag.withDefault(false),
     ),
   },
-  (options) => runRelationRemove(options),
+  runRelationRemove,
 ).pipe(Command.withDescription("Unlink two tasks"), Command.provide(ApiLayer));

@@ -1,5 +1,6 @@
 import { beforeEach, expect, it } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
+import { insertFixture } from "./helpers/fixtures";
 import { createApp } from "../../apps/api/src/index";
 import {
   defaultRolePayloads,
@@ -36,15 +37,12 @@ function getCapabilities(workspaceId: string, cookie: string) {
 }
 
 async function seedWorkspace() {
-  const [workspace] = await db
-    .insert(schema.workspaceTable)
-    .values({
-      id: "capabilities-workspace",
-      name: "Workspace",
-      slug: "capabilities",
-      createdAt: new Date(),
-    })
-    .returning();
+  const workspace = await insertFixture(schema.workspaceTable, {
+    id: "capabilities-workspace",
+    name: "Workspace",
+    slug: "capabilities",
+    createdAt: new Date(),
+  });
   await db.insert(schema.workspaceRoleTable).values([
     {
       workspaceId: workspace.id,

@@ -1,6 +1,7 @@
 import { type Cell, text } from "../render/cell.js";
 import { labelChipSegment } from "../render/label-chip.js";
 import { renderTable } from "../render/table.js";
+import { taskCount } from "../render/task-format.js";
 import type { Ui } from "../render/ui.js";
 
 export type LabelListRow = {
@@ -10,11 +11,6 @@ export type LabelListRow = {
   readonly tasks: number;
   readonly deleting: boolean;
 };
-
-function taskCount(count: number): string {
-  if (count === 0) return "no tasks";
-  return count === 1 ? "1 task" : `${count} tasks`;
-}
 
 export function renderLabelList(
   ui: Ui,
@@ -55,7 +51,7 @@ export function renderLabelList(
           optional: true,
           cell: (row): Cell => [
             text(
-              taskCount(row.tasks),
+              taskCount(row.tasks, "no tasks"),
               row.tasks === 0 ? theme.muted : undefined,
             ),
           ],

@@ -25,6 +25,9 @@ export function useRestoreTaskFocus(
         : `[data-task-id="${taskId}"]`,
     );
     element?.focus({ preventScroll: true });
+    // A live edit can remount a list row in a different section. Only
+    // explicit navigation should move the list viewport.
+    if (rowId) return;
     element?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [taskId, store, rowId]);
 }

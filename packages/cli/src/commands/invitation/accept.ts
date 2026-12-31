@@ -3,7 +3,7 @@ import { Argument, Command } from "effect/cli";
 import { answerInvitation } from "../../admin/answer-invitation.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runInvitationAccept = Effect.fn("command.invitation.accept")(
+const runInvitationAccept = Effect.fn("command.invitation.accept")(
   function* (options: { readonly id: Option.Option<string> }) {
     yield* answerInvitation(options.id, true);
   },
@@ -19,7 +19,7 @@ export const invitationAccept = Command.make(
       Argument.optional,
     ),
   },
-  (options) => runInvitationAccept(options),
+  runInvitationAccept,
 ).pipe(
   Command.withDescription("Accept an invitation and join the workspace"),
   Command.provide(ApiLayer),

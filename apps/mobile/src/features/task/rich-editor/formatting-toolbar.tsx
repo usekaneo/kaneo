@@ -20,13 +20,9 @@ import { radius, useColors } from "@/theme";
 
 import type { EditorCommand, EditorFormatState } from "./editor-commands";
 
-type ToggleType = Exclude<
-  EditorCommand["type"],
-  "link" | "image" | "undo" | "redo"
-> &
-  keyof EditorFormatState;
+type ToggleType = Exclude<EditorCommand["type"], "link" | "image">;
 
-const TOGGLES: { type: ToggleType; icon: LucideIcon; label: string }[] = [
+const TOGGLES = [
   { type: "bold", icon: Bold, label: "mobile:editor.bold" },
   { type: "italic", icon: Italic, label: "mobile:editor.italic" },
   { type: "heading", icon: Heading2, label: "mobile:editor.heading" },
@@ -39,11 +35,14 @@ const TOGGLES: { type: ToggleType; icon: LucideIcon; label: string }[] = [
   },
   { type: "blockquote", icon: Quote, label: "mobile:editor.quote" },
   { type: "code", icon: Code, label: "mobile:editor.code" },
-];
+] as const satisfies readonly {
+  type: ToggleType;
+  icon: LucideIcon;
+  label: string;
+}[];
 
 export function FormattingToolbar({
   state,
-  bottomInset,
   uploading,
   onCommand,
   onLink,
@@ -51,7 +50,6 @@ export function FormattingToolbar({
   onDone,
 }: {
   state: EditorFormatState;
-  bottomInset: number;
   uploading: boolean;
   onCommand: (command: EditorCommand) => void;
   onLink: () => void;
@@ -71,8 +69,7 @@ export function FormattingToolbar({
       style={{
         flexDirection: "row",
         alignItems: "center",
-        height: 48 + bottomInset,
-        paddingBottom: bottomInset,
+        height: 48,
         borderTopWidth: 1,
         borderTopColor: c.hairline,
         backgroundColor: c.ground,
@@ -87,7 +84,7 @@ export function FormattingToolbar({
         {TOGGLES.map(({ type, icon: Icon, label }) => (
           <View key={type} style={activeStyle(state[type])}>
             <IconButton
-              label={t(label as "mobile:editor.bold")}
+              label={t(label)}
               onPress={() => onCommand({ type })}
               size={40}
             >

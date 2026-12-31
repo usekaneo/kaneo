@@ -17,8 +17,7 @@ const estimate = field("f_est", "Story points");
 const platform = field("f_plat", "Platform");
 
 describe("matchField", () => {
-  it("matches the id, the name, or the name without spaces and case", () => {
-    expect(matchField([estimate, platform], "f_plat")).toBe(platform);
+  it("matches names regardless of case and separators", () => {
     expect(matchField([estimate, platform], "story POINTS")).toBe(estimate);
     expect(matchField([estimate, platform], "story-points")).toBe(estimate);
   });

@@ -1,3 +1,5 @@
+import type { WSContext } from "hono/ws";
+import { drainEventWork } from "../../../apps/api/src/events/pending";
 import {
   afterEach,
   beforeEach,
@@ -86,22 +88,8 @@ import {
 const USER_PATTERN = "kaneo:ws-user:*:broadcast";
 
 function makeFakeWs() {
-  return {
-    send: vi.fn(),
-    close: vi.fn(),
-    readyState: 1,
-    raw: undefined,
-    url: null,
-    protocol: null,
-  } as never;
-}
-
-function sendMock(ws: unknown) {
-  return (ws as { send: ReturnType<typeof vi.fn> }).send;
-}
-
-function closeMock(ws: unknown) {
-  return (ws as { close: ReturnType<typeof vi.fn> }).close;
+  const ws = { send: vi.fn(), close: vi.fn() };
+  return ws as typeof ws & WSContext;
 }
 
 function emitUserBroadcast(payload: unknown, channelUserId = "user-1") {
@@ -111,31 +99,24 @@ function emitUserBroadcast(payload: unknown, channelUserId = "user-1") {
   }
 }
 
+beforeEach(async () => {
+  publish.mockReset().mockResolvedValue(1);
+  listeners.length = 0;
+  subscriber.on.mockClear();
+  accessSync.mockClear();
+  await initializeWebSocketAdapter();
+});
+
+afterEach(async () => {
+  await shutdownWebSocketAdapter();
+  sessionRows.mockReset().mockResolvedValue([]);
+  apiKeyRows.mockReset().mockResolvedValue([]);
+  hasAccess.mockReset().mockResolvedValue(false);
+  workspaceRows.mockReset().mockResolvedValue([]);
+  vi.useRealTimers();
+});
+
 describe("broadcastToUser with the redis adapter", () => {
-  beforeEach(async () => {
-    publish.mockReset().mockResolvedValue(1);
-    listeners.length = 0;
-    await initializeWebSocketAdapter();
-  });
-
-  afterEach(async () => {
-    await shutdownWebSocketAdapter();
-  });
-
-  it("delivers to local sockets without waiting on redis", async () => {
-    const ws = makeFakeWs();
-    const conn = addUserConnection("user-1", ws);
-
-    broadcastToUser("user-1", { type: "NOTIFICATION_CREATED" });
-
-    expect(sendMock(ws)).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(sendMock(ws).mock.calls[0][0]).type).toBe(
-      "NOTIFICATION_CREATED",
-    );
-
-    removeUserConnection("user-1", conn);
-  });
-
   it("still delivers locally when the publish fails", async () => {
     publish.mockRejectedValue(new Error("redis is down"));
 
@@ -143,84 +124,77 @@ describe("broadcastToUser with the redis adapter", () => {
     const conn = addUserConnection("user-1", ws);
 
     broadcastToUser("user-1", { type: "NOTIFICATION_CREATED" });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await drainEventWork();
 
-    expect(sendMock(ws)).toHaveBeenCalledTimes(1);
+    expect(ws.send).toHaveBeenCalledTimes(1);
 
     removeUserConnection("user-1", conn);
   });
 
-  it("ignores its own echo so the socket is written once", async () => {
+  it("delivers immediately without waiting for Redis and ignores its own echo", async () => {
     const ws = makeFakeWs();
     const conn = addUserConnection("user-1", ws);
 
-    broadcastToUser("user-1", { type: "NOTIFICATION_CREATED" });
+    const message = { type: "NOTIFICATION_CREATED" };
+    broadcastToUser("user-1", message);
+    expect(ws.send).toHaveBeenCalledExactlyOnceWith(JSON.stringify(message));
     expect(publish).toHaveBeenCalledTimes(1);
 
-    const published = JSON.parse(publish.mock.calls[0][1]);
+    const published = JSON.parse(publish.mock.calls[0]?.[1]);
     expect(published.origin).toEqual(expect.any(String));
 
     emitUserBroadcast(published);
 
-    expect(sendMock(ws)).toHaveBeenCalledTimes(1);
+    expect(ws.send).toHaveBeenCalledTimes(1);
 
     removeUserConnection("user-1", conn);
   });
 
-  it("delivers a broadcast published by another instance", async () => {
+  it("only delivers a remote notification on the recipient's channel", () => {
     const ws = makeFakeWs();
     const conn = addUserConnection("user-1", ws);
-
-    emitUserBroadcast({
+    const payload = {
       userId: "user-1",
       message: { type: "NOTIFICATION_CREATED" },
       origin: "some-other-instance",
-    });
-
-    expect(sendMock(ws)).toHaveBeenCalledTimes(1);
-
-    removeUserConnection("user-1", conn);
-  });
-
-  it("drops a message whose payload disagrees with its channel", async () => {
-    const ws = makeFakeWs();
-    const conn = addUserConnection("user-1", ws);
-
-    emitUserBroadcast(
-      {
-        userId: "user-1",
-        message: { type: "NOTIFICATION_CREATED" },
-        origin: "some-other-instance",
-      },
-      "user-2",
-    );
-
-    expect(sendMock(ws)).not.toHaveBeenCalled();
-
-    removeUserConnection("user-1", conn);
+    };
+    try {
+      emitUserBroadcast(payload, "user-2");
+      expect(ws.send).not.toHaveBeenCalled();
+      emitUserBroadcast(payload);
+      expect(ws.send).toHaveBeenCalledExactlyOnceWith(
+        JSON.stringify(payload.message),
+      );
+    } finally {
+      removeUserConnection("user-1", conn);
+    }
   });
 });
 
 describe("ended sessions with the redis adapter", () => {
-  beforeEach(async () => {
-    publish.mockReset().mockResolvedValue(1);
-    listeners.length = 0;
-    await initializeWebSocketAdapter();
-  });
-
-  afterEach(async () => {
-    await shutdownWebSocketAdapter();
-    sessionRows.mockReset().mockResolvedValue([]);
-  });
-
-  it("publishes the ended session IDs to the other instances", async () => {
+  it("retries both ended session sets on the user's channel after Redis recovers", async () => {
+    vi.useFakeTimers();
+    publish
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockRejectedValueOnce(new Error("offline"));
     await revokeSessionConnections("user-1", ["session-a"]);
-
-    await vi.waitFor(() => expect(publish).toHaveBeenCalledOnce());
-    expect(JSON.parse(publish.mock.calls[0][1])).toMatchObject({
-      userId: "user-1",
-      message: { type: "SESSIONS_ENDED", sessionIds: ["session-a"] },
-    });
+    await revokeSessionConnections("user-1", ["session-b"]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(publish).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(publish.mock.calls.slice(2)).toEqual(publish.mock.calls.slice(0, 2));
+    expect(
+      publish.mock.calls.slice(0, 2).map(([channel, raw]) => ({
+        channel,
+        ...JSON.parse(raw),
+      })),
+    ).toMatchObject(
+      ["session-a", "session-b"].map((id) => ({
+        channel: "kaneo:ws-user:user-1:broadcast",
+        userId: "user-1",
+        message: { type: "SESSIONS_ENDED", sessionIds: [id] },
+      })),
+    );
   });
 
   it("closes only the ended session's sockets when another instance ends it", () => {
@@ -248,12 +222,12 @@ describe("ended sessions with the redis adapter", () => {
       });
 
       for (const ws of [ended, endedBoard])
-        expect(closeMock(ws)).toHaveBeenCalledWith(
+        expect(ws.close).toHaveBeenCalledWith(
           SESSION_ENDED_CLOSE_CODE,
           "Session ended",
         );
-      expect(closeMock(kept)).not.toHaveBeenCalled();
-      expect(sendMock(kept)).not.toHaveBeenCalled();
+      expect(kept.close).not.toHaveBeenCalled();
+      expect(kept.send).not.toHaveBeenCalled();
     } finally {
       for (const conn of connections) removeUserConnection("user-1", conn);
       removeConnection("project", board);
@@ -281,23 +255,24 @@ describe("ended sessions with the redis adapter", () => {
       "session-c",
     );
     try {
-      const ready = subscriber.on.mock.calls
-        .filter(([event]) => event === "ready")
-        .at(-1)?.[1];
-      ready?.("", "", "");
+      subscriber.on.mock.calls.find(([event]) => event === "ready")![1](
+        "",
+        "",
+        "",
+      );
 
       await vi.waitFor(() =>
-        expect(closeMock(ended)).toHaveBeenCalledWith(
+        expect(ended.close).toHaveBeenCalledWith(
           SESSION_ENDED_CLOSE_CODE,
           "Session ended",
         ),
       );
-      expect(closeMock(endedBoard)).toHaveBeenCalledWith(
+      expect(endedBoard.close).toHaveBeenCalledWith(
         SESSION_ENDED_CLOSE_CODE,
         "Session ended",
       );
-      expect(closeMock(kept)).not.toHaveBeenCalled();
-      expect(closeMock(apiKey)).not.toHaveBeenCalled();
+      expect(kept.close).not.toHaveBeenCalled();
+      expect(apiKey.close).not.toHaveBeenCalled();
       expect(sessionRows).toHaveBeenCalledOnce();
     } finally {
       for (const conn of connections) removeUserConnection("user-1", conn);
@@ -307,18 +282,6 @@ describe("ended sessions with the redis adapter", () => {
 });
 
 describe("revoked API keys with the redis adapter", () => {
-  beforeEach(async () => {
-    publish.mockReset().mockResolvedValue(1);
-    listeners.length = 0;
-    await initializeWebSocketAdapter();
-  });
-
-  afterEach(async () => {
-    await shutdownWebSocketAdapter();
-    apiKeyRows.mockReset().mockResolvedValue([]);
-    sessionRows.mockReset().mockResolvedValue([]);
-  });
-
   function connectKeySockets() {
     const revoked = makeFakeWs();
     const kept = makeFakeWs();
@@ -351,7 +314,7 @@ describe("revoked API keys with the redis adapter", () => {
     await revokeApiKeyConnections("user-1", ["key-a"]);
 
     await vi.waitFor(() => expect(publish).toHaveBeenCalledOnce());
-    expect(JSON.parse(publish.mock.calls[0][1])).toMatchObject({
+    expect(JSON.parse(publish.mock.calls[0]?.[1])).toMatchObject({
       userId: "user-1",
       message: { type: "API_KEYS_REVOKED", apiKeyIds: ["key-a"] },
     });
@@ -367,10 +330,10 @@ describe("revoked API keys with the redis adapter", () => {
       });
 
       for (const ws of sockets.closed)
-        expect(closeMock(ws)).toHaveBeenCalledWith(1008, "API key revoked");
+        expect(ws.close).toHaveBeenCalledWith(1008, "API key revoked");
       for (const ws of sockets.open) {
-        expect(closeMock(ws)).not.toHaveBeenCalled();
-        expect(sendMock(ws)).not.toHaveBeenCalled();
+        expect(ws.close).not.toHaveBeenCalled();
+        expect(ws.send).not.toHaveBeenCalled();
       }
     } finally {
       sockets.disconnect();
@@ -382,17 +345,17 @@ describe("revoked API keys with the redis adapter", () => {
     sessionRows.mockResolvedValue([{ id: "session-a" }]);
     const sockets = connectKeySockets();
     try {
-      const ready = subscriber.on.mock.calls
-        .filter(([event]) => event === "ready")
-        .at(-1)?.[1];
-      ready?.("", "", "");
+      subscriber.on.mock.calls.find(([event]) => event === "ready")![1](
+        "",
+        "",
+        "",
+      );
 
       await vi.waitFor(() => {
         for (const ws of sockets.closed)
-          expect(closeMock(ws)).toHaveBeenCalledWith(1008, "API key revoked");
+          expect(ws.close).toHaveBeenCalledWith(1008, "API key revoked");
       });
-      for (const ws of sockets.open)
-        expect(closeMock(ws)).not.toHaveBeenCalled();
+      for (const ws of sockets.open) expect(ws.close).not.toHaveBeenCalled();
       expect(apiKeyRows).toHaveBeenCalledOnce();
     } finally {
       sockets.disconnect();
@@ -401,25 +364,28 @@ describe("revoked API keys with the redis adapter", () => {
 });
 
 it("resynchronizes healthy browser sockets after the Redis subscriber recovers", async () => {
-  await initializeWebSocketAdapter();
   const ws = makeFakeWs();
   const conn = addUserConnection("user-1", ws);
-  const ready = subscriber.on.mock.calls.find(
-    ([event]) => event === "ready",
-  )?.[1];
-  expect(ready).toBeDefined();
-  ready?.("", "", "");
-  await vi.waitFor(() => expect(accessSync).toHaveBeenCalledWith("user-1", ws));
-  removeUserConnection("user-1", conn);
-  await shutdownWebSocketAdapter();
-  accessSync.mockClear();
-  ready?.("", "", "");
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(accessSync).not.toHaveBeenCalled();
+  try {
+    const ready = subscriber.on.mock.calls.find(
+      ([event]) => event === "ready",
+    )![1];
+    ready("", "", "");
+    await vi.waitFor(() =>
+      expect(accessSync).toHaveBeenCalledWith("user-1", ws),
+    );
+
+    await shutdownWebSocketAdapter();
+    accessSync.mockClear();
+    ready("", "", "");
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(accessSync).not.toHaveBeenCalled();
+  } finally {
+    removeUserConnection("user-1", conn);
+  }
 });
 
 it("ignores an offline-queued revocation after the member regains access", async () => {
-  await initializeWebSocketAdapter();
   hasAccess.mockResolvedValue(true);
   const ws = makeFakeWs();
   const projectWs = makeFakeWs();
@@ -440,30 +406,28 @@ it("ignores an offline-queued revocation after the member regains access", async
     expect(hasAccess).toHaveBeenCalledWith("user-1", "workspace"),
   );
   await Promise.resolve();
-  expect(sendMock(ws)).not.toHaveBeenCalled();
-  expect(
-    (projectWs as unknown as { close: ReturnType<typeof vi.fn> }).close,
-  ).not.toHaveBeenCalled();
+  expect(ws.send).not.toHaveBeenCalled();
+  expect(projectWs.close).not.toHaveBeenCalled();
   hasAccess.mockResolvedValue(false);
   emitUserBroadcast({
     userId: "user-1",
     origin: "other-instance",
     message: { type: "WORKSPACE_ACCESS_REVOKED", workspaceId: "workspace" },
   });
-  await vi.waitFor(() => expect(sendMock(ws)).toHaveBeenCalledOnce());
-  expect(
-    (projectWs as unknown as { close: ReturnType<typeof vi.fn> }).close,
-  ).toHaveBeenCalledWith(1008, "Workspace access revoked");
+  await vi.waitFor(() => expect(ws.send).toHaveBeenCalledOnce());
+  expect(projectWs.close).toHaveBeenCalledWith(
+    1008,
+    "Workspace access revoked",
+  );
   removeUserConnection("user-1", userConnection);
   removeConnection("project", projectConnection);
-  await shutdownWebSocketAdapter();
 });
 
 it.each([true, false])(
   "retries incoming revocation validation without evicting on database errors (restored=%s)",
   async (restored) => {
     vi.useFakeTimers();
-    await initializeWebSocketAdapter();
+
     hasAccess.mockRejectedValue(new Error("database unavailable"));
     const ws = makeFakeWs();
     const projectWs = makeFakeWs();
@@ -482,23 +446,19 @@ it.each([true, false])(
         message: { type: "WORKSPACE_ACCESS_REVOKED", workspaceId: "workspace" },
       });
       await vi.advanceTimersByTimeAsync(1000);
-      expect(sendMock(ws)).not.toHaveBeenCalled();
-      expect(
-        (projectWs as unknown as { close: ReturnType<typeof vi.fn> }).close,
-      ).not.toHaveBeenCalled();
+      expect(ws.send).not.toHaveBeenCalled();
+      expect(projectWs.close).not.toHaveBeenCalled();
       hasAccess.mockResolvedValue(restored);
       await vi.advanceTimersByTimeAsync(2000);
-      expect(sendMock(ws)).toHaveBeenCalledTimes(restored ? 0 : 1);
+      expect(ws.send).toHaveBeenCalledTimes(restored ? 0 : 1);
       if (!restored)
-        expect(
-          (projectWs as unknown as { close: ReturnType<typeof vi.fn> }).close,
-        ).toHaveBeenCalledWith(1008, "Workspace access revoked");
+        expect(projectWs.close).toHaveBeenCalledWith(
+          1008,
+          "Workspace access revoked",
+        );
     } finally {
       removeUserConnection("user-1", userConnection);
       removeConnection("project", projectConnection);
-      await shutdownWebSocketAdapter();
-      hasAccess.mockResolvedValue(false);
-      vi.useRealTimers();
     }
   },
 );
@@ -507,7 +467,7 @@ it.each([true, false])(
   "validates a delayed archive revocation against current state (archived=%s)",
   async (archived) => {
     vi.useFakeTimers();
-    await initializeWebSocketAdapter();
+
     workspaceRows.mockRejectedValue(new Error("database unavailable"));
     const ws = makeFakeWs();
     const boardWs = makeFakeWs();
@@ -532,32 +492,26 @@ it.each([true, false])(
       };
       emitUserBroadcast(revocation);
       await vi.advanceTimersByTimeAsync(1000);
-      expect(sendMock(ws)).not.toHaveBeenCalled();
-      expect(closeMock(boardWs)).not.toHaveBeenCalled();
+      expect(ws.send).not.toHaveBeenCalled();
+      expect(boardWs.close).not.toHaveBeenCalled();
 
       workspaceRows.mockResolvedValue([
         { archivedAt: archived ? new Date() : null },
       ]);
       await vi.advanceTimersByTimeAsync(2000);
-      expect(sendMock(ws)).toHaveBeenCalledTimes(archived ? 1 : 0);
+      expect(ws.send).toHaveBeenCalledTimes(archived ? 1 : 0);
       if (archived)
-        expect(closeMock(boardWs)).toHaveBeenCalledWith(
-          1008,
-          "Workspace archived",
-        );
+        expect(boardWs.close).toHaveBeenCalledWith(1008, "Workspace archived");
       else {
         // An initial publish queued by Redis must also be ignored after restore.
         emitUserBroadcast(revocation);
         await vi.advanceTimersByTimeAsync(0);
-        expect(sendMock(ws)).not.toHaveBeenCalled();
-        expect(closeMock(boardWs)).not.toHaveBeenCalled();
+        expect(ws.send).not.toHaveBeenCalled();
+        expect(boardWs.close).not.toHaveBeenCalled();
       }
     } finally {
       removeUserConnection("user-1", userConnection);
       removeConnection("project", boardConnection);
-      await shutdownWebSocketAdapter();
-      workspaceRows.mockReset().mockResolvedValue([]);
-      vi.useRealTimers();
     }
   },
 );

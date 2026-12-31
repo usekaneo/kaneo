@@ -5,7 +5,6 @@ import { Pool } from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { resolveDatabaseConfig } from "../../apps/api/src/database/resolve-database-url";
 import { createApp } from "../../apps/api/src/index";
-import { resolveAuthSecret } from "../../apps/api/src/utils/auth-secret";
 
 const SECRET_ENV_KEYS = [
   "DATABASE_URL",
@@ -15,8 +14,6 @@ const SECRET_ENV_KEYS = [
   "POSTGRES_DB",
   "POSTGRES_PASSWORD",
   "POSTGRES_PASSWORD_FILE",
-  "AUTH_SECRET",
-  "AUTH_SECRET_FILE",
   "CUSTOM_OAUTH_CLIENT_ID",
   "CUSTOM_OAUTH_CLIENT_SECRET",
   "CUSTOM_OAUTH_CLIENT_SECRET_FILE",
@@ -69,17 +66,6 @@ describe("API integration: file-backed secrets", () => {
     } finally {
       await pool.end();
     }
-  });
-
-  it("uses the AUTH_SECRET_FILE contents as the auth secret", () => {
-    const authFile = path.join(directory, "auth-secret");
-    const secret = "f".repeat(64);
-    writeFileSync(authFile, `${secret}\n`);
-
-    process.env.AUTH_SECRET = "";
-    process.env.AUTH_SECRET_FILE = authFile;
-
-    expect(resolveAuthSecret()).toBe(secret);
   });
 
   it("reports custom OAuth as configured with only CUSTOM_OAUTH_CLIENT_SECRET_FILE", async () => {

@@ -6,6 +6,7 @@ import deleteLabel from "../../apps/api/src/label/controllers/delete-label";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -37,14 +38,11 @@ async function context() {
   const { project } = await createProjectFixture({
     workspaceId: member.workspace.id,
   });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      title: "Private task",
-      projectId: project.id,
-      number: 1,
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    title: "Private task",
+    projectId: project.id,
+    number: 1,
+  });
   return { ...member, project, task };
 }
 function request(path: string, method: string, body?: unknown) {
@@ -58,17 +56,18 @@ function request(path: string, method: string, body?: unknown) {
         }),
   });
 }
-async function label(workspaceId: string, taskId: string | null) {
-  const [row] = await db
-    .insert(schema.labelTable)
-    .values({
-      workspaceId,
-      taskId,
-      name: "bug",
-      color: "#ff0000",
-    })
-    .returning();
-  return row;
+async function label(
+  workspaceId: string,
+  taskId: string | null,
+  workspaceLabelId?: string,
+) {
+  return insertFixture(schema.labelTable, {
+    workspaceId,
+    workspaceLabelId,
+    taskId,
+    name: "bug",
+    color: "#ff0000",
+  });
 }
 
 describe("tenant resource boundaries", () => {
@@ -117,6 +116,12 @@ describe("tenant resource boundaries", () => {
     const foreign = await context();
     const forged = await label(own.workspace.id, foreign.task.id);
     mockAuthenticatedSession(own.user);
+    const list = await request(`/label/workspace/${own.workspace.id}`, "GET");
+    expect(await list.json()).toEqual([]);
+    mockAuthenticatedSession(foreign.user);
+    const assigned = await request(`/label/task/${foreign.task.id}`, "GET");
+    expect(await assigned.json()).toEqual([]);
+    mockAuthenticatedSession(own.user);
     for (const [suffix, method, body] of [
       ["", "GET", undefined],
       ["", "DELETE", undefined],
@@ -147,15 +152,18 @@ describe("tenant resource boundaries", () => {
     const own = await context();
     const foreign = await context();
     const root = await label(own.workspace.id, null);
-    await label(own.workspace.id, own.task.id);
-    await label(own.workspace.id, foreign.task.id);
+    await label(own.workspace.id, own.task.id, root.id);
+    await label(own.workspace.id, foreign.task.id, root.id);
     const untouched = await label(foreign.workspace.id, null);
     mockAuthenticatedSession(own.user);
     expect((await request(`/label/${root.id}`, "DELETE")).status).toBe(200);
     expect(await db.select().from(schema.labelTable)).toEqual([untouched]);
     expect(removeGithub.mock.calls).toEqual([[own.task.id, "bug"]]);
     expect(removeGitea.mock.calls).toEqual([[own.task.id, "bug"]]);
-    expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish).toHaveBeenCalledTimes(2);
+    expect(publish).toHaveBeenCalledWith("workspace.labels_updated", {
+      workspaceId: own.workspace.id,
+    });
     expect(publish).toHaveBeenCalledWith(
       "task.label_deleted",
       expect.objectContaining({ taskId: own.task.id }),

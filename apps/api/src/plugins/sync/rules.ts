@@ -13,7 +13,7 @@ const labelSelection = z.object({
     ),
 });
 
-export const labelRuleSchema = z.discriminatedUnion("mode", [
+const labelRuleSchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("all") }),
   labelSelection,
 ]);
@@ -49,10 +49,7 @@ export function readSyncRules(
   }
 }
 
-export function matchesLabels(
-  rule: LabelRule,
-  labels: readonly string[],
-): boolean {
+function matchesLabels(rule: LabelRule, labels: readonly string[]): boolean {
   if (rule.mode === "all") return true;
   if (!rule.labels.length) return false;
   const present = new Set(labels);

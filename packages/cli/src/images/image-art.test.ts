@@ -17,10 +17,10 @@ const target = (
 const red = pngBytes(4, 4, solid(4, 4, [255, 0, 0, 255]));
 const gif = new Uint8Array([
   ...Array.from("GIF89a", (character) => character.charCodeAt(0)),
-  16,
-  0,
-  16,
-  0,
+  0x40,
+  0x01,
+  0xf0,
+  0x00,
 ]);
 
 function withDeclaredSize(png: Uint8Array, width: number, height: number) {
@@ -31,30 +31,19 @@ function withDeclaredSize(png: Uint8Array, width: number, height: number) {
   return copy;
 }
 
-const run = (bytes: Uint8Array, at: ImageTarget, maxColumns = 64) =>
-  Effect.runPromise(imageArt(bytes, at, { maxColumns }));
+const run = (bytes: Uint8Array, at: ImageTarget) =>
+  Effect.runPromise(imageArt(bytes, at, { maxColumns: 64 }));
 
 describe("imageArt", () => {
-  it("draws decoded pixels as blocks without scaling them up", async () => {
-    const art = await run(red, target("blocks"));
-    expect(art).toEqual({
-      _tag: "Art",
-      columns: 4,
-      rows: 2,
-      lines: [
-        "\u001b[38;2;255;0;0;48;2;255;0;0m▀▀▀▀\u001b[39;49m",
-        "\u001b[38;2;255;0;0;48;2;255;0;0m▀▀▀▀\u001b[39;49m",
-      ],
-    });
-  });
-
   it("sends PNG bytes to kitty as they are", async () => {
     const art = await run(red, target("kitty"));
-    expect(art._tag).toBe("Art");
-    if (art._tag === "Art") {
-      expect(art.lines).toHaveLength(1);
-      expect(art.lines[0]).toContain("a=T,f=100,t=d,c=1,r=1,q=2");
-    }
+    const data = Buffer.from(red).toString("base64");
+    expect(art).toEqual({
+      _tag: "Art",
+      columns: 1,
+      rows: 1,
+      lines: [`\u001b_Ga=T,f=100,t=d,c=1,r=1,q=2,m=0;${data}\u001b\\`],
+    });
   });
 
   it("decodes JPEG for kitty and sends compressed pixels", async () => {
@@ -62,17 +51,22 @@ describe("imageArt", () => {
     const art = await run(jpeg, target("kitty", true));
     expect(art._tag).toBe("Art");
     if (art._tag === "Art") {
-      expect(art.lines[0]).toContain("a=T,f=32,s=32,v=16,o=z,t=d,c=4,r=1");
+      expect(art.lines[0]).toContain(
+        "a=T,f=32,s=32,v=16,o=z,t=d,c=4,r=1,q=2,m=0;",
+      );
       expect(art.lines[0]?.startsWith("\u001bPtmux;")).toBe(true);
     }
   });
 
-  it("sends any common format to iTerm2", async () => {
-    const art = await run(gif, target("iterm"));
-    expect(art._tag).toBe("Art");
-    if (art._tag === "Art") {
-      expect(art.lines[0]).toContain("width=2;height=1;preserveAspectRatio=1");
-    }
+  it("sends a 320 by 240 GIF to iTerm2 through tmux", async () => {
+    expect(await run(gif, target("iterm", true))).toEqual({
+      _tag: "Art",
+      columns: 40,
+      rows: 15,
+      lines: [
+        "\u001bPtmux;\u001b\u001b]1337;File=inline=1;width=40;height=15;preserveAspectRatio=1;size=10:R0lGODlhQAHwAA==\u0007\u001b\\",
+      ],
+    });
   });
 
   it("refuses images whose declared size would overload the terminal", async () => {

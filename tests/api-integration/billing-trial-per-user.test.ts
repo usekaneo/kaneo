@@ -5,21 +5,18 @@ import { getOrCreateWorkspaceBilling } from "../../apps/api/src/billing/controll
 import db, { schema } from "../../apps/api/src/database";
 import deleteAccountData from "../../apps/api/src/user/controllers/delete-account-data";
 import { resetTestDatabase } from "./helpers/database";
-import { createWorkspaceMember } from "./helpers/fixtures";
+import { insertFixture, createWorkspaceMember } from "./helpers/fixtures";
 
 const DAY = 24 * 60 * 60 * 1000;
 
 async function addWorkspaceOwnedBy(userId: string) {
   const workspaceId = `workspace-${randomUUID()}`;
-  const [workspace] = await db
-    .insert(schema.workspaceTable)
-    .values({
-      id: workspaceId,
-      createdAt: new Date(),
-      name: "Extra Workspace",
-      slug: `workspace-${randomUUID()}`,
-    })
-    .returning();
+  const workspace = await insertFixture(schema.workspaceTable, {
+    id: workspaceId,
+    createdAt: new Date(),
+    name: "Extra Workspace",
+    slug: `workspace-${randomUUID()}`,
+  });
 
   await db.insert(schema.workspaceUserTable).values({
     workspaceId: workspace.id,
@@ -32,20 +29,7 @@ async function addWorkspaceOwnedBy(userId: string) {
 }
 
 describe("trial is granted once per owner", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
-
-  it("gives a first workspace a full trial", async () => {
-    const { workspace } = await createWorkspaceMember({ role: "owner" });
-
-    const billing = await getOrCreateWorkspaceBilling(workspace.id);
-
-    expect(billing.trialEndsAt).not.toBeNull();
-    const remaining = (billing.trialEndsAt as Date).getTime() - Date.now();
-    expect(remaining).toBeGreaterThan(13 * DAY);
-    expect(remaining).toBeLessThanOrEqual(14 * DAY);
-  });
+  beforeEach(resetTestDatabase);
 
   it("does not extend the trial when the owner makes another workspace", async () => {
     const { user, workspace } = await createWorkspaceMember({ role: "owner" });
@@ -76,7 +60,7 @@ describe("trial is granted once per owner", () => {
     expect(secondBilling.trialEndsAt?.getTime()).toBeLessThan(Date.now());
   });
 
-  it("keeps trials separate for different owners", async () => {
+  it("grants a full first trial even when another owner has an expired trial", async () => {
     const { workspace: aWorkspace } = await createWorkspaceMember({
       role: "owner",
     });
@@ -93,7 +77,10 @@ describe("trial is granted once per owner", () => {
     });
     const bBilling = await getOrCreateWorkspaceBilling(bWorkspace.id);
 
-    expect(bBilling.trialEndsAt?.getTime()).toBeGreaterThan(Date.now());
+    expect(bBilling.trialEndsAt).not.toBeNull();
+    const remaining = (bBilling.trialEndsAt as Date).getTime() - Date.now();
+    expect(remaining).toBeGreaterThan(13 * DAY);
+    expect(remaining).toBeLessThanOrEqual(14 * DAY);
   });
 
   it("leaves an existing billing row untouched", async () => {

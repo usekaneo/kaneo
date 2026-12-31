@@ -5,14 +5,13 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
 
 describe("API integration: task ticket ID lookup", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
+  beforeEach(resetTestDatabase);
 
   it("returns the exact accessible task with full details", async () => {
     const member = await createWorkspaceMember();
@@ -29,16 +28,13 @@ describe("API integration: task ticket ID lookup", () => {
       workspaceId: outsider.workspace.id,
       slug: "DE_",
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Direct match",
-        description: "Full description",
-        number: 23,
-        userId: member.user.id,
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Direct match",
+      description: "Full description",
+      number: 23,
+      userId: member.user.id,
+    });
     await db.insert(schema.taskTable).values([
       { projectId: nearMatch.id, title: "Wildcard match", number: 23 },
       { projectId: privateProject.id, title: "Private match", number: 23 },
@@ -121,38 +117,15 @@ describe("API integration: task ticket ID lookup", () => {
       workspaceId: other.workspace.id,
     });
 
-    const bySlug = await app.request(
-      `/api/task/by-ticket-id/KAN-12?workspaceSlug=${other.workspace.slug}`,
-    );
-    expect(bySlug.status).toBe(200);
     const byUpperSlug = await app.request(
       `/api/task/by-ticket-id/KAN-12?workspaceSlug=${other.workspace.slug.toUpperCase()}`,
     );
     expect(byUpperSlug.status).toBe(200);
-    expect(await bySlug.json()).toMatchObject({ title: "Second" });
+    expect(await byUpperSlug.json()).toMatchObject({ title: "Second" });
     const unknownSlug = await app.request(
       "/api/task/by-ticket-id/KAN-12?workspaceSlug=no-such-workspace",
     );
     expect(unknownSlug.status).toBe(404);
-  });
-
-  it("accepts a ticket ID generated from a numeric-leading project name", async () => {
-    const member = await createWorkspaceMember();
-    const { project } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-      slug: "123",
-    });
-    await db.insert(schema.taskTable).values({
-      projectId: project.id,
-      title: "Numeric key",
-      number: 1,
-    });
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-    const response = await app.request("/api/task/by-ticket-id/123-1");
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ title: "Numeric key" });
   });
 
   it("prefers an exact workspace slug over a case-insensitive match", async () => {
@@ -174,11 +147,11 @@ describe("API integration: task ticket ID lookup", () => {
       .where(eq(schema.workspaceTable.id, other.workspace.id));
     const lower = await createProjectFixture({
       workspaceId: member.workspace.id,
-      slug: "KAN",
+      slug: "123",
     });
     const upper = await createProjectFixture({
       workspaceId: other.workspace.id,
-      slug: "KAN",
+      slug: "123",
     });
     await db.insert(schema.taskTable).values([
       { projectId: lower.project.id, title: "Lower", number: 12 },
@@ -188,43 +161,24 @@ describe("API integration: task ticket ID lookup", () => {
     mockAuthenticatedSession(member.user);
     const { app } = createApp();
     const exactLower = await app.request(
-      "/api/task/by-ticket-id/KAN-12?workspaceSlug=case-ws",
+      "/api/task/by-ticket-id/123-12?workspaceSlug=case-ws",
     );
     expect(await exactLower.json()).toMatchObject({ title: "Lower" });
     const exactUpper = await app.request(
-      "/api/task/by-ticket-id/KAN-12?workspaceSlug=CASE-WS",
+      "/api/task/by-ticket-id/123-12?workspaceSlug=CASE-WS",
     );
     expect(await exactUpper.json()).toMatchObject({ title: "Upper" });
     const mixed = await app.request(
-      "/api/task/by-ticket-id/KAN-12?workspaceSlug=Case-Ws",
+      "/api/task/by-ticket-id/123-12?workspaceSlug=Case-Ws",
     );
     expect(mixed.status).toBe(409);
   });
 
-  it("resolves a project key outside the generated key format", async () => {
+  it("resolves a dotted full-width project key as stored and normalized", async () => {
     const member = await createWorkspaceMember();
     const { project } = await createProjectFixture({
       workspaceId: member.workspace.id,
-      slug: "OPS.2",
-    });
-    await db.insert(schema.taskTable).values({
-      projectId: project.id,
-      title: "Dotted key",
-      number: 12,
-    });
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-    const response = await app.request("/api/task/by-ticket-id/OPS.2-12");
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ title: "Dotted key" });
-  });
-
-  it("resolves a full-width project key as stored", async () => {
-    const member = await createWorkspaceMember();
-    const { project } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-      slug: "ＡＢＣ",
+      slug: "ＡＢＣ.2",
     });
     await db.insert(schema.taskTable).values({
       projectId: project.id,
@@ -235,11 +189,11 @@ describe("API integration: task ticket ID lookup", () => {
     mockAuthenticatedSession(member.user);
     const { app } = createApp();
     const response = await app.request(
-      `/api/task/by-ticket-id/${encodeURIComponent("ＡＢＣ-1")}`,
+      `/api/task/by-ticket-id/${encodeURIComponent("ＡＢＣ.2-1")}`,
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ title: "Full-width key" });
-    const normalized = await app.request("/api/task/by-ticket-id/abc-1");
+    const normalized = await app.request("/api/task/by-ticket-id/abc.2-1");
     expect(normalized.status).toBe(200);
     expect(await normalized.json()).toMatchObject({ title: "Full-width key" });
   });

@@ -153,8 +153,19 @@
 					"orchid": "オーキッド",
 					"sky": "スカイ"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "選択したステータスは利用できないか、変更されています。もう一度ステータスを選択してください。",
+				"retryChangeTitle": "サブタスクの新しい試行を開始しますか？",
+				"retryChangeDescription": "前のサブタスクは既に作成されたか、まだ処理中の可能性があります。新しい試行では重複が作成される場合があります。先にボードを確認してください。",
+				"retryChangeConfirm": "??????"
 			}
+		},
+		"plugins": {
+			"commandFailed": "プラグインのコマンドが失敗しました",
+			"failedToLoad": "このプラグインを読み込めませんでした",
+			"openTaskFailed": "タスクを開けませんでした",
+			"unavailable": "このプラグインのビューは利用できません",
+			"layoutPageTitle": "{{name}} / {{view}}"
 		},
 		"editor": {
 			"link": {
@@ -207,7 +218,9 @@
 				"opening": "{{provider}} を開いています…",
 				"stuck": "画面が切り替わりませんか？",
 				"continue": "{{provider}} に進む"
-			}
+			},
+			"useCode": "Email me a code instead",
+			"usePassword": "Use a password instead"
 		},
 		"providers": {
 			"google": "Google",
@@ -642,7 +655,7 @@
 			"webhookSecretHintOptional": "シークレットを設定すると、Kaneo はリクエスト本文に署名します。",
 			"connectWebhook": "Webhook を接続",
 			"eventPreferencesTitle": "通知を受け取るイベント",
-			"eventPreferencesDescription": "自分のコメント、メンション、ステータス変更では通知されません。",
+			"eventPreferencesDescription": "自分で行ったタスクの割り当て、コメント、メンション、ステータス変更については通知されません。",
 			"eventTaskAssignments": "割り当て",
 			"eventComments": "コメントとメンション",
 			"eventCommentsHint": "自分のタスクへの新しいコメントと、あなたへの @メンション。",
@@ -677,7 +690,7 @@
 			"toastRuleRemovedGeneric": "ワークスペースの通知ルールを削除しました",
 			"channelNotConnected": "未接続",
 			"channelOff": "オフ",
-			"channelsDescription": "通知は常に Kaneo に表示されます。チャンネルを接続すると、ほかの場所でも受け取れます。",
+			"channelsDescription": "Kaneo の外で通知を受け取るには、チャンネルを接続し、以下でワークスペースを設定してください。",
 			"channelsTitle": "チャンネル",
 			"configure": "設定",
 			"configureChannel": "{{channel}} を設定",
@@ -718,7 +731,7 @@
 			"stopSending": "送信を停止",
 			"stopSendingDescription": "このワークスペースからの通知は Kaneo 内にのみ表示されます。",
 			"stopSendingTitle": "{{workspaceName}} からの送信を停止しますか？",
-			"workspacesDescription": "チャンネルを使用できるワークスペースとプロジェクトを選択します。",
+			"workspacesDescription": "Kaneo の外で通知を受け取るには、ワークスペースごとにチャンネルを選択し、ルールを保存してください。",
 			"workspacesTitle": "ワークスペース"
 		},
 		"preferencesPage": {
@@ -743,7 +756,6 @@
 			"selectViewMode": "ビューモードを選択",
 			"board": "ボード",
 			"list": "リスト",
-			"gantt": "ガント",
 			"priorityIcons": "優先度アイコン",
 			"priorityIconsDescription": "カード、行、メニューでのタスク優先度の表示方法。",
 			"priorityIconsMarks": "マーク",
@@ -1054,7 +1066,9 @@
 			"validation": {
 				"nameRequired": "ロール名は必須です",
 				"nameExists": "この名前のロールは既に存在します",
-				"permissionRequired": "権限を1つ以上選択してください"
+				"permissionRequired": "権限を1つ以上選択してください",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "ロールを作成しました",
@@ -1104,7 +1118,12 @@
 			"rowActions": "{{name}} の操作",
 			"sectionDescription": "ラベルの名前や色を変更すると、そのラベルを使用しているすべてのタスクに反映されます。",
 			"sectionTitle": "ワークスペースのラベル",
-			"subtitleWithWorkspace": "ラベルは {{workspaceName}} のすべてのプロジェクトで共有されます。"
+			"subtitleWithWorkspace": "ラベルは {{workspaceName}} のすべてのプロジェクトで共有されます。",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"projectGeneral": {
 			"pageTitle": "プロジェクト設定",
@@ -1161,14 +1180,14 @@
 			"moveTargetLabel": "ワークスペース",
 			"moving": "移動しています...",
 			"tasksTitle": "タスク",
-			"archiveModalConfirm": "Archive project",
-			"archiveModalDescription": "{{name}} disappears from the project list. Its tasks are kept.",
-			"archiveModalTitle": "Archive project?",
-			"archiveProject": "Archive project",
-			"archiveProjectDescription": "Hides {{name}} from the project list. Its tasks are kept.",
-			"archiving": "Archiving...",
-			"toastArchived": "Project archived",
-			"toastArchiveError": "Failed to archive project"
+			"archiveModalConfirm": "プロジェクトをアーカイブ",
+			"archiveModalDescription": "“{{name}}” — プロジェクト一覧から非表示になります。後で復元できます。",
+			"archiveModalTitle": "プロジェクトをアーカイブしますか？",
+			"archiveProject": "プロジェクトをアーカイブ",
+			"archiveProjectDescription": "“{{name}}” — プロジェクト一覧から非表示になります。後で復元できます。",
+			"archiving": "アーカイブ中…",
+			"toastArchived": "プロジェクトをアーカイブしました",
+			"toastArchiveError": "プロジェクトをアーカイブできませんでした"
 		},
 		"projectIntegrations": {
 			"pageTitle": "連携",
@@ -1197,7 +1216,10 @@
 			"connect": "接続",
 			"configure": "設定",
 			"done": "完了",
-			"turnedOffByAdmin": "Turned off by an administrator"
+			"turnedOffByAdmin": "Turned off by an administrator",
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "この連携を読み込めませんでした。",
+			"retry": "再試行"
 		},
 		"projectVisibility": {
 			"pageTitle": "プロジェクトの公開設定",
@@ -1408,7 +1430,9 @@
 			"validation": {
 				"botTokenInvalid": "有効な Telegram ボットトークンを入力してください",
 				"chatIdRequired": "チャット ID は必須です",
-				"threadIdInvalid": "有効なトピック ID を入力してください"
+				"threadIdInvalid": "有効なトピック ID を入力してください",
+				"botTokenRequiredForServer": "Enter the bot token again to use a different server",
+				"serverUrlInvalid": "Enter a valid server URL, for example https://tg.example.com"
 			},
 			"toast": {
 				"saved": "Telegram 連携を保存しました",
@@ -1423,12 +1447,17 @@
 			"botTokenPlaceholder": "123456789:AAExampleBotToken",
 			"botTokenHint": "BotFather でボットを作成し、そのトークンをここに貼り付けます。",
 			"botTokenHintConfigured": "現在のトークン: {{token}}",
+			"serverUrlHint": "Optional. Set this if you run your own Bot API server. Leave empty to use api.telegram.org.",
+			"serverUrlLabel": "Bot API server URL",
+			"serverUrlPlaceholder": "https://api.telegram.org",
 			"chatIdLabel": "チャット ID",
 			"chatIdPlaceholder": "-1001234567890 または @team_updates",
 			"threadIdLabel": "トピック ID",
 			"threadIdPlaceholder": "フォーラムのトピック用",
 			"chatLabelLabel": "チャット名",
 			"chatLabelPlaceholder": "開発チームの更新",
+			"disableLinkPreviewLabel": "リンクプレビューを非表示",
+			"disableLinkPreviewHint": "Telegram通知にKaneoページのプレビューを表示しません。",
 			"connect": "Telegram に接続",
 			"botTokenSavedPlaceholder": "保存済みです。置き換えるには新しいトークンを貼り付けてください。",
 			"loadError": "Telegram の設定を読み込めませんでした。"
@@ -1482,7 +1511,8 @@
 				"pr_opened": "プルリクエストのオープン",
 				"pr_merged": "プルリクエストのマージ",
 				"issue_opened": "Issue のオープン",
-				"issue_closed": "Issue のクローズ"
+				"issue_closed": "Issue のクローズ",
+				"issue_reopened": "Issue の再オープン"
 			},
 			"connectMore": "<link>連携</link>で {{providers}} を接続すると、こちらも自動化できます。",
 			"dontMove": "移動しない",
@@ -1687,7 +1717,7 @@
 				"createdForSso": "User created for single sign-on.",
 				"createdLinkFailed": "User created. Password email failed; retry “Send password reset link”.",
 				"createdLinkSent": "User created. Password link sent to {{email}}.",
-				"createdNoSmtp": "User created. Set SMTP_HOST to send a password link.",
+				"createdNoSmtp": "User created. Set up email to send a password link.",
 				"createError": "Failed to create user",
 				"emailError": "The email could not be sent",
 				"emailVerified": "Email marked as verified",
@@ -1701,7 +1731,7 @@
 				"submit": "Create user",
 				"title": "Create user",
 				"nameRequired": "Enter a name",
-				"hintNoEmail": "Set SMTP_HOST to send password links."
+				"hintNoEmail": "Set up email to send password links."
 			},
 			"details": {
 				"emailStatus": "Email",
@@ -1870,7 +1900,8 @@
 			"revokeConfirm": "フィードを無効化",
 			"revokeConfirmDescription": "このリンクを使用しているカレンダーアプリは更新を受け取れなくなります。この操作は取り消せません。",
 			"revokeConfirmTitle": "このフィードを無効にしますか？",
-			"revoking": "無効化しています…"
+			"revoking": "無効化しています…",
+			"projectLabel": "{{name}}（このプロジェクトのみ）"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -1970,6 +2001,43 @@
 				"title": "ご登録ありがとうございます",
 				"description": "お支払いを受け付けました。確認され次第、下のプランが更新されます。"
 			}
+		},
+		"workspacePlugins": {
+			"empty": {
+				"description": "プラグインはインスタンスの管理者が kaneo.config.ts で追加します。インストールされたプラグインはここに表示され、ワークスペースの管理者が有効にできます。",
+				"link": "プラグインについて詳しく見る",
+				"title": "インストール済みのプラグインはありません"
+			},
+			"enable": "{{name}} を有効にする",
+			"form": {
+				"none": "なし",
+				"save": "設定を保存",
+				"secretCancel": "キャンセル",
+				"secretClear": "クリア",
+				"secretConfigured": "設定済み",
+				"secretPlaceholder": "新しい値を入力",
+				"secretReplace": "置き換え",
+				"secretUndo": "元に戻す",
+				"secretWillClear": "保存するとクリアされます",
+				"selectPlaceholder": "オプションを選択"
+			},
+			"loadError": "プラグインを読み込めませんでした。ページを再読み込みしてもう一度お試しください。",
+			"pageTitle": "プラグイン設定",
+			"status": {
+				"failed": "読み込み失敗",
+				"loaded": "有効",
+				"loading": "読み込み中"
+			},
+			"subtitle": "このワークスペースで使用するインストール済みプラグインを選択し、設定します。",
+			"title": "プラグイン",
+			"toast": {
+				"disabled": "{{name}} を無効にしました",
+				"enabled": "{{name}} を有効にしました",
+				"invalid": "確認が必要な設定があります",
+				"saved": "プラグイン設定を保存しました",
+				"updateError": "プラグインを更新できませんでした"
+			},
+			"builtIn": "組み込み"
 		},
 		"syncRules": {
 			"addLabel": "Add label",
@@ -2399,7 +2467,6 @@
 			},
 			"optional": "任意",
 			"postWhen": "投稿するタイミング",
-			"retry": "再試行",
 			"saveChanges": "変更を保存",
 			"savedUrlPlaceholder": "保存済みです。置き換えるには新しい URL を貼り付けてください。",
 			"webhookUrlLabel": "Webhook URL"
@@ -2427,14 +2494,12 @@
 			"importTitle": "オープンな Issue をインポート",
 			"issuesSection": "Issue",
 			"lastImport": "前回のインポート: 作成 {{imported}} 件、更新 {{updated}} 件、スキップ {{skipped}} 件。",
-			"loadError": "この連携を読み込めませんでした。",
 			"pausedHint": "同期は一時停止中です。再開するには再接続してください。",
 			"projectSection": "プロジェクト",
 			"reconnect": "再接続",
 			"repositoryPathInvalid": "リポジトリは owner/name の形式で入力してください。",
 			"repositoryPathLabel": "リポジトリ",
 			"repositorySection": "リポジトリ",
-			"retry": "再試行",
 			"saveToken": "トークンを保存",
 			"showSecret": "シークレットを表示",
 			"signInDescription": "プロジェクトとその Issue を読み取れるトークンを使用してください。",
@@ -2487,10 +2552,14 @@
 				"roleDeleted": "Role deleted",
 				"roleUpdated": "Role updated",
 				"instanceSettingsUpdated": "Updated instance settings",
+				"pluginDataPurged": "プラグインのデータを削除しました",
 				"webhookCreated": "Created webhook",
 				"webhookDeleted": "Deleted webhook",
 				"webhookSecretRotated": "Rotated webhook secret",
-				"webhookUpdated": "Updated webhook"
+				"webhookUpdated": "Updated webhook",
+				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
+				"instanceEmailRemoved": "Removed email settings",
+				"instanceEmailUpdated": "Updated email settings"
 			},
 			"categories": {
 				"all": "All actions",
@@ -2568,7 +2637,7 @@
 			"checkedAt": "Checked {{time}}",
 			"email": {
 				"down": "Can't connect to the mail server ({{code}})",
-				"notConfigured": "Set SMTP_HOST and SMTP_FROM to turn on email.",
+				"notConfigured": "Set up a mail server in Settings to turn on email.",
 				"ok": "Connected to the mail server",
 				"send": "Send test email",
 				"sending": "Sending…",
@@ -2674,8 +2743,8 @@
 			"warnings": {
 				"noSecondAdmin": "Only one administrator has access. Assign a second admin in User management.",
 				"redisUnreachable": "Redis is unavailable. Check the connection.",
-				"registrationWithoutEmail": "Registration is open without email. Configure SMTP or set DISABLE_REGISTRATION=true.",
-				"smtpNotConfigured": "Email is not configured. Set SMTP_HOST and SMTP_FROM.",
+				"registrationWithoutEmail": "Registration is open without email. Set up a mail server or close registration in Settings.",
+				"smtpNotConfigured": "Email is not set up. Add a mail server in Settings.",
 				"smtpUnreachable": "Email is unavailable. Check SMTP settings.",
 				"storageIncomplete": "Storage setup is incomplete. Check S3 settings.",
 				"storageUnreachable": "Storage needs attention. Check S3 access."
@@ -2746,7 +2815,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "SMTP が必要です",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -2796,6 +2865,73 @@
 			"title": "Webhooks",
 			"url": "URL",
 			"save": "Save"
+		},
+		"tangledIntegration": {
+			"active": "Enable this connection",
+			"baseUrl": "Tangled read API origin",
+			"branchPattern": "Branch naming pattern",
+			"connect": "Connect Tangled",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"loadError": "Could not load the Tangled connection.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomes": {
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"taskNotFound": "No task matches the branch name.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+			},
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"repositoryDid": "Repository DID",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"retry": "Retry",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"webhookUrl": "Webhook URL",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
+		"adminEmail": {
+			"codeSignIn": "Sign in with email codes",
+			"codeSignInDescription": "Sends a code by email. People with a password can still use it.",
+			"codeSignInNeedsTest": "Send a test email first",
+			"confirmAction": "It arrived, turn on",
+			"confirmDescription": "People will be asked for a code from their inbox. Anyone without a password can only sign in while email works.",
+			"confirmTitle": "Did the test email arrive?",
+			"edit": "Edit",
+			"fields": {
+				"from": "Sender address",
+				"host": "Host",
+				"password": "Password",
+				"port": "Port",
+				"security": "Security",
+				"username": "Username"
+			},
+			"loadError": "Couldn't load email settings.",
+			"verificationLock": "メールサーバーを変更する前に、メールアドレスの確認を必須にする設定をオフにしてください。",
+			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
+			"notTested": "Not tested with these settings",
+			"passwordKept": "Saved. Leave empty to keep it",
+			"remove": "Remove",
+			"removeDescription": "Kaneo stops sending email and deletes the saved password. People who never set a password can't sign in until email works again.",
+			"removeTitle": "Remove the mail server?",
+			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
+			"server": "Mail server",
+			"setUp": "Set up",
+			"tested": "Last accepted {{date}}",
+			"title": "Email"
 		}
 	},
 	"navigation": {
@@ -2818,7 +2954,8 @@
 				"navigate": "移動",
 				"open": "開く",
 				"close": "閉じる"
-			}
+			},
+			"plugins": "プラグイン"
 		},
 		"sidebar": {
 			"projects": "プロジェクト",
@@ -2829,7 +2966,8 @@
 			"home": "Home",
 			"inbox": "Inbox",
 			"invitePeople": "Invite people",
-			"myTasks": "My tasks"
+			"myTasks": "My tasks",
+			"tasks": "Tasks"
 		},
 		"projectList": {
 			"viewProject": "プロジェクトを表示",
@@ -2987,7 +3125,8 @@
 				"editorNumberedList": "番号付きリスト",
 				"editorCodeBlock": "コードブロック",
 				"editorUndo": "元に戻す",
-				"editorRedo": "やり直す"
+				"editorRedo": "やり直す",
+				"goToWorkspaceTasks": "Go to workspace tasks"
 			},
 			"title": "キーボードショートカット",
 			"searchPlaceholder": "操作またはキーで検索",
@@ -3037,7 +3176,8 @@
 			},
 			"due_date_reminder": {
 				"title": "タスクの期限が近づいています",
-				"content": "「{{taskTitle}}」の期限まであと {{leadTime}} です"
+				"content": "「{{taskTitle}}」の期限まであと {{leadTime}} です",
+				"contentSoon": "「{{taskTitle}}」の期限が近づいています"
 			},
 			"task_overdue": {
 				"title": "タスクの期限が過ぎています",
@@ -3081,6 +3221,10 @@
 		"clearedDueDate": "が期限をクリアしました",
 		"setDueDate": "が期限を {{date}} に設定しました",
 		"changedDueDate": "が期限を {{from}} から {{to}} に変更しました",
+		"setCustomField": "が「{{field}}」を「{{to}}」に設定しました",
+		"changedCustomField": "が「{{field}}」を「{{from}}」から「{{to}}」に変更しました",
+		"clearedCustomField": "が「{{field}}」をクリアしました（以前の値は「{{from}}」）",
+		"updatedCustomField": "がカスタムフィールドを更新しました",
 		"changedTitle": "がタイトルを「{{from}}」から「{{to}}」に変更しました",
 		"moved": "がタスクを「{{from}}」から「{{to}}」に移動しました",
 		"created": "がこのタスクを作成しました",
@@ -3182,7 +3326,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "{{forge}} でコメント"
+			"commentedOnForge": "{{forge}} でコメント",
+			"deleted": "コメントを削除しました",
+			"deleteDescription": "このコメントは完全に削除されます。",
+			"deleteTitle": "コメントを削除しますか？",
+			"failedToDelete": "コメントの削除に失敗しました"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
@@ -3349,7 +3497,12 @@
 				"saved": "Saved",
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
-				"retrySave": "Retry"
+				"retrySave": "Retry",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
+			},
+			"description": {
+				"collapse": "折りたたむ",
+				"showMore": "もっと見る"
 			}
 		},
 		"entity": {
@@ -3388,7 +3541,20 @@
 			"deleteAction": "タスクを削除",
 			"completeAria": "サブタスクを完了にする",
 			"progress": "サブタスク {{total}} 件中 {{completed}} 件完了",
-			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask."
+			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
+			"removeChild": "サブタスク {{title}} の関連付けを解除",
+			"removeParent": "親タスク {{title}} の関連付けを解除",
+			"unlink": "関連付けを解除",
+			"unlinkError": "タスクの関連付けを解除できませんでした",
+			"addExisting": "既存のサブタスクを関連付け",
+			"chooseParent": "親タスクを関連付け",
+			"create": "サブタスクを作成",
+			"linkError": "タスクを関連付けられませんでした",
+			"loading": "タスクを読み込み中...",
+			"searchError": "タスクを読み込めませんでした",
+			"searchPlaceholder": "タスクを検索...",
+			"searchPrompt": "入力してタスクを検索",
+			"parentIndicator": "{{title}} のサブタスク"
 		},
 		"properties": {
 			"title": "プロパティ",
@@ -3486,10 +3652,7 @@
 		"backlog": {
 			"pageTitle": "{{name}} のバックログ",
 			"noTasksToMove": "移動できる計画中のタスクはありません",
-			"moveAllConfirm": "計画中の {{count}} 件のタスクをすべて To Do に移動しますか？",
-			"moveAllSuccess": "{{count}} 件のタスクを To Do に移動しました",
 			"plan": "計画",
-			"moveAllTooltip": "計画中のタスクをすべて To Do に移動",
 			"moveAll": "すべて移動",
 			"addTask": "タスクを追加",
 			"sections": {
@@ -3501,7 +3664,12 @@
 				"dueThisWeek": "今週が期限",
 				"dueNextWeek": "来週が期限",
 				"noDueDate": "期限なし"
-			}
+			},
+			"moveAllToColumnConfirm": "計画中のタスク {{count}} 件をすべて「{{column}}」に移動しますか？",
+			"moveAllToColumnSuccess": "タスク {{count}} 件を「{{column}}」に移動しました",
+			"moveAllToBoardTooltip": "計画中のタスクをすべてボードに移動",
+			"noOpenColumn": "タスクを移動する前に、他の列と重複しないステータスを持つオープンな列をボードに追加してください。",
+			"moveAllChanged": "バックログまたは移動先が変更されました。バックログを確認して、もう一度お試しください。"
 		},
 		"sort": {
 			"direction": "順序",
@@ -3523,7 +3691,8 @@
 				"priority": "優先度",
 				"assignee": "担当者",
 				"dueDate": "期限",
-				"labels": "ラベル"
+				"labels": "ラベル",
+				"project": "Project"
 			},
 			"operators": {
 				"isAnyOf": "次のいずれか",
@@ -3536,9 +3705,14 @@
 			},
 			"allCustomFieldValues": "All values",
 			"noCustomFieldValues": "No custom field values",
-			"noValuesUsedYet": "No values used yet"
+			"noValuesUsedYet": "No values used yet",
+			"moreMembers_other": "{{count}} more people",
+			"quickFilterLabel": "Filter by assignee",
+			"unassigned": "Unassigned"
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"pageTitle": "{{name}} / カレンダー",
 			"title": "カレンダー",
 			"previousMonth": "前月",
@@ -3815,6 +3989,8 @@
 		},
 		"pageTitle": "招待",
 		"pendingInvitations": "保留中の招待",
+		"accept": "承諾",
+		"decline": "辞退",
 		"acceptSubtitle": "招待を承諾してワークスペースに参加",
 		"noPendingTitle": "保留中の招待はありません",
 		"noPendingDescription": "現在、保留中のワークスペース招待はありません。",
@@ -3858,7 +4034,13 @@
 				"noAccessTitle": "You don't have access to this project",
 				"notFoundDescription": "This project doesn't exist or has been deleted.",
 				"notFoundTitle": "Project not found"
-			}
+			},
+			"active": "進行中",
+			"archived": "アーカイブ済み",
+			"noArchived": "アーカイブされたプロジェクトはありません",
+			"retry": "再試行",
+			"restore": "プロジェクトを復元",
+			"restored": "プロジェクトを復元しました"
 		},
 		"search": {
 			"pageTitle": "検索",
@@ -3950,6 +4132,19 @@
 			"manage": "Manage workspaces",
 			"otherWorkspaces": "Go to workspaces",
 			"title": "Workspace archived"
+		},
+		"tasks": {
+			"empty": "No open tasks",
+			"emptyDescription": "Tasks from every project you can see in this workspace show up here.",
+			"emptyFiltered": "No tasks match the current filters.",
+			"loadError": "Tasks couldn't be loaded.",
+			"moveFailed": "The task could not be moved.",
+			"moveNotAvailable": "{{project}} has no \"{{column}}\" column. Open the task to change its status.",
+			"pageTitle": "Tasks",
+			"retry": "Retry",
+			"showCompleted": "Show completed tasks",
+			"allWorkspaces": "All workspaces",
+			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
 		}
 	},
 	"team": {
@@ -4461,6 +4656,8 @@
 			"signInRejected": "サーバーがサインインを拒否しました。",
 			"tooManyRequests": "リクエストが多すぎます。しばらくお待ちください。",
 			"unreachable": "サーバーに接続できません。接続状況とサーバーアドレスを確認してください。",
+			"httpsRequired": "安全にログインするには、HTTPS アドレスで接続してください。",
+			"unsupportedImage": "この画像形式には対応していません。別の画像を選択してください。",
 			"uploadFailed": "アップロードに失敗しました（{{status}}）"
 		},
 		"home": {
@@ -4716,6 +4913,10 @@
 				"created": "がタスクを作成しました",
 				"descriptionChanged": "が説明を更新しました",
 				"dueDateRemoved": "が期限を削除しました",
+				"customFieldSet": "が「{{field}}」を「{{to}}」に設定しました",
+				"customFieldChanged": "が「{{field}}」を「{{from}}」から「{{to}}」に変更しました",
+				"customFieldCleared": "が「{{field}}」をクリアしました（以前の値は「{{from}}」）",
+				"customFieldUpdated": "がカスタムフィールドを更新しました",
 				"dueDateSet": "が期限を {{date}} に設定しました",
 				"priorityChanged": "が優先度を {{from}} から {{to}} に変更しました",
 				"renamed": "が名前を「{{title}}」に変更しました",
@@ -4890,7 +5091,7 @@
 			"selfHosted": "セルフホスト",
 			"sendTo": "{{email}} に送信",
 			"serverAddress": "サーバーアドレス",
-			"serverAddressHint": "Kaneo にアクセスするアドレスです。TLS のないサーバーには http:// を使用してください。API が別のホストで動作している場合は、API のアドレスを入力してください。",
+			"serverAddressHint": "Kaneo の HTTPS アドレスを入力してください。API が別のホストにある場合は、API の HTTPS アドレスを入力してください。",
 			"signIn": "サインイン",
 			"signUp": {
 				"name": "名前",

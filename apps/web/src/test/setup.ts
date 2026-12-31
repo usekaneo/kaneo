@@ -1,4 +1,9 @@
 import "@testing-library/jest-dom/vitest";
+import { afterAll, vi } from "vite-plus/test";
+
+// Test files share a process in the VM pool, so a leftover env stub would leak
+// into the next file.
+afterAll(() => vi.unstubAllEnvs());
 
 // Node can expose an incomplete global localStorage when it is launched with
 // --localstorage-file but no usable path. Because that property takes

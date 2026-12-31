@@ -5,6 +5,7 @@ import { StatusBadge } from "@/components/settings/status-badge";
 import { Switch } from "@/components/ui/switch";
 import type { NotificationPreferences } from "@/fetchers/notification-preferences/get-notification-preferences";
 import { useUpdateNotificationPreferences } from "@/hooks/mutations/notification-preferences/use-notification-preferences";
+import useGetConfig from "@/hooks/queries/config/use-get-config";
 
 type EmailChannelRowProps = {
   preferences: NotificationPreferences;
@@ -12,6 +13,7 @@ type EmailChannelRowProps = {
 
 export function EmailChannelRow({ preferences }: EmailChannelRowProps) {
   const { t } = useTranslation();
+  const { data: config } = useGetConfig();
   const { mutate, isPending, variables } = useUpdateNotificationPreferences();
   const enabled = isPending
     ? (variables?.emailEnabled ?? preferences.emailEnabled)
@@ -22,7 +24,11 @@ export function EmailChannelRow({ preferences }: EmailChannelRowProps) {
       icon={<MailIcon />}
       title={t("settings:notificationsPage.emailTitle")}
       badge={
-        enabled ? (
+        config?.hasSmtp === false ? (
+          <StatusBadge tone="warning">
+            {t("settings:adminSettings.requiresSmtp")}
+          </StatusBadge>
+        ) : enabled && config?.hasSmtp && preferences.emailAddress ? (
           <StatusBadge tone="success">
             {t("settings:notificationsPage.statusOn")}
           </StatusBadge>
@@ -39,7 +45,11 @@ export function EmailChannelRow({ preferences }: EmailChannelRowProps) {
       <Switch
         aria-label={t("settings:notificationsPage.emailToggleLabel")}
         checked={enabled}
-        disabled={isPending || !preferences.emailAddress}
+        disabled={
+          isPending ||
+          !preferences.emailAddress ||
+          (!enabled && !config?.hasSmtp)
+        }
         onCheckedChange={(checked) => mutate({ emailEnabled: checked })}
       />
     </SettingsRow>

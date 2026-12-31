@@ -21,7 +21,7 @@ jobs:
     steps:
       # Only read trusted base-branch configuration, including for fork PRs.
       - name: Checkout size configuration
-        uses: useblacksmith/checkout@2b9fe87d796feea153b455ec2f3125b471a7b0e7 # v1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
@@ -29,7 +29,7 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - name: Label PR based on size
-        uses: cbrgm/pr-size-labeler-action@371213a8a3de4b4c8f107ec8adcbb7ca293e970f # v1.4.1
+        uses: cbrgm/pr-size-labeler-action@f5c8c510e089e72b67eb2bf04995ba45b546d7e4 # v1.4.2
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           github_repository: ${{ github.repository }}

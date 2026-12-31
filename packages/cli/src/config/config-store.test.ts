@@ -1,14 +1,15 @@
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect, Result } from "effect";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import { configPath } from "./config-path.js";
 import { makeConfigStore } from "./config-store.js";
 import { emptyConfig, withProfile } from "./format.js";
 
 async function tempPath() {
   const directory = await mkdtemp(join(tmpdir(), "kaneo-cli-"));
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
   return join(directory, "kaneo", "config.json");
 }
 
@@ -25,15 +26,11 @@ describe("configPath", () => {
 });
 
 describe("makeConfigStore", () => {
-  it("returns an empty config when the file is missing", async () => {
-    const store = makeConfigStore(await tempPath());
-    expect(await Effect.runPromise(store.load)).toEqual(emptyConfig);
-  });
-
   it("writes a private file in a private directory", async () => {
     const path = await tempPath();
     const store = makeConfigStore(path);
-    const config = withProfile(emptyConfig, "default", () => ({
+    expect(await Effect.runPromise(store.load)).toEqual(emptyConfig);
+    const config = withProfile(emptyConfig, "work", () => ({
       apiUrl: "https://cloud.kaneo.app",
       token: "secret",
     }));
@@ -43,15 +40,22 @@ describe("makeConfigStore", () => {
     expect(await Effect.runPromise(store.load)).toEqual(config);
   });
 
-  it("never overwrites a file from another kaneo CLI", async () => {
+  it.each([
+    { reason: "foreign", text: "api_key = legacy" },
+    { reason: "foreign", text: '{"apiKey":"community"}' },
+    {
+      reason: "invalid",
+      text: '{"kind":"kaneo-cli","version":1,"profiles":{}}',
+    },
+  ])("refuses to overwrite $text as $reason", async ({ reason, text }) => {
     const path = await tempPath();
     const store = makeConfigStore(path);
     await Effect.runPromise(store.save(emptyConfig));
-    await writeFile(path, '{"apiKey":"community"}');
+    await writeFile(path, text);
     const result = await Effect.runPromise(
       Effect.result(store.save(emptyConfig)),
     );
-    expect(Result.isFailure(result) && result.failure.reason).toBe("foreign");
-    expect(await readFile(path, "utf8")).toBe('{"apiKey":"community"}');
+    expect(Result.isFailure(result) && result.failure.reason).toBe(reason);
+    expect(await readFile(path, "utf8")).toBe(text);
   });
 });

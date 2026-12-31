@@ -1,5 +1,5 @@
 export const MAX_AVATAR_BYTES = 512 * 1024;
-export const MAX_AVATAR_BASE64_CHARS = Math.ceil(MAX_AVATAR_BYTES / 3) * 4;
+const MAX_AVATAR_BASE64_CHARS = Math.ceil(MAX_AVATAR_BYTES / 3) * 4;
 // Permit the data URL prefix and modest whitespace without unbounded cleanup.
 export const MAX_AVATAR_INPUT_CHARS = MAX_AVATAR_BASE64_CHARS + 1024;
 export const MAX_AVATAR_REQUEST_BYTES = 768 * 1024;
@@ -16,11 +16,11 @@ export type AvatarMimeType = (typeof AVATAR_MIME_TYPES)[number];
 
 const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
 
-export function isAvatarMimeType(value: string): value is AvatarMimeType {
+function isAvatarMimeType(value: string): value is AvatarMimeType {
   return (AVATAR_MIME_TYPES as readonly string[]).includes(value);
 }
 
-export function normalizeAvatarMimeType(value: string) {
+function normalizeAvatarMimeType(value: string) {
   const normalized = value.trim().toLowerCase();
   return normalized === "image/jpg" ? "image/jpeg" : normalized;
 }
@@ -51,10 +51,6 @@ function hasMagicBytes(mimeType: AvatarMimeType, bytes: Buffer) {
   }
 }
 
-export function stripDataUrlPrefix(value: string) {
-  return value.replace(/^data:[^;,]*;base64,/, "");
-}
-
 export function decodeAvatarUpload(input: {
   contentType: string;
   data: string;
@@ -68,7 +64,9 @@ export function decodeAvatarUpload(input: {
     );
   }
 
-  const payload = stripDataUrlPrefix(input.data).replace(/\s+/g, "");
+  const payload = input.data
+    .replace(/^data:[^;,]*;base64,/, "")
+    .replace(/\s+/g, "");
 
   if (payload.length > MAX_AVATAR_BASE64_CHARS) throw avatarSizeError();
 
@@ -85,11 +83,7 @@ export function decodeAvatarUpload(input: {
     throw new Error("Image data must not be empty.");
   }
 
-  if (bytes.length > MAX_AVATAR_BYTES) {
-    throw new Error(
-      `Image exceeds the maximum avatar size of ${Math.floor(MAX_AVATAR_BYTES / 1024)}KB.`,
-    );
-  }
+  if (bytes.length > MAX_AVATAR_BYTES) throw avatarSizeError();
 
   if (!hasMagicBytes(mimeType, bytes)) {
     throw new Error(`Image data does not match the declared ${mimeType} type.`);

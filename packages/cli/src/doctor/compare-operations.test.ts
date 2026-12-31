@@ -17,22 +17,13 @@ const document = {
   },
 };
 
-describe("operationKey", () => {
-  it("ignores the /api prefix, parameter names and trailing slashes", () => {
-    expect(operationKey("get", "/api/task/{taskId}")).toBe("GET /task/{}");
-    expect(operationKey("GET", "/task/{id}/")).toBe("GET /task/{}");
-    expect(operationKey("put", "/api/task/:id")).toBe("PUT /task/{}");
-    expect(operationKey("get", "/api")).toBe("GET /");
-  });
-});
-
 describe("missingOperations", () => {
   it("lists the operations the server does not document", () => {
     expect(
       missingOperations(
         [
           { method: "GET", path: "/api/user/me" },
-          { method: "GET", path: "/api/task/{ticketId}" },
+          { method: "GET", path: "/api/task/:ticketId/" },
           { method: "PATCH", path: "/api/task/{id}" },
           { method: "GET", path: "/api/task/assigned" },
           { method: "DELETE", path: "/api/project/{id}" },
@@ -56,6 +47,20 @@ describe("missingOperations", () => {
       missingOperations(REQUIRED_OPERATIONS, { openapi: "3.1.0" }),
     ).toBeUndefined();
     expect(missingOperations(REQUIRED_OPERATIONS, "<html>")).toBeUndefined();
+  });
+
+  it("accepts either task edit route when checking compatibility", () => {
+    const edits = REQUIRED_OPERATIONS.filter(
+      ({ path, method }) => path === "/api/task/{id}" && method === "PATCH",
+    );
+    expect(edits).toHaveLength(1);
+    expect(missingOperations(edits, document)).toEqual([]);
+    expect(
+      missingOperations(edits, { paths: { "/task/{id}": { patch: {} } } }),
+    ).toEqual([]);
+    expect(
+      missingOperations(edits, { paths: { "/task/{id}": { get: {} } } }),
+    ).toEqual(edits);
   });
 
   it("lists every required operation once", () => {

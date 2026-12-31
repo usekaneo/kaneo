@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/format-date";
 import { FadeIn } from "@/components/landing/fade-in";
 import { Footer } from "@/components/landing/footer";
 import { GuideTable } from "@/components/landing/guide-table";
@@ -14,15 +15,6 @@ import type { Guide } from "@/lib/guides";
 import { guidePath } from "@/lib/guides";
 
 const SIGN_UP = "https://cloud.kaneo.app/auth/sign-up";
-
-function formatUpdatedOn(value: string) {
-  return new Date(`${value}T00:00:00Z`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-}
 
 export function GuidePage({ data }: { data: Guide }) {
   const path = guidePath(data.slug);
@@ -64,8 +56,8 @@ export function GuidePage({ data }: { data: Guide }) {
               </div>
             </FadeIn>
             <p className="mt-4 text-muted-foreground text-xs">
-              Last updated {formatUpdatedOn(data.updatedOn)}. Written by the
-              Kaneo team, who also build one of the tools mentioned.
+              Last updated {formatDate(data.updatedOn)}. Written by the Kaneo
+              team, who also build one of the tools mentioned.
             </p>
           </div>
         </section>

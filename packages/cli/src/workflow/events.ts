@@ -42,11 +42,11 @@ function key(value: string): string {
     .replace(/[\s-]+/g, "_");
 }
 
-export function isIntegration(value: string): value is Integration {
+function isIntegration(value: string): value is Integration {
   return (INTEGRATIONS as ReadonlyArray<string>).includes(value);
 }
 
-export function isWorkflowEvent(value: string): value is WorkflowEvent {
+function isWorkflowEvent(value: string): value is WorkflowEvent {
   return (EVENTS as ReadonlyArray<string>).includes(value);
 }
 
@@ -76,7 +76,9 @@ export function parseWorkflowEvent(
 ): Result.Result<WorkflowEvent, InvalidArgument> {
   const value = key(input);
   if (isWorkflowEvent(value)) return Result.succeed(value);
-  const alias = EVENT_ALIASES[value];
+  const alias = Object.hasOwn(EVENT_ALIASES, value)
+    ? EVENT_ALIASES[value]
+    : undefined;
   if (alias) return Result.succeed(alias);
   const byLabel = EVENTS.find((event) => key(EVENT_LABELS[event]) === value);
   if (byLabel) return Result.succeed(byLabel);

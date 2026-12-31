@@ -4,7 +4,7 @@ import {
   findTaskByNumber,
 } from "../../github/services/task-service";
 import type { GitlabConfig } from "../config";
-import { extractTaskNumberGitlab } from "../utils/branch-matcher";
+import { extractTaskNumber } from "../../sync/branch-matcher";
 
 export async function resolveMergeRequestTask({
   projectId,
@@ -23,7 +23,7 @@ export async function resolveMergeRequestTask({
     source_branch: string;
   };
 }) {
-  const taskNumber = extractTaskNumberGitlab(
+  const taskNumber = extractTaskNumber(
     mergeRequest.source_branch,
     mergeRequest.title,
     mergeRequest.description ?? undefined,

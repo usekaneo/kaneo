@@ -8,10 +8,18 @@ import {
   createWorkspaceMember,
 } from "./helpers/fixtures";
 
-describe("short task ID search bounds", () => {
+describe("global search bounds", () => {
   beforeEach(async () => {
     await resetTestDatabase();
   });
+
+  it("rejects a search with no workspace", async () => {
+    const { user } = await createWorkspaceMember({ role: "owner" });
+    mockAuthenticatedSession(user);
+    const response = await createApp().app.request("/api/search?q=anything");
+    expect(response.status).toBe(400);
+  });
+
   it("handles invalid int4 IDs without querying an overflowing task number", async () => {
     const member = await createWorkspaceMember();
     const { project } = await createProjectFixture({

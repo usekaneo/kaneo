@@ -22,9 +22,16 @@ function member(
 const ada = toMemberJson(
   member("m_ada", "u_ada", "Ada Lovelace", "ada@example.com", "owner"),
 );
-const grace = toMemberJson(
-  member("m_grace", "u_grace", "Grace Hopper", "grace@example.com", "member"),
-);
+const grace = toMemberJson({
+  ...member(
+    "m_grace",
+    "u_grace",
+    "Grace Hopper",
+    "grace@example.com",
+    "member",
+  ),
+  createdAt: null,
+});
 const alan = toMemberJson(
   member("m_alan", "u_alan", "Alan Turing", "alan@example.com", "admin"),
 );
@@ -40,15 +47,7 @@ describe("toMemberJson", () => {
       role: "owner",
       joinedAt: "2026-03-03T10:00:00.000Z",
     });
-  });
-
-  it("leaves joinedAt empty when the server sends no date", () => {
-    expect(
-      toMemberJson({
-        ...member("m", "u", "N", "n@x.io", "member"),
-        createdAt: null,
-      }).joinedAt,
-    ).toBeNull();
+    expect(grace.joinedAt).toBeNull();
   });
 });
 
@@ -60,15 +59,11 @@ describe("matchOrgMember", () => {
     expect(matchOrgMember(all, "m_grace")).toBe(grace);
   });
 
-  it("falls back to a unique email name or the start of a name", () => {
-    expect(matchOrgMember(all, "grace")).toBe(grace);
-    expect(matchOrgMember(all, "Alan T")).toBe(alan);
-  });
-
-  it("refuses a short form that fits more than one member", () => {
+  it("uses a unique name prefix or email handle and rejects ambiguous prefixes", () => {
     const adam = toMemberJson(
       member("m_adam", "u_adam", "Adam Smith", "adam@example.com", "member"),
     );
+    expect(matchOrgMember(all, "Alan T")).toBe(alan);
     expect(matchOrgMember([...all, adam], "ad")).toBeUndefined();
     expect(matchOrgMember([...all, adam], "ada")).toBe(ada);
   });
@@ -80,11 +75,17 @@ describe("matchOrgMember", () => {
 });
 
 describe("sortMembers", () => {
-  it("puts owners and admins first, then sorts by name", () => {
-    expect(sortMembers([grace, alan, ada]).map((entry) => entry.id)).toEqual([
-      "u_ada",
-      "u_alan",
-      "u_grace",
+  it("orders members by role, then name within the same role", () => {
+    const viewer = { ...ada, role: "viewer" };
+    const custom = { ...grace, role: "contractor" };
+    const memberAda = { ...ada, role: "member" };
+    expect(sortMembers([viewer, grace, custom, alan, memberAda, ada])).toEqual([
+      ada,
+      alan,
+      memberAda,
+      grace,
+      custom,
+      viewer,
     ]);
   });
 });

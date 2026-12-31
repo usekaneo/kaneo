@@ -1,19 +1,13 @@
 import { eq, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import db from "../../database";
+import type { DbOrTx } from "../../project-access/db-or-tx";
 import { projectTable } from "../../database/schema";
 
-type DbOrTx = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-async function claimTaskNumbers(
-  projectId: string,
-  count: number,
-  dbOrTx: DbOrTx = db,
-) {
+export async function claimTaskNumber(projectId: string, dbOrTx: DbOrTx) {
   const [updated] = await dbOrTx
     .update(projectTable)
     .set({
-      lastTaskNumber: sql`${projectTable.lastTaskNumber} + ${count}`,
+      lastTaskNumber: sql`${projectTable.lastTaskNumber} + 1`,
     })
     .where(eq(projectTable.id, projectId))
     .returning({ lastTaskNumber: projectTable.lastTaskNumber });
@@ -24,11 +18,5 @@ async function claimTaskNumbers(
     });
   }
 
-  return updated.lastTaskNumber - count + 1;
+  return updated.lastTaskNumber;
 }
-
-export async function claimTaskNumber(projectId: string, dbOrTx: DbOrTx = db) {
-  return claimTaskNumbers(projectId, 1, dbOrTx);
-}
-
-export default claimTaskNumbers;

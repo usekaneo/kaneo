@@ -393,31 +393,21 @@ export function Segmented<T extends string>({
   options,
   value,
   onChange,
-  style,
 }: {
-  options: {
-    value: T;
-    label: string;
-    count?: number;
-    icon?: (active: boolean) => ReactNode;
-  }[];
+  options: { value: T; label: string }[];
   value: T;
   onChange: (v: T) => void;
-  style?: StyleProp<ViewStyle>;
 }) {
   const c = useColors();
   return (
     <View
-      style={[
-        {
-          flexDirection: "row",
-          padding: 2,
-          gap: 2,
-          borderRadius: radius.lg,
-          backgroundColor: c.fill,
-        },
-        style,
-      ]}
+      style={{
+        flexDirection: "row",
+        padding: 2,
+        gap: 2,
+        borderRadius: radius.lg,
+        backgroundColor: c.fill,
+      }}
     >
       {options.map((o) => {
         const active = o.value === value;
@@ -428,7 +418,7 @@ export function Segmented<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             style={{
-              flex: o.icon && !o.label ? undefined : 1,
+              flex: 1,
               height: 34,
               minWidth: 34,
               paddingHorizontal: 9,
@@ -436,28 +426,15 @@ export function Segmented<T extends string>({
               alignItems: "center",
               justifyContent: "center",
               flexDirection: "row",
-              gap: 6,
               backgroundColor: active ? c.card : "transparent",
               boxShadow: active
                 ? "0 1px 2px #0000000F, 0 0 0 1px #0000000A"
                 : undefined,
             }}
           >
-            {o.icon?.(active)}
-            {o.label ? (
-              <Txt
-                variant="meta"
-                weight="medium"
-                tone={active ? "ink" : "muted"}
-              >
-                {o.label}
-              </Txt>
-            ) : null}
-            {o.count !== undefined ? (
-              <Txt variant="caption" tone="faint">
-                {o.count}
-              </Txt>
-            ) : null}
+            <Txt variant="meta" weight="medium" tone={active ? "ink" : "muted"}>
+              {o.label}
+            </Txt>
           </Touch>
         );
       })}
@@ -571,52 +548,25 @@ export const TextField = forwardRef<
   );
 });
 
-export function CountBadge({
-  count,
-  inverse,
-  tone,
-}: {
-  count: number;
-  inverse?: boolean;
-  tone?: "info";
-}) {
+export function CountBadge({ count, tone }: { count: number; tone?: "info" }) {
   const c = useColors();
-  if (tone === "info")
-    return (
-      <View
-        style={{
-          minWidth: 16,
-          height: 16,
-          paddingHorizontal: 4,
-          borderRadius: 999,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: c.info,
-        }}
-      >
-        <Txt
-          style={{ fontFamily: font.semibold, fontSize: 10, lineHeight: 12 }}
-          color="#FFFFFF"
-        >
-          {count > 99 ? "99+" : count}
-        </Txt>
-      </View>
-    );
+  const info = tone === "info";
+  const size = info ? 16 : 18;
   return (
     <View
       style={{
-        minWidth: 18,
-        height: 18,
-        paddingHorizontal: 5,
+        minWidth: size,
+        height: size,
+        paddingHorizontal: info ? 4 : 5,
         borderRadius: 999,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: inverse ? c.onPrimary : c.primary,
+        backgroundColor: info ? c.info : c.primary,
       }}
     >
       <Txt
         style={{ fontFamily: font.semibold, fontSize: 10, lineHeight: 12 }}
-        color={inverse ? c.primary : c.onPrimary}
+        color={info ? "#FFFFFF" : c.onPrimary}
       >
         {count > 99 ? "99+" : count}
       </Txt>
@@ -626,71 +576,52 @@ export function CountBadge({
 
 export function Checkbox({
   checked,
-  indeterminate,
   disabled,
   onPress,
 }: {
   checked: boolean;
-  indeterminate?: boolean;
   disabled?: boolean;
   onPress?: () => void;
 }) {
   const c = useColors();
-  const on = checked || indeterminate;
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       hitSlop={13}
       accessibilityRole="checkbox"
-      accessibilityState={{
-        checked: indeterminate ? "mixed" : checked,
-        disabled,
-      }}
+      accessibilityState={{ checked, disabled }}
       style={{
         width: 18,
         height: 18,
         borderRadius: radius.xs,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: on ? c.primary : c.surface,
+        backgroundColor: checked ? c.primary : c.surface,
         borderWidth: 1,
-        borderColor: on ? c.primary : c.fillStrong,
-        boxShadow: on ? c.raisedPrimary : c.raised,
+        borderColor: checked ? c.primary : c.fillStrong,
+        boxShadow: checked ? c.raisedPrimary : c.raised,
         opacity: disabled ? 0.64 : 1,
       }}
     >
-      {on ? (
-        <CheckGlyph
-          color={c.onPrimary}
-          size={14}
-          weight={3}
-          indeterminate={indeterminate}
-        />
-      ) : null}
+      {checked ? <CheckGlyph color={c.onPrimary} size={14} weight={3} /> : null}
     </Pressable>
   );
 }
 
-export function CheckGlyph({
+function CheckGlyph({
   color,
   size = 18,
   weight = 2,
-  indeterminate,
 }: {
   color: string;
   size?: number;
   weight?: number;
-  indeterminate?: boolean;
 }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path
-        d={
-          indeterminate
-            ? "M5.252 12h13.496"
-            : "M5.252 12.7 10.2 18.63 18.748 5.37"
-        }
+        d="M5.252 12.7 10.2 18.63 18.748 5.37"
         fill="none"
         stroke={color}
         strokeWidth={weight}

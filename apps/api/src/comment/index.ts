@@ -2,6 +2,7 @@ import { HTTPException } from "hono/http-exception";
 import { activitySchema } from "../activity/response";
 import {
   apiRouter,
+  type BaseVariables,
   createRoute,
   errorResponse,
   jsonResponse,
@@ -32,7 +33,7 @@ const getTaskCommentsRoute = createRoute({
   description:
     "Get every comment on a task, oldest first, each with its author's name and avatar.",
   middleware: [
-    workspaceAccess.fromTaskId(),
+    workspaceAccess.fromTask("taskId"),
     requireWorkspacePermission({ task: ["read"] }),
   ] as const,
   request: { params: taskIdParam },
@@ -52,7 +53,7 @@ const createTaskCommentRoute = createRoute({
   description:
     "Add a comment to a task. Mentions in the content notify the mentioned users, and the assignee is notified too. Returns the stored activity row, which carries no author object -- read the list route for that.",
   middleware: [
-    workspaceAccess.fromTaskId(),
+    workspaceAccess.fromTask("taskId"),
     requireWorkspacePermission({ task: ["update"] }),
   ] as const,
   request: {
@@ -117,7 +118,7 @@ const deleteTaskCommentRoute = createRoute({
   },
 });
 
-const comment = apiRouter()
+const comment = apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(getTaskCommentsRoute, async (c) =>
     c.json(await getComments(c.req.valid("param").taskId), 200),
   )
@@ -141,17 +142,30 @@ const comment = apiRouter()
         ? { userName: externalUserName, source: externalSource }
         : undefined;
     return c.json(
-      await createComment(taskId, c.get("userId"), content, external),
+      await createComment(taskId, c.get("userId"), content, {
+        external,
+        workspaceId: c.get("workspaceId"),
+      }),
       200,
     );
   })
   .openapi(updateTaskCommentRoute, async (c) => {
     const { id } = c.req.valid("param");
     const { content } = c.req.valid("json");
-    return c.json(await updateComment(c.get("userId"), id, content), 200);
+    return c.json(
+      await updateComment(c.get("userId"), id, content, c.get("workspaceId")),
+      200,
+    );
   })
   .openapi(deleteTaskCommentRoute, async (c) =>
-    c.json(await deleteComment(c.get("userId"), c.req.valid("param").id), 200),
+    c.json(
+      await deleteComment(
+        c.get("userId"),
+        c.req.valid("param").id,
+        c.get("workspaceId"),
+      ),
+      200,
+    ),
   );
 
 export default comment;

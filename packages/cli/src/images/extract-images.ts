@@ -1,3 +1,5 @@
+import { attribute } from "../render/html.js";
+
 export type ImageRef = {
   readonly url: string;
   readonly alt: string;
@@ -14,40 +16,6 @@ const IMG_TAG = /<img\b[^>]*>/giu;
 const ATTACHMENT_TAG = /<kaneo-attachment\b[^>]*>/giu;
 const LINKABLE = /^(?:https?:\/\/|\/)/iu;
 const IMAGE_EXTENSION = /\.(?:apng|avif|gif|heic|heif|jpe?g|png|webp)$/iu;
-const ENTITIES: Readonly<Record<string, string>> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-};
-
-function decodeEntities(text: string): string {
-  return text.replace(
-    /&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]+);/giu,
-    (whole, name: string) => {
-      const code = /^#x/iu.test(name)
-        ? Number.parseInt(name.slice(2), 16)
-        : name.startsWith("#")
-          ? Number(name.slice(1))
-          : Number.NaN;
-      if (Number.isInteger(code) && code > 0 && code <= 0x10ffff) {
-        return String.fromCodePoint(code);
-      }
-      return ENTITIES[name.toLowerCase()] ?? whole;
-    },
-  );
-}
-
-function attribute(tag: string, name: string): string {
-  const match = new RegExp(
-    `\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>/]+))`,
-    "iu",
-  ).exec(tag);
-  return decodeEntities(match?.[1] ?? match?.[2] ?? match?.[3] ?? "").trim();
-}
-
 function withoutCode(markdown: string): string {
   let fence: string | null = null;
   const kept: string[] = [];

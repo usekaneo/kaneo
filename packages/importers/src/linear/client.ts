@@ -8,7 +8,7 @@ import {
   VIEWER_QUERY,
 } from "./queries.js";
 
-export type LinearPageInfo = {
+type LinearPageInfo = {
   hasNextPage: boolean;
   endCursor: string | null;
 };
@@ -59,7 +59,7 @@ export type LinearLabel = {
   parent: { name: string } | null;
 };
 
-export type LinearRelation = {
+type LinearRelation = {
   type: string;
   relatedIssue: { id: string } | null;
 };

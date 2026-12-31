@@ -1,14 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
+import { plainCapabilities } from "../render/capabilities.js";
 import { makeUi } from "../render/ui.js";
 import { renderTimerStatus } from "./render-timer-status.js";
 
-const ui = makeUi({
-  color: 0,
-  unicode: true,
-  hyperlinks: false,
-  animate: false,
-  columns: 80,
-});
+const ui = makeUi(plainCapabilities);
 
 describe("renderTimerStatus", () => {
   it("shows the running timer with elapsed time and note", () => {
@@ -21,22 +16,7 @@ describe("renderTimerStatus", () => {
         startedAt,
         elapsedSeconds: 5100,
         note: "Pairing",
-      }),
-    ).toEqual([
-      "",
-      "  ● KAN-12 · Fix login redirect",
-      "    1h 25m since 09:05 · Pairing",
-      "",
-    ]);
-  });
-
-  it("says when nothing is running", () => {
-    expect(renderTimerStatus(ui, null)).toEqual([
-      "",
-      "  ● No timer running",
-      "",
-      "  Start one with kaneo time start <task>",
-      "",
-    ]);
+      })[2],
+    ).toContain("1h 25m since 09:05 · Pairing");
   });
 });

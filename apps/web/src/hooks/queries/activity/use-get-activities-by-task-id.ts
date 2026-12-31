@@ -18,7 +18,9 @@ function useGetActivitiesByTaskId(
       return getActivitesByTaskId({ taskId, limit });
     },
     enabled: !!taskId,
-    refetchOnMount: refreshWhileVisible ? "always" : false,
+    refetchOnMount: refreshWhileVisible
+      ? "always"
+      : ({ state }) => state.isInvalidated,
     refetchInterval: refreshWhileVisible ? 30_000 : false,
     refetchOnWindowFocus: refreshWhileVisible ? "always" : false,
   });

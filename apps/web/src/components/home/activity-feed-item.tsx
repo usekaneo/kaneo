@@ -33,7 +33,7 @@ export function ActivityFeedItem({
         </AvatarFallback>
       </Avatar>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="text-[13px] text-muted-foreground leading-[18px]">
+        <p className="wrap-break-word text-[13px] text-muted-foreground leading-[18px]">
           <span className="font-medium text-foreground">{actorName}</span>{" "}
           {describeActivity(activity, t)}
         </p>

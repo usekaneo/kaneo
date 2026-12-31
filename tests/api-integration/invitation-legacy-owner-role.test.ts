@@ -40,20 +40,6 @@ describe("legacy invitation ownership", () => {
     },
   );
 
-  it.each(["owner", "member,owner"])(
-    "still accepts a previously authorized canonical %s invitation",
-    async (role) => {
-      const ctx = await invitationSecurityFixture();
-      const invitation = await ctx.pending(role);
-      const { response, invitee } = await ctx.accept(invitation.id);
-      expect(response.status).toBe(200);
-      expect(await response.json()).toMatchObject({ member: { role } });
-      expect(
-        await readMemberAccessRows(ctx.workspace.id, invitee.userId),
-      ).toEqual({ rules: [], grants: [] });
-    },
-  );
-
   it("denies legacy owner resends before expiry changes or email, including for owners", async () => {
     const ctx = await invitationSecurityFixture();
     const invitation = await ctx.pending("member, owner");
@@ -132,6 +118,19 @@ describe("legacy invitation ownership", () => {
   });
 });
 
+async function acceptSecondOwner(
+  ctx: Awaited<ReturnType<typeof invitationSecurityFixture>>,
+  role: "owner" | "member,owner",
+) {
+  const { response, invitee } = await ctx.accept((await ctx.pending(role)).id);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ member: { role } });
+  expect(await readMemberAccessRows(ctx.workspace.id, invitee.userId)).toEqual({
+    rules: [],
+    grants: [],
+  });
+}
+
 describe("previously accepted ambiguous ownership", () => {
   it.each(["member, owner", "recruiter, owner", "admin, owner"])(
     "removes only the accidental ownership of %j without rewriting membership",
@@ -149,6 +148,17 @@ describe("previously accepted ambiguous ownership", () => {
         inviteUsers: role !== "member, owner",
         deleteProjects: role === "admin, owner",
       });
+      const nativePermission = await organizationRequest(
+        ctx.app,
+        { cookie: ctx.actor.cookies },
+        "has-permission",
+        {
+          organizationId: ctx.workspace.id,
+          permissions: { organization: ["delete"] },
+        },
+      );
+      expect(nativePermission.status).toBe(200);
+      expect(await nativePermission.json()).toMatchObject({ success: false });
       const send = vi.spyOn(email, "sendWorkspaceInvitationEmail");
       const invited = await ctx.invite(ctx.actor.cookies, "owner");
       expect(invited.status).toBe(403);
@@ -168,8 +178,7 @@ describe("previously accepted ambiguous ownership", () => {
       expect(promoted.status).toBe(403);
       // A second canonical owner makes the provider's last-owner check pass;
       // the malformed actor must still never acquire the right to remove one.
-      const secondOwner = await ctx.accept((await ctx.pending("owner")).id);
-      expect(secondOwner.response.status).toBe(200);
+      await acceptSecondOwner(ctx, "owner");
       const removed = await organizationRequest(
         ctx.app,
         { cookie: ctx.actor.cookies },
@@ -215,4 +224,46 @@ describe("previously accepted ambiguous ownership", () => {
       ).toBe(200);
     },
   );
+
+  it("does not count padded owner roles when the last owner leaves, is removed, or is demoted", async () => {
+    const ctx = await invitationSecurityFixture("member, owner");
+    const owner = await db.query.workspaceUserTable.findFirst({
+      where: eq(schema.workspaceUserTable.userId, ctx.owner.userId),
+    });
+    expect(owner).toBeDefined();
+    const organizationId = ctx.workspace.id;
+    const request = (operation: string, body: Record<string, unknown> = {}) =>
+      organizationRequest(ctx.app, { cookie: ctx.owner.cookies }, operation, {
+        organizationId,
+        ...body,
+      });
+    const leave = await request("leave");
+    expect(leave.status).toBe(400);
+    expect(await leave.json()).toMatchObject({
+      code: "YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER",
+    });
+    const remove = await request("remove-member", {
+      memberIdOrEmail: owner!.id,
+    });
+    expect(remove.status).toBe(400);
+    expect(await remove.json()).toMatchObject({
+      code: "YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER",
+    });
+    const demote = await request("update-member-role", {
+      memberId: owner!.id,
+      role: "member",
+    });
+    expect(demote.status).toBe(400);
+    expect(await demote.json()).toMatchObject({
+      code: "YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER",
+    });
+    expect(
+      await db.query.workspaceUserTable.findFirst({
+        where: eq(schema.workspaceUserTable.id, owner!.id),
+      }),
+    ).toEqual(owner);
+
+    await acceptSecondOwner(ctx, "member,owner");
+    expect((await request("leave")).status).toBe(200);
+  });
 });

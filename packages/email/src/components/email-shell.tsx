@@ -1,18 +1,16 @@
 import { Column, Container, Head, Html, Img, Preview } from "react-email";
-import React, { useContext } from "react";
+import { useContext, type ReactNode } from "react";
 import { BrandNameContext } from "./brand-name-context";
 import { Row } from "./row";
 import { emailAsset } from "./assets";
 import { themeCss } from "./theme";
 import { colors, fontFamily } from "./tokens";
 
-void React;
-
 type EmailShellProps = {
   title: string;
   preview: string;
   lang: string;
-  children: React.ReactNode;
+  children: ReactNode;
 };
 
 export function EmailShell({

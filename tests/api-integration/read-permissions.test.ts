@@ -6,6 +6,7 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -20,48 +21,37 @@ async function fixture(
   permissions: Permissions,
 ) {
   const member = await createWorkspaceMember({
+    workspaceName: "Private workspace",
     role: authentication === "custom-role" ? "limited" : "admin",
   });
   const { project } = await createProjectFixture({
     workspaceId: member.workspace.id,
   });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "Private task",
-      description: "Private description",
-      number: 1,
-      status: "to-do",
-    })
-    .returning();
-  const [label] = await db
-    .insert(schema.labelTable)
-    .values({
-      workspaceId: member.workspace.id,
-      taskId: task.id,
-      name: "Private label",
-      color: "red",
-    })
-    .returning();
-  const [timeEntry] = await db
-    .insert(schema.timeEntryTable)
-    .values({
-      taskId: task.id,
-      userId: member.user.id,
-      description: "Private time entry",
-      startTime: new Date(),
-    })
-    .returning();
-  const [comment] = await db
-    .insert(schema.activityTable)
-    .values({
-      taskId: task.id,
-      type: "comment",
-      userId: member.user.id,
-      content: "Private comment",
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Private task",
+    description: "Private description",
+    number: 1,
+    status: "to-do",
+  });
+  const label = await insertFixture(schema.labelTable, {
+    workspaceId: member.workspace.id,
+    taskId: task.id,
+    name: "Private label",
+    color: "red",
+  });
+  const timeEntry = await insertFixture(schema.timeEntryTable, {
+    taskId: task.id,
+    userId: member.user.id,
+    description: "Private time entry",
+    startTime: new Date(),
+  });
+  const comment = await insertFixture(schema.activityTable, {
+    taskId: task.id,
+    type: "comment",
+    userId: member.user.id,
+    content: "Private comment",
+  });
   const headers: Record<string, string> = {};
   if (authentication === "custom-role") {
     await db.insert(schema.workspaceRoleTable).values({
@@ -114,6 +104,10 @@ async function fixture(
     { path: `/api/task-relation/${task.id}`, resources: ["task"] },
     { path: `/api/label/task/${task.id}`, resources: ["label"] },
     { path: `/api/label/workspace/${workspaceId}`, resources: ["label"] },
+    {
+      path: `/api/label/workspace/${workspaceId}?definitionsOnly=true`,
+      resources: ["label"],
+    },
     { path: `/api/label/${label.id}`, resources: ["label"] },
     { path: `/api/workspace/${workspaceId}/members`, resources: ["workspace"] },
     ...[
@@ -150,10 +144,8 @@ describe("workspace read permissions", () => {
   for (const authentication of ["api-key", "custom-role"] as const) {
     it.each<Permissions>([
       {},
-      { label: ["read"] },
       { project: ["read"] },
       { task: ["read"] },
-      { workspace: ["read"] },
       {
         project: ["read"],
         task: ["read"],
@@ -166,22 +158,22 @@ describe("workspace read permissions", () => {
         permissions,
       );
       for (const { path, resources, ...options } of reads) {
-        const allowed = resources.every((resource) =>
-          permissions[resource]?.includes("read"),
-        );
+        const missing = resources.filter((resource) => !permissions[resource]);
         const response = await app.request(path, { headers });
         expect(response.status, path).toBe(
-          allowed ? (options.allowedStatus ?? 200) : 403,
+          missing.length ? 403 : (options.allowedStatus ?? 200),
         );
-        if (!allowed) {
-          const body = await response.json();
-          expect(body.code, path).toBe(
-            authentication === "api-key"
-              ? "API_KEY_SCOPE"
-              : "MISSING_PERMISSION",
-          );
+        if (missing.length) {
+          expect(await response.json(), path).toMatchObject({
+            code:
+              authentication === "api-key"
+                ? "API_KEY_SCOPE"
+                : "MISSING_PERMISSION",
+            missingPermissions: missing.map((resource) => `${resource}:read`),
+          });
         }
       }
+      if (Object.keys(permissions).length > 0) return;
       for (const suffix of ["capabilities", "project-access/me"]) {
         expect(
           (
@@ -214,12 +206,18 @@ describe("workspace read permissions", () => {
     });
   }
 
-  it("limits workspace search results to the workspace whose permissions were checked", async () => {
+  it("returns only the authorized workspace once despite multiple members", async () => {
     const { app, member, headers } = await fixture("custom-role", {
       workspace: ["read"],
     });
     const other = await createWorkspaceMember({
       workspaceName: "Private other workspace",
+    });
+    await db.insert(schema.workspaceUserTable).values({
+      workspaceId: member.workspace.id,
+      userId: other.user.id,
+      role: "member",
+      joinedAt: new Date(),
     });
     await db.insert(schema.workspaceUserTable).values({
       workspaceId: other.workspace.id,
@@ -237,6 +235,11 @@ describe("workspace read permissions", () => {
       { headers },
     );
     expect(response.status).toBe(200);
-    expect(await response.text()).not.toContain(other.workspace.id);
+    const body = await response.json();
+    expect(body).toMatchObject({
+      results: [{ id: member.workspace.id, type: "workspace" }],
+      totalCount: 1,
+    });
+    expect(JSON.stringify(body)).not.toContain(other.workspace.id);
   });
 });

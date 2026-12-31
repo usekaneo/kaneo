@@ -123,6 +123,7 @@ export async function verifyApiKey(
         remaining,
         lastRefillAt,
         requestCount,
+        rateLimitWindowStart: usage.rateLimitWindowStart,
         lastRequest: now,
         updatedAt: now,
       })

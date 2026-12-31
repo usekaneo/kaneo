@@ -25,18 +25,14 @@ export function barSegments(
   return segments;
 }
 
-export function progressSegments(
-  ui: Ui,
-  percent: number,
-  width = 10,
-): Segment[] {
+export function progressSegments(ui: Ui, percent: number): Segment[] {
   const value = Math.round(clampRatio(percent / 100) * 100);
   const complete = value === 100;
   return [
     ...barSegments(
       ui,
       value / 100,
-      width,
+      10,
       complete ? ui.theme.success : ui.theme.info,
     ),
     {

@@ -1,7 +1,7 @@
 import { Duration, Effect } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
-export type PublicResponse = {
+type PublicResponse = {
   readonly status: number;
   readonly milliseconds: number;
   readonly body: unknown;

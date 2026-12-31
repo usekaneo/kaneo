@@ -1,7 +1,7 @@
 import type { TimeEntryWithUser } from "../api/time-entries.js";
 import { entrySeconds } from "../time/entry-seconds.js";
 
-export type RunningTimerJson = {
+type RunningTimerJson = {
   readonly user: { readonly id: string; readonly name: string | null } | null;
   readonly startedAt: string;
 };

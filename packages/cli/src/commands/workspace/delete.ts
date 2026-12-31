@@ -10,7 +10,7 @@ import { withSpinner } from "../../output/spinner.js";
 import { Session } from "../../services/session.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runWorkspaceDelete = Effect.fn("command.workspace.delete")(
+const runWorkspaceDelete = Effect.fn("command.workspace.delete")(
   function* (options: { readonly workspace: string; readonly yes: boolean }) {
     const session = yield* Session;
     const { workspace } = yield* resolveWorkspace(
@@ -87,7 +87,7 @@ export const workspaceDelete = Command.make(
       Flag.withDefault(false),
     ),
   },
-  (options) => runWorkspaceDelete(options),
+  runWorkspaceDelete,
 ).pipe(
   Command.withDescription(
     "Permanently delete a workspace with all its projects and tasks",

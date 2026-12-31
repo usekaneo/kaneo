@@ -1,7 +1,7 @@
 import { Result } from "effect";
 import { InvalidArgument } from "../errors/errors.js";
 
-export const MAX_KEY_LENGTH = 8;
+const MAX_KEY_LENGTH = 8;
 
 const LETTER_OR_NUMBER = /[\p{L}\p{N}]/u;
 const KEY_PATTERN = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}]*$/u;
@@ -32,14 +32,13 @@ export function deriveProjectKey(name: string): string {
 
 export function validateProjectKey(
   input: string,
-  flag = "--key",
 ): Result.Result<string, InvalidArgument> {
   const key = input.normalize("NFKC").trim().toUpperCase();
   if (key === "") {
     return Result.fail(
       new InvalidArgument({
         message: "The project key cannot be empty.",
-        hint: `Pass ${flag} with a short key, for example ${flag} KAN.`,
+        hint: "Pass --key with a short key, for example --key KAN.",
       }),
     );
   }

@@ -9,8 +9,7 @@ export const IMPORT_RUN_PROJECT_STATUSES = [
   "failed",
 ] as const;
 
-export type ImportRunProjectStatus =
-  (typeof IMPORT_RUN_PROJECT_STATUSES)[number];
+type ImportRunProjectStatus = (typeof IMPORT_RUN_PROJECT_STATUSES)[number];
 
 export type ImportCounts = {
   columns: number;
@@ -32,7 +31,7 @@ export type ImportRunProject = {
   error: string | null;
 };
 
-export const EMPTY_IMPORT_COUNTS: ImportCounts = {
+const EMPTY_IMPORT_COUNTS: ImportCounts = {
   columns: 0,
   tasks: 0,
   labels: 0,

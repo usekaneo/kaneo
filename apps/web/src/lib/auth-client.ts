@@ -1,4 +1,5 @@
 import { apiKeyClient } from "@better-auth/api-key/client";
+import { ac, admin, member, owner, viewer } from "@kaneo/permissions";
 import {
   adminClient,
   anonymousClient,
@@ -12,7 +13,7 @@ import {
 } from "better-auth/client/plugins";
 import type { AccessControl } from "better-auth/plugins/access";
 import { createAuthClient } from "better-auth/react";
-import { ac, admin, member, owner, viewer } from "./permissions";
+import { refreshWorkspacesOnInvitationAccept } from "./refresh-workspaces-on-invitation-accept";
 
 const getBaseURL = () => {
   const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:1337";
@@ -63,6 +64,7 @@ export const authClient = createAuthClient({
         },
       }),
     }),
+    refreshWorkspacesOnInvitationAccept(),
     deviceAuthorizationClient(),
     apiKeyClient(),
     adminClient(),

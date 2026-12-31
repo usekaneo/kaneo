@@ -33,7 +33,6 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -43,8 +42,8 @@ import { cn } from "@/lib/utils";
 import type { ProjectWithTasks } from "@/types/project";
 import messages from "../../../../../i18n/en-US.json";
 import { version } from "../../../../../package.json";
-import { getCompletionPercentage } from "./assigned-tasks";
-import { CURRENT_USER, MOCK_WORKSPACE } from "./mock-data";
+import { projectProgress } from "./count-project-tasks";
+import { CURRENT_USER, WORKSPACE_NAME } from "./mock-data";
 import { getProjectIcon } from "./project-icon";
 import { ProjectProgress } from "./project-progress";
 
@@ -101,11 +100,7 @@ export function PreviewSidebar({
   ];
 
   return (
-    <Sidebar
-      collapsible="offcanvas"
-      variant="inset"
-      className="border-none pt-1.5"
-    >
+    <Sidebar>
       <SidebarHeader className="pt-1 pb-1.5">
         <div className="flex w-full items-center justify-between gap-2">
           <SidebarMenu>
@@ -113,15 +108,12 @@ export function PreviewSidebar({
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
-                    <SidebarMenuButton
-                      className="group h-8 w-full rounded-md px-2 text-sidebar-foreground data-[active=true]:bg-sidebar-accent/50"
-                      size="default"
-                    />
+                    <SidebarMenuButton className="group h-8 w-full rounded-md px-2 text-sidebar-foreground data-[active=true]:bg-sidebar-accent/50" />
                   }
                 >
                   <div className="flex w-full min-w-0 items-center">
                     <span className="truncate text-sm font-medium text-foreground">
-                      {MOCK_WORKSPACE.name}
+                      {WORKSPACE_NAME}
                     </span>
                   </div>
                   <ChevronDown className="ml-1 size-3.5 text-foreground/70 opacity-90 transition-[rotate,opacity] duration-200 ease-out group-hover:opacity-100" />
@@ -137,7 +129,7 @@ export function PreviewSidebar({
                       {messages.navigation.workspaceSwitcher.workspaces}
                     </DropdownMenuLabel>
                     <DropdownMenuItem className="h-7 text-sm data-highlighted:bg-sidebar-accent">
-                      {MOCK_WORKSPACE.name}
+                      {WORKSPACE_NAME}
                     </DropdownMenuItem>
                   </DropdownMenuGroup>
                   <DropdownMenuSeparator />
@@ -174,7 +166,6 @@ export function PreviewSidebar({
                     isActive={
                       item.page !== undefined && item.page === activePage
                     }
-                    size="default"
                     className={cn(
                       "h-8 text-sm",
                       !item.page &&
@@ -205,13 +196,7 @@ export function PreviewSidebar({
 
         <Collapsible defaultOpen>
           <SidebarGroup className="gap-1 p-2 pt-1">
-            <CollapsibleTrigger
-              nativeButton={false}
-              className="data-panel-open:[&_svg]:rotate-90"
-              render={
-                <SidebarGroupLabel className="h-7 cursor-pointer justify-start gap-1 px-0 text-sidebar-accent-foreground" />
-              }
-            >
+            <CollapsibleTrigger className="flex h-7 shrink-0 items-center justify-start gap-1 rounded-lg text-xs font-medium text-sidebar-accent-foreground outline-hidden ring-sidebar-ring focus-visible:ring-2 data-panel-open:[&_svg]:rotate-90">
               <span>{sidebarCopy.projects}</span>
               <ChevronRight className="h-3.5 w-3.5 text-sidebar-foreground/60 transition-transform duration-200" />
             </CollapsibleTrigger>
@@ -238,7 +223,6 @@ export function PreviewSidebar({
                             activePage === null &&
                             project.id === activeProjectId
                           }
-                          size="default"
                           className="h-8 text-sm"
                           onClick={() => onProjectSelect(project.id)}
                         >
@@ -247,7 +231,7 @@ export function PreviewSidebar({
                             {project.name}
                           </span>
                           <ProjectProgress
-                            percentage={getCompletionPercentage(project)}
+                            percentage={projectProgress(project).completion}
                             className="text-muted-foreground group-hover/menu-item:opacity-0"
                           />
                         </SidebarMenuButton>
@@ -274,10 +258,7 @@ export function PreviewSidebar({
             { title: messages.navigation.userMenu.settings, icon: Settings },
           ].map((item) => (
             <SidebarMenuItem key={item.title}>
-              <SidebarMenuButton
-                size="default"
-                className="h-8 cursor-default text-sm hover:bg-transparent active:bg-transparent"
-              >
+              <SidebarMenuButton className="h-8 cursor-default text-sm hover:bg-transparent active:bg-transparent">
                 <item.icon aria-hidden="true" />
                 <span>{item.title}</span>
               </SidebarMenuButton>

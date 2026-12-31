@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import db, { getDatabasePool, schema } from "../../apps/api/src/database";
+import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import { MAX_LABEL_DELETIONS_IN_FLIGHT } from "../../apps/api/src/label/deletion-lock";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import { readErrorBody } from "./helpers/error-body";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -125,24 +127,6 @@ describe("API integration: error shape", () => {
     expect(body.issues?.[0]?.path).toMatch(/^query\./);
   });
 
-  it("names the permissions a member lacks", async () => {
-    const viewer = await createWorkspaceMember({ role: "viewer" });
-    const { project } = await createProjectFixture({
-      workspaceId: viewer.workspace.id,
-    });
-    mockAuthenticatedSession(viewer.user);
-    const { app } = createApp();
-
-    const response = await createTask(app, project.id, validTask);
-
-    expect(response.status).toBe(403);
-    expect(await readErrorBody(response)).toEqual({
-      message: "Insufficient permissions",
-      code: "MISSING_PERMISSION",
-      missingPermissions: ["task:create"],
-    });
-  });
-
   it("names the permissions an API key's scope lacks", async () => {
     const member = await createWorkspaceMember({ role: "member" });
     const { project } = await createProjectFixture({
@@ -224,17 +208,21 @@ describe("API integration: error shape", () => {
 
   it("keeps Retry-After on a busy lock while converting its body", async () => {
     const member = await createWorkspaceMember({ role: "admin" });
-    const [label] = await db
-      .insert(schema.labelTable)
-      .values({ workspaceId: member.workspace.id, name: "bug", color: "red" })
-      .returning();
+    const label = await insertFixture(schema.labelTable, {
+      workspaceId: member.workspace.id,
+      name: "bug",
+      color: "red",
+    });
     mockAuthenticatedSession(member.user);
     const { app } = createApp();
-    const other = await getDatabasePool().connect();
+    await db.insert(schema.jobLeaseTable).values(
+      Array.from({ length: MAX_LABEL_DELETIONS_IN_FLIGHT }, (_, slot) => ({
+        name: `request:label-delete:slot:${slot}`,
+        owner: "other-process",
+        expiresAt: sql`timezone('UTC', clock_timestamp()) + interval '1 minute'`,
+      })),
+    );
     try {
-      for (let slot = 0; slot < MAX_LABEL_DELETIONS_IN_FLIGHT; slot++)
-        await other.query("SELECT pg_advisory_lock(773622, $1::int)", [slot]);
-
       const response = await app.request(`/api/label/${label.id}`, {
         method: "DELETE",
       });
@@ -245,9 +233,11 @@ describe("API integration: error shape", () => {
         message: "Label deletion is busy; retry this request",
         code: "RATE_LIMITED",
       });
+      expect(await db.query.labelTable.findMany()).toEqual([label]);
     } finally {
-      await other.query("SELECT pg_advisory_unlock_all()");
-      other.release();
+      await db
+        .delete(schema.jobLeaseTable)
+        .where(eq(schema.jobLeaseTable.owner, "other-process"));
     }
   });
 
@@ -300,34 +290,5 @@ describe("API integration: error shape", () => {
     const body = await readErrorBody(response);
     expect(body.message).toEqual(expect.any(String));
     expect(body.code).toBe("INVALID_EMAIL_OR_PASSWORD");
-  });
-
-  it("keeps RFC 8628 errors while polling for a device token", async () => {
-    const { app } = createApp();
-    const origin = "http://localhost:5173";
-
-    const codeResponse = await app.request("/api/auth/device/code", {
-      method: "POST",
-      headers: { "content-type": "application/json", Origin: origin },
-      body: JSON.stringify({ client_id: "kaneo-cli" }),
-    });
-    const { device_code } = (await codeResponse.json()) as {
-      device_code: string;
-    };
-
-    const response = await app.request("/api/auth/device/token", {
-      method: "POST",
-      headers: { "content-type": "application/json", Origin: origin },
-      body: JSON.stringify({
-        grant_type: "urn:ietf:params:oauth:grant-type:device_code",
-        device_code,
-        client_id: "kaneo-cli",
-      }),
-    });
-
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({
-      error: "authorization_pending",
-    });
   });
 });

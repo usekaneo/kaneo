@@ -1,3 +1,5 @@
+import { IssuePreparationError } from "../../sync/issue-preparation-error";
+import { providerRateLimitHeaders } from "../../sync/provider-rate-limit-headers";
 import * as Sentry from "@sentry/node";
 import { destinationFetch } from "../../../import/destination-fetch";
 import { assertPublicDestination } from "../../../utils/assert-public-destination";
@@ -57,6 +59,8 @@ export class GiteaApiError extends Error {
     public status: number,
     public kind: GiteaApiErrorKind,
     public body?: string,
+    public retryAfter?: string | null,
+    public response?: { headers: Record<string, string> },
   ) {
     super(message);
     this.name = "GiteaApiError";
@@ -81,7 +85,12 @@ export async function giteaFetch<T>(
   const root = normalizeGiteaBaseUrl(baseUrl);
   const url = `${root}/api/v1${path.startsWith("/") ? path : `/${path}`}`;
 
-  await assertPublicDestination(root, "Gitea");
+  try {
+    await assertPublicDestination(root, "Gitea");
+  } catch (error) {
+    if (init?.method === "POST") throw new IssuePreparationError(error);
+    throw error;
+  }
 
   const controller = new AbortController();
   let timedOut = false;
@@ -135,6 +144,8 @@ export async function giteaFetch<T>(
         res.status,
         "HTTP_ERROR",
         text,
+        res.headers?.get("retry-after"),
+        { headers: providerRateLimitHeaders(res.headers) },
       );
     }
 
@@ -398,23 +409,6 @@ export function createGiteaClient(
           body: JSON.stringify({ labels: chunk }),
         });
       }
-    },
-
-    async replaceIssueLabels(
-      repositoryOwner: string,
-      repositoryName: string,
-      index: number,
-      labelIds: number[],
-    ) {
-      await giteaFetch<unknown>(
-        baseUrl,
-        accessToken,
-        `${owner(repositoryOwner, repositoryName)}/issues/${index}/labels`,
-        {
-          method: "PUT",
-          body: JSON.stringify({ labels: labelIds }),
-        },
-      );
     },
 
     async removeLabelFromIssue(

@@ -12,15 +12,22 @@ type WorkspaceRuleRowProps = {
   workspace: { id: string; name: string };
   rule: WorkspaceRule | undefined;
   availability: ChannelAvailabilityMap;
+  hasSmtp: boolean;
 };
 
 export function WorkspaceRuleRow({
   workspace,
   rule,
   availability,
+  hasSmtp,
 }: WorkspaceRuleRowProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const channels: ChannelAvailabilityMap =
+    !hasSmtp && availability.email === "available"
+      ? { ...availability, email: "requiresSmtp" }
+      : availability;
+  const summary = getWorkspaceRuleSummary(rule, channels, t);
   const initial = Array.from(workspace.name.trim())[0]?.toUpperCase() ?? "";
 
   return (
@@ -33,15 +40,17 @@ export function WorkspaceRuleRow({
         }
         title={workspace.name}
         badge={
-          rule ? (
-            <StatusBadge tone={rule.isActive ? "success" : "warning"}>
-              {rule.isActive
-                ? t("settings:notificationsPage.statusSending")
-                : t("settings:notificationsPage.statusPaused")}
+          summary ? (
+            <StatusBadge tone="success">
+              {t("settings:notificationsPage.statusSending")}
+            </StatusBadge>
+          ) : rule && !rule.isActive ? (
+            <StatusBadge tone="warning">
+              {t("settings:notificationsPage.statusPaused")}
             </StatusBadge>
           ) : null
         }
-        description={getWorkspaceRuleSummary(rule, availability, t)}
+        description={summary ?? t("settings:notificationsPage.onlyInKaneo")}
       >
         <Button
           aria-label={
@@ -65,7 +74,7 @@ export function WorkspaceRuleRow({
         </Button>
       </SettingsRow>
       <WorkspaceRuleDialog
-        availability={availability}
+        availability={channels}
         onOpenChange={setOpen}
         open={open}
         rule={rule}

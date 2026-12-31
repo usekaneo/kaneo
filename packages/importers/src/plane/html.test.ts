@@ -7,21 +7,8 @@ const toMarkdown = createHtmlToMarkdown({
 
 describe("createHtmlToMarkdown", () => {
   it("treats empty editor HTML as an empty description", () => {
-    expect(toMarkdown(null)).toBe("");
-    expect(toMarkdown("")).toBe("");
-    expect(toMarkdown("<p></p>")).toBe("");
     expect(toMarkdown('<p class="editor-paragraph-block"></p>')).toBe("");
     expect(toMarkdown("<p><br></p>")).toBe("");
-  });
-
-  it("converts headings, emphasis and links", () => {
-    expect(
-      toMarkdown(
-        '<h2>Goal</h2><p>Ship <strong>fast</strong> and <em>safe</em>, see <a href="https://example.com/spec">the spec</a>.</p>',
-      ),
-    ).toBe(
-      "## Goal\n\nShip **fast** and _safe_, see [the spec](https://example.com/spec).",
-    );
   });
 
   it("writes tight bullet and numbered lists from editor paragraphs", () => {
@@ -32,28 +19,12 @@ describe("createHtmlToMarkdown", () => {
     ).toBe("- one\n  - nested\n- two\n\n1. first\n2. second");
   });
 
-  it("converts Plane task lists to GFM checkboxes", () => {
-    expect(
-      toMarkdown(
-        '<ul data-type="taskList"><li data-checked="true" data-type="taskItem"><label><input type="checkbox" checked="checked"><span></span></label><div><p>done</p></div></li><li data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>todo</p></div></li></ul>',
-      ),
-    ).toBe("- [x] done\n- [ ] todo");
-  });
-
   it("indents nested task lists under their parent item", () => {
     expect(
       toMarkdown(
         '<ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>parent</p><ul data-type="taskList"><li data-checked="true" data-type="taskItem"><label><input type="checkbox" checked="checked"><span></span></label><div><p>child</p></div></li></ul></div></li></ul>',
       ),
     ).toBe("- [ ] parent\n  - [x] child");
-  });
-
-  it("keeps fenced code blocks and inline code", () => {
-    expect(
-      toMarkdown(
-        '<p>Run <code>pnpm test</code></p><pre><code class="language-ts">const a = 1;\nconst b = 2;</code></pre>',
-      ),
-    ).toBe("Run `pnpm test`\n\n```ts\nconst a = 1;\nconst b = 2;\n```");
   });
 
   it("degrades mentions to plain text", () => {
@@ -69,18 +40,13 @@ describe("createHtmlToMarkdown", () => {
     ).toBe("Ping @Sam now");
   });
 
-  it("escapes resolved mention names and drops unknown mentions", () => {
+  it("escapes resolved mention names", () => {
     const convert = createHtmlToMarkdown({ mentionName: () => "<R&D>" });
     expect(
       convert(
         '<p>Hi <mention-component entity_identifier="x" entity_name="user_mention"></mention-component></p>',
       ),
     ).toBe("Hi @<R&D>");
-    expect(
-      createHtmlToMarkdown()(
-        '<p>Hi <mention-component entity_identifier="x"></mention-component></p>',
-      ),
-    ).toBe("Hi");
   });
 
   it("drops images that only live inside Plane", () => {

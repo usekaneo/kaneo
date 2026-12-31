@@ -14,10 +14,7 @@ export type NormalizedProjectValues = {
   includeSubtasks?: boolean;
 };
 
-export type ProjectFieldChanges = Record<
-  keyof NormalizedProjectValues,
-  boolean
->;
+type ProjectFieldChanges = Record<keyof NormalizedProjectValues, boolean>;
 
 export function normalizeProjectValues(
   data: ProjectFormValues,

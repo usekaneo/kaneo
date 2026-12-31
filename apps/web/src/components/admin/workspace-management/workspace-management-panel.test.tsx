@@ -1,4 +1,8 @@
 import {
+  INSTANCE_PERMISSIONS,
+  type InstancePermission,
+} from "@kaneo/permissions";
+import {
   cleanup,
   fireEvent,
   render,
@@ -22,34 +26,11 @@ import useAdminWorkspaceMembers from "@/hooks/queries/admin/use-admin-workspace-
 import useAdminWorkspaces from "@/hooks/queries/admin/use-admin-workspaces";
 import WorkspaceManagementPanel from "./workspace-management-panel";
 
-vi.mock("@/hooks/queries/admin/use-admin-access", () => {
-  const permissions = [
-    "users:read",
-    "users:create",
-    "users:update",
-    "users:disable",
-    "users:delete",
-    "users:credentials",
-    "users:sessions",
-    "users:api_keys",
-    "workspaces:read",
-    "workspaces:manage",
-    "workspaces:archive",
-    "workspaces:delete",
-    "audit:read",
-    "system:read",
-    "instance:settings",
-    "roles:manage",
-  ];
-  return {
-    default: () => ({
-      permissions,
-      can: (permission: string) => permissions.includes(permission),
-    }),
-  };
-});
-vi.mock("@/hooks/queries/admin/use-admin-roles", () => ({
-  default: () => ({ data: [] }),
+vi.mock("@/hooks/queries/admin/use-admin-access", () => ({
+  default: () => ({
+    can: (permission: InstancePermission) =>
+      INSTANCE_PERMISSIONS.includes(permission),
+  }),
 }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -99,22 +80,21 @@ vi.mock(
     default: () => ({ data: [{ userId: "grace", projectIds: ["p1", "p2"] }] }),
   }),
 );
-vi.mock("@/components/team/member-project-access-dialog", () => ({
-  default: ({
-    open,
-    member,
-    access,
-  }: {
-    open: boolean;
-    member: { name: string } | null;
-    access: { projectAccess: string; projectIds: string[] };
-  }) =>
-    open ? (
-      <div data-testid="project-access-dialog">
-        {`${member?.name}:${access.projectAccess}:${access.projectIds.length}`}
-      </div>
-    ) : null,
+vi.mock("@/hooks/queries/project/use-get-projects", () => ({
+  default: () => ({
+    data: [
+      { id: "p1", name: "Alpha" },
+      { id: "p2", name: "Beta" },
+    ],
+  }),
 }));
+vi.mock("@/hooks/queries/workspace-users/use-get-my-project-access", () => ({
+  default: () => ({ data: { projectAccess: "all" } }),
+}));
+vi.mock(
+  "@/hooks/mutations/workspace-user/use-update-member-project-access",
+  () => ({ default: () => ({ mutateAsync: vi.fn(), isPending: false }) }),
+);
 
 const mocks = vi.hoisted(() => ({
   updateRole: vi.fn(),
@@ -274,44 +254,9 @@ beforeEach(() => {
   }
 });
 
-afterEach(() => {
-  cleanup();
-});
+afterEach(cleanup);
 
 describe("WorkspaceManagementPanel", () => {
-  it("lists workspaces with their owners and counts", () => {
-    render(<WorkspaceManagementPanel />);
-
-    const acmeRow = screen
-      .getByText("Acme")
-      .closest('[role="row"]') as HTMLElement;
-    expect(within(acmeRow).getByText("acme-inc")).toBeTruthy();
-    expect(within(acmeRow).getAllByText("Ada Lovelace").length).toBeGreaterThan(
-      0,
-    );
-    expect(within(acmeRow).getByText("2")).toBeTruthy();
-    expect(within(acmeRow).getByText("4")).toBeTruthy();
-
-    const orphanRow = screen
-      .getByText("Orphaned")
-      .closest('[role="row"]') as HTMLElement;
-    expect(
-      within(orphanRow).getAllByText("settings:adminWorkspaces.noOwner").length,
-    ).toBeGreaterThan(0);
-  });
-
-  it("shows the empty state when nothing matches", () => {
-    useAdminWorkspacesMock.mockReturnValue(workspacesResult([]));
-    render(<WorkspaceManagementPanel />);
-
-    expect(
-      screen.getByText("settings:adminWorkspaces.emptyTitle"),
-    ).toBeTruthy();
-    expect(
-      screen.queryByRole("button", { name: "settings:adminWorkspaces.next" }),
-    ).toBeNull();
-  });
-
   it("retries after a failed load", () => {
     const refetch = vi.fn();
     useAdminWorkspacesMock.mockReturnValue({
@@ -323,31 +268,26 @@ describe("WorkspaceManagementPanel", () => {
     } as unknown as ReturnType<typeof useAdminWorkspaces>);
     render(<WorkspaceManagementPanel />);
 
-    expect(screen.getByText("settings:adminWorkspaces.loadError")).toBeTruthy();
     fireEvent.click(
       screen.getByRole("button", { name: "settings:adminWorkspaces.retry" }),
     );
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it("opens a workspace's members with owners first", async () => {
+  it("lists owners first and protects the only owner from member actions", async () => {
     const dialog = await openAcme();
 
     expect(useAdminWorkspaceMembersMock).toHaveBeenLastCalledWith("acme", true);
     const rows = within(dialog).getAllByRole("listitem");
     expect(rows[0]?.textContent).toContain("Ada Lovelace");
     expect(
-      within(rows[0] as HTMLElement).getByText("team:roles.owner"),
-    ).toBeTruthy();
-    expect(rows[1]?.textContent).toContain("Grace Hopper");
-    expect(
-      within(dialog).getByRole("combobox", {
-        name: "settings:adminWorkspaces.members.roleLabel|Grace Hopper",
-      }),
-    ).toBeTruthy();
-    expect(
       within(dialog).queryByRole("combobox", {
         name: "settings:adminWorkspaces.members.roleLabel|Ada Lovelace",
+      }),
+    ).toBeNull();
+    expect(
+      within(dialog).queryByRole("button", {
+        name: "settings:adminWorkspaces.members.actions|Ada Lovelace",
       }),
     ).toBeNull();
   });
@@ -425,21 +365,6 @@ describe("WorkspaceManagementPanel", () => {
     expect(mocks.transfer).not.toHaveBeenCalled();
   });
 
-  it("offers no member actions for the only owner", async () => {
-    const dialog = await openAcme();
-
-    expect(
-      within(dialog).queryByRole("button", {
-        name: "settings:adminWorkspaces.members.actions|Ada Lovelace",
-      }),
-    ).toBeNull();
-    expect(
-      within(dialog).getByRole("button", {
-        name: "settings:adminWorkspaces.members.actions|Grace Hopper",
-      }),
-    ).toBeTruthy();
-  });
-
   it("changes a member's role", async () => {
     const dialog = await openAcme();
     fireEvent.click(
@@ -468,8 +393,9 @@ describe("WorkspaceManagementPanel", () => {
     );
 
     expect(
-      (await screen.findByTestId("project-access-dialog")).textContent,
-    ).toBe("Grace Hopper:selected:2");
+      await screen.findByRole("checkbox", { name: "Alpha" }),
+    ).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Beta" })).toBeChecked();
   });
 
   it("adds an instance user with the chosen role", async () => {
@@ -508,15 +434,11 @@ describe("WorkspaceManagementPanel", () => {
     );
   });
 
-  it("marks archived workspaces and offers restore instead of archive", async () => {
+  it("marks archived workspaces and restores them after confirmation", async () => {
     render(<WorkspaceManagementPanel />);
 
-    const acmeRow = screen
-      .getByText("Acme")
-      .closest('[role="row"]') as HTMLElement;
-    const orphanRow = screen
-      .getByText("Orphaned")
-      .closest('[role="row"]') as HTMLElement;
+    const acmeRow = screen.getByRole("row", { name: /Acme/ });
+    const orphanRow = screen.getByRole("row", { name: /Orphaned/ });
     expect(
       within(acmeRow).queryByText("settings:adminWorkspaces.archived"),
     ).toBeNull();
@@ -525,16 +447,24 @@ describe("WorkspaceManagementPanel", () => {
     ).toBeTruthy();
 
     openWorkspaceMenu("Orphaned");
-    expect(
-      await screen.findByRole("menuitem", {
-        name: "settings:adminWorkspaces.actions.restore",
-      }),
-    ).toBeTruthy();
+    const restore = await screen.findByRole("menuitem", {
+      name: "settings:adminWorkspaces.actions.restore",
+    });
     expect(
       screen.queryByRole("menuitem", {
         name: "settings:adminWorkspaces.actions.archive",
       }),
     ).toBeNull();
+    fireEvent.click(restore);
+
+    const confirm = await screen.findByRole("alertdialog");
+    fireEvent.click(
+      within(confirm).getByRole("button", {
+        name: "settings:adminWorkspaces.confirm.restore.action",
+      }),
+    );
+
+    await waitFor(() => expect(mocks.restore).toHaveBeenCalledWith("orphan"));
   });
 
   it("archives a workspace after confirmation", async () => {
@@ -555,25 +485,6 @@ describe("WorkspaceManagementPanel", () => {
 
     await waitFor(() => expect(mocks.archive).toHaveBeenCalledWith("acme"));
     expect(mocks.deleteWorkspace).not.toHaveBeenCalled();
-  });
-
-  it("restores an archived workspace after confirmation", async () => {
-    render(<WorkspaceManagementPanel />);
-    openWorkspaceMenu("Orphaned");
-    fireEvent.click(
-      await screen.findByRole("menuitem", {
-        name: "settings:adminWorkspaces.actions.restore",
-      }),
-    );
-
-    const confirm = await screen.findByRole("alertdialog");
-    fireEvent.click(
-      within(confirm).getByRole("button", {
-        name: "settings:adminWorkspaces.confirm.restore.action",
-      }),
-    );
-
-    await waitFor(() => expect(mocks.restore).toHaveBeenCalledWith("orphan"));
   });
 
   it("deletes a workspace only after its name is typed", async () => {
@@ -597,7 +508,7 @@ describe("WorkspaceManagementPanel", () => {
     fireEvent.click(submit);
     expect(mocks.deleteWorkspace).not.toHaveBeenCalled();
 
-    fireEvent.change(input, { target: { value: "Acme" } });
+    fireEvent.change(input, { target: { value: " Acme " } });
     expect(submit.disabled).toBe(false);
     fireEvent.click(submit);
     await waitFor(() =>

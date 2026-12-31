@@ -1,3 +1,18 @@
+import {
+  creationHint,
+  issueCreationPending,
+} from "../../plugins/sync/wait-for-issue-creation";
+import { issueCreationScope } from "../../plugins/sync/issue-creation-scope";
+import { SyncLeaseBusyError } from "../../plugins/sync/lease-busy-error";
+import {
+  assertAssetsAvailable,
+  extractAssetIds,
+  scheduleOrphanedAssetCleanup,
+} from "../../storage/cleanup-assets";
+import {
+  importNumberedProviderCollections,
+  type ProviderImportResult,
+} from "../../import/numbered-provider-import";
 import { acceptsIssue } from "../../plugins/sync/rules";
 import { canSyncTask } from "../../plugins/sync/eligibility";
 import { sameConfig } from "../../plugins/sync/same-config";
@@ -33,18 +48,12 @@ import { taskDescriptionFromIssue } from "../../plugins/gitlab/utils/issue-descr
 import { isSystemLabelName } from "../../plugins/gitlab/utils/system-labels";
 import { claimTaskNumber } from "../../task/controllers/claim-task-numbers";
 
-type ImportResult = {
-  imported: number;
-  updated: number;
-  skipped: number;
-  errors?: string[];
-};
-
 type GitlabClient = ReturnType<typeof createGitlabClient>;
 
 const PER_PAGE = 100;
 import {
   type IntegrationDatabase,
+  type IntegrationTransaction,
   linkedTaskScope,
   withIntegrationTask,
 } from "../../plugins/github/services/integration-task-scope";
@@ -53,12 +62,8 @@ const MAX_PAGES = 50;
 
 export async function importGitlabIssues(
   projectId: string,
-): Promise<ImportResult> {
-  const errors: string[] = [];
-  let imported = 0;
-  let updated = 0;
-  let skipped = 0;
-
+  currentUserId?: string,
+): Promise<ProviderImportResult> {
   const project = await db.query.projectTable.findFirst({
     where: eq(projectTable.id, projectId),
   });
@@ -106,76 +111,43 @@ export async function importGitlabIssues(
 
   const client = createGitlabClient(config);
 
-  const allIssues: GitlabIssue[] = [];
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const issues = await client.listIssues(config.projectPath, page, "opened");
-    if (issues.length === 0) break;
-    allIssues.push(...issues);
-    if (issues.length < PER_PAGE) break;
-  }
-
-  for (const issue of allIssues) {
-    // Confidential issues are skipped, same as in the webhook.
-    if (issue.confidential) {
-      skipped++;
-      continue;
-    }
-
-    try {
-      const result = await importSingleIssue(
-        issue,
-        integration.id,
-        projectId,
-        project.workspaceId,
-        config,
-        client,
-      );
-
-      if (result === "imported") {
-        imported++;
-      } else if (result === "updated") {
-        updated++;
-      } else {
-        skipped++;
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      errors.push(`Issue !${issue.iid}: ${message}`);
-    }
-  }
-
-  const allMergeRequests: GitlabMergeRequest[] = [];
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const mergeRequests = await client.listMergeRequests(
-      config.projectPath,
-      page,
-    );
-    if (mergeRequests.length === 0) break;
-    allMergeRequests.push(...mergeRequests);
-    if (mergeRequests.length < PER_PAGE) break;
-  }
-
-  for (const mergeRequest of allMergeRequests) {
-    try {
-      await linkMergeRequestToTask(
-        mergeRequest,
-        integration.id,
-        projectId,
-        project.slug,
-        config,
-      );
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      errors.push(`Merge request !${mergeRequest.iid}: ${message}`);
-    }
-  }
-
-  return {
-    imported,
-    updated,
-    skipped,
-    ...(errors.length > 0 ? { errors } : {}),
-  };
+  return importNumberedProviderCollections(
+    {
+      name: "issues",
+      pageSize: PER_PAGE,
+      maxPages: MAX_PAGES,
+      load: (page) => client.listIssues(config.projectPath, page, "opened"),
+      identify: (issue) => `Issue !${issue.iid}`,
+      async apply(issue) {
+        if (issue.confidential) return "skipped";
+        return importSingleIssue(
+          issue,
+          integration.id,
+          projectId,
+          project.workspaceId,
+          config,
+          client,
+          currentUserId,
+        );
+      },
+    },
+    {
+      name: "merge requests",
+      pageSize: PER_PAGE,
+      maxPages: MAX_PAGES,
+      load: (page) => client.listMergeRequests(config.projectPath, page),
+      identify: (mergeRequest) => `Merge request !${mergeRequest.iid}`,
+      async apply(mergeRequest) {
+        await linkMergeRequestToTask(
+          mergeRequest,
+          integration.id,
+          projectId,
+          project.slug,
+          config,
+        );
+      },
+    },
+  );
 }
 
 async function importSingleIssue(
@@ -185,6 +157,7 @@ async function importSingleIssue(
   workspaceId: string,
   config: GitlabConfig,
   client: GitlabClient,
+  currentUserId?: string,
 ): Promise<"imported" | "updated" | "skipped"> {
   const existingLink = await findExternalLink(
     integrationId,
@@ -206,8 +179,12 @@ async function importSingleIssue(
       { id: integrationId, projectId, project: { workspaceId } },
       async (database, afterCommit) => {
         const [linked] = await database
-          .select({ id: externalLinkTable.id })
+          .select({
+            id: externalLinkTable.id,
+            description: taskTable.description,
+          })
           .from(externalLinkTable)
+          .innerJoin(taskTable, eq(taskTable.id, externalLinkTable.taskId))
           .where(
             and(
               eq(externalLinkTable.id, existingLink.id),
@@ -215,16 +192,23 @@ async function importSingleIssue(
               eq(externalLinkTable.integrationId, integrationId),
             ),
           )
-          .for("update");
+          .for("update", { of: externalLinkTable });
         if (
           !linked ||
           !(await canSyncTask(existingLink.taskId, integrationId, database))
         )
           return "skipped" as const;
 
+        const description = taskDescriptionFromIssue(issue.description);
+        await scheduleOrphanedAssetCleanup(
+          database,
+          existingLink.taskId,
+          linked.description,
+          description,
+        );
         const updateData: Record<string, unknown> = {
           title: issue.title,
-          description: taskDescriptionFromIssue(issue.description),
+          description,
         };
 
         if (priority) updateData.priority = priority;
@@ -274,6 +258,17 @@ async function importSingleIssue(
         (await findExternalLink(integrationId, "issue", String(issue.iid), tx))
       )
         return null;
+      const pendingTask = creationHint(issue.description);
+      if (
+        await issueCreationPending(
+          tx,
+          integrationId,
+          pendingTask,
+          issueCreationScope(projectId, config, "gitlab"),
+          issue.iid,
+        )
+      )
+        throw new SyncLeaseBusyError();
       const number = await claimTaskNumber(projectId, tx);
 
       const taskValues: typeof taskTable.$inferInsert = {
@@ -322,9 +317,11 @@ async function importSingleIssue(
   if (!createdTask) return "skipped";
 
   await publishEvent("task.created", {
+    workspaceId,
     ...createdTask,
     taskId: createdTask.id,
     userId: createdTask.userId ?? "",
+    currentUserId,
     type: "task",
     content: null,
     source: "gitlab-import",
@@ -404,7 +401,7 @@ async function importNotesForTask(
   issue: GitlabIssue,
   notes: GitlabNote[],
   taskId: string,
-  database: IntegrationDatabase,
+  database: IntegrationTransaction,
 ): Promise<void> {
   for (const note of notes) {
     // Skip system notes (label/state changes) and internal notes.
@@ -414,6 +411,9 @@ async function importNotesForTask(
 
     const username = note.author?.username ?? note.author?.name ?? "";
 
+    await assertAssetsAvailable(database, taskId, [
+      ...extractAssetIds(note.body),
+    ]);
     await database
       .insert(activityTable)
       .values({

@@ -1,4 +1,5 @@
 import { client } from "@kaneo/libs";
+import { requireRecordList } from "@/fetchers/require-record-list";
 import { HttpError } from "@/lib/http-error";
 
 export async function getAdminWorkspaceMembers(workspaceId: string) {
@@ -10,5 +11,8 @@ export async function getAdminWorkspaceMembers(workspaceId: string) {
     throw await HttpError.fromResponse(response);
   }
 
-  return response.json();
+  return requireRecordList(
+    await response.json(),
+    (row) => typeof row.userId === "string",
+  );
 }

@@ -1,6 +1,17 @@
 import { randomUUID } from "node:crypto";
+import { getTableName } from "drizzle-orm";
+import type { PgInsertValue, PgTable } from "drizzle-orm/pg-core";
 import db, { schema } from "../../../apps/api/src/database";
 import { DEFAULT_PROJECT_COLUMNS } from "../../../apps/api/src/project/controllers/insert-project";
+
+export async function insertFixture<T extends PgTable>(
+  table: T,
+  values: PgInsertValue<T>,
+): Promise<T["$inferSelect"]> {
+  const [row] = await db.insert(table).values(values).returning();
+  if (!row) throw new Error(`Failed to seed ${getTableName(table)}`);
+  return row;
+}
 
 export type SeededMemberContext = {
   user: typeof schema.userTable.$inferSelect;
@@ -17,25 +28,19 @@ export async function createWorkspaceMember(
   const userId = `user-${randomUUID()}`;
   const workspaceId = `workspace-${randomUUID()}`;
 
-  const [user] = await db
-    .insert(schema.userTable)
-    .values({
-      id: userId,
-      email: `${userId}@example.com`,
-      emailVerified: true,
-      name: overrides?.userName || "Integration Test User",
-    })
-    .returning();
+  const user = await insertFixture(schema.userTable, {
+    id: userId,
+    email: `${userId}@example.com`,
+    emailVerified: true,
+    name: overrides?.userName || "Integration Test User",
+  });
 
-  const [workspace] = await db
-    .insert(schema.workspaceTable)
-    .values({
-      id: workspaceId,
-      createdAt: new Date(),
-      name: overrides?.workspaceName || "Integration Test Workspace",
-      slug: `workspace-${randomUUID()}`,
-    })
-    .returning();
+  const workspace = await insertFixture(schema.workspaceTable, {
+    id: workspaceId,
+    createdAt: new Date(),
+    name: overrides?.workspaceName || "Integration Test Workspace",
+    slug: `workspace-${randomUUID()}`,
+  });
 
   await db.insert(schema.workspaceUserTable).values({
     workspaceId: workspace.id,
@@ -58,33 +63,22 @@ export async function createProjectFixture({
   icon?: string;
   slug?: string;
 }) {
-  const [project] = await db
-    .insert(schema.projectTable)
-    .values({
-      workspaceId,
-      name,
-      icon,
-      slug,
-    })
-    .returning();
+  const project = await insertFixture(schema.projectTable, {
+    workspaceId,
+    name,
+    icon,
+    slug,
+  });
 
-  const insertedColumns: (typeof schema.columnTable.$inferSelect)[] = [];
-
-  for (const col of DEFAULT_PROJECT_COLUMNS) {
-    const [inserted] = await db
-      .insert(schema.columnTable)
-      .values({
+  const insertedColumns = await db
+    .insert(schema.columnTable)
+    .values(
+      DEFAULT_PROJECT_COLUMNS.map((column) => ({
+        ...column,
         projectId: project.id,
-        name: col.name,
-        slug: col.slug,
-        position: col.position,
-        isFinal: col.isFinal,
-      })
-      .returning();
-    if (inserted) {
-      insertedColumns.push(inserted);
-    }
-  }
+      })),
+    )
+    .returning();
 
   const columnsBySlug = new Map(
     insertedColumns.map((column) => [column.slug, column]),

@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,8 +14,11 @@ import { InboxTab } from "@/features/home/inbox-tab";
 import { MyTasksTab } from "@/features/home/my-tasks-tab";
 import { WorkspaceSheet } from "@/features/home/workspace-sheet";
 import { userMessage } from "@/lib/api/client";
-import { api } from "@/lib/api/endpoints";
-import { useCurrentWorkspace, useUnreadCount } from "@/lib/hooks";
+import {
+  useCurrentWorkspace,
+  useNotifications,
+  usePendingInvitations,
+} from "@/lib/hooks";
 import { qk } from "@/lib/query";
 import { useRealtime } from "@/lib/realtime";
 import { useSession } from "@/lib/session";
@@ -26,10 +29,24 @@ export default function HomeScreen() {
   const [tab, setTab] = useState<HomeTab>("home");
   const [switcher, setSwitcher] = useState(false);
   const { workspace, isLoading, error, refetch } = useCurrentWorkspace();
-  const unread = useUnreadCount(workspace?.id);
+  const notifications = useNotifications(workspace?.id);
+  const unread = (notifications.data ?? []).filter(
+    (n) => n.isRead !== true,
+  ).length;
 
   useRealtime("api/ws/user", (event) => {
-    if (event.type === "NOTIFICATION_CREATED") {
+    if (
+      event.type === "WORKSPACE_LABELS_UPDATED" &&
+      typeof event.workspaceId === "string" &&
+      event.workspaceId
+    ) {
+      const queryKey = qk.labels(event.workspaceId);
+      const state = client.getQueryState(queryKey);
+      // Invalidation alone reuses an in-flight initial request.
+      if (state?.fetchStatus === "fetching" && state.data === undefined)
+        void client.resetQueries({ queryKey, exact: true });
+      else void client.invalidateQueries({ queryKey, exact: true });
+    } else if (event.type === "NOTIFICATION_CREATED") {
       if (workspace)
         void client.invalidateQueries({
           queryKey: qk.notifications(workspace.id),
@@ -93,13 +110,7 @@ function NoWorkspace() {
   const { t } = useTranslation(["mobile"]);
   const c = useColors();
   const session = useSession();
-  const invitations = useQuery({
-    queryKey: qk.invitations,
-    queryFn: api.pendingInvitations,
-  });
-  const pending = (invitations.data ?? []).filter(
-    (i) => i.status === "pending",
-  ).length;
+  const pending = usePendingInvitations().data?.length ?? 0;
   return (
     <Screen>
       <View

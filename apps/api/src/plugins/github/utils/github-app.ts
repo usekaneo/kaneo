@@ -70,7 +70,7 @@ export function getGithubApp(boundedImport = false): App | null {
   return app;
 }
 
-export async function getInstallationOctokit(
+async function getInstallationOctokit(
   installationId: number,
   boundedImport = false,
 ) {
@@ -84,33 +84,6 @@ export async function getInstallationOctokit(
     data: { integration: "github", op: "installationOctokit" },
   });
   return app.getInstallationOctokit(installationId);
-}
-
-export async function getInstallationIdForRepo(
-  owner: string,
-  repo: string,
-): Promise<number> {
-  const app = getGithubApp();
-  if (!app) {
-    throw new Error("GitHub App not configured");
-  }
-
-  Sentry.addBreadcrumb({
-    category: "integration",
-    level: "info",
-    data: {
-      integration: "github",
-      op: "getInstallationIdForRepo",
-    },
-  });
-
-  const { data: installation } =
-    await app.octokit.rest.apps.getRepoInstallation({
-      owner,
-      repo,
-    });
-
-  return installation.id;
 }
 
 /** Prevent name reuse or transfer from redirecting writes to a different repository. */

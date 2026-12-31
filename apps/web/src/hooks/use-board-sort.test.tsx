@@ -1,74 +1,46 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { act, renderHook } from "@testing-library/react";
+import { StrictMode } from "react";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { useBoardSort } from "./use-board-sort";
 
 describe("useBoardSort", () => {
   const storageKey = "kaneo:board-sort:project-1";
 
-  beforeEach(() => {
-    window.localStorage.clear();
-  });
+  afterEach(() => window.localStorage.clear());
 
-  afterEach(() => {
-    window.localStorage.clear();
-  });
-
-  it("restores persisted sort from storage", async () => {
-    window.localStorage.setItem(
-      storageKey,
-      JSON.stringify({ field: "priority", direction: "desc" }),
+  it("preserves each project's saved sort across Strict Mode mounts and key changes", () => {
+    const otherKey = "kaneo:board-sort:project-2";
+    const saved = { field: "priority", direction: "desc" };
+    const other = { field: "title", direction: "asc" };
+    window.localStorage.setItem(storageKey, JSON.stringify(saved));
+    window.localStorage.setItem(otherKey, JSON.stringify(other));
+    const { result, rerender } = renderHook(
+      (projectId: string) => useBoardSort(projectId),
+      { initialProps: "project-1", wrapper: StrictMode },
     );
+    expect(result.current.sort).toEqual(saved);
+    expect(JSON.parse(window.localStorage.getItem(storageKey)!)).toEqual(saved);
 
-    const { result } = renderHook(() => useBoardSort("project-1"));
-
-    await waitFor(() => {
-      expect(result.current.sort).toEqual({
-        field: "priority",
-        direction: "desc",
-      });
+    rerender("project-2");
+    expect(result.current.sort).toEqual(other);
+    expect(JSON.parse(window.localStorage.getItem(otherKey)!)).toEqual(other);
+    act(() => result.current.setSort({ field: "dueDate", direction: "desc" }));
+    expect(JSON.parse(window.localStorage.getItem(otherKey)!)).toEqual({
+      field: "dueDate",
+      direction: "desc",
     });
+    expect(JSON.parse(window.localStorage.getItem(storageKey)!)).toEqual(saved);
   });
 
-  it("falls back to the default sort when stored JSON is invalid", async () => {
-    window.localStorage.setItem(storageKey, "not-json{");
-
+  it.each([
+    "not-json{",
+    JSON.stringify({ field: "not-a-field", direction: "desc" }),
+  ])("falls back to position for invalid stored sort %s", (raw) => {
+    window.localStorage.setItem(storageKey, raw);
     const { result } = renderHook(() => useBoardSort("project-1"));
-
-    await waitFor(() => {
-      expect(result.current.sort).toEqual({
-        field: "position",
-        direction: "asc",
-      });
-    });
-  });
-
-  it("writes sort changes to storage", async () => {
-    const { result } = renderHook(() => useBoardSort("project-1"));
-
-    act(() => {
-      result.current.setSort({ field: "dueDate", direction: "desc" });
-    });
-
-    await waitFor(() => {
-      expect(window.localStorage.getItem(storageKey)).toBe(
-        JSON.stringify({ field: "dueDate", direction: "desc" }),
-      );
-    });
-  });
-
-  it("falls back to the default sort when the stored field is invalid", async () => {
-    window.localStorage.setItem(
-      storageKey,
-      JSON.stringify({ field: "not-a-field", direction: "desc" }),
-    );
-
-    const { result } = renderHook(() => useBoardSort("project-1"));
-
-    await waitFor(() => {
-      expect(result.current.sort).toEqual({
-        field: "position",
-        direction: "asc",
-      });
+    expect(result.current.sort).toEqual({
+      field: "position",
+      direction: "asc",
     });
   });
 });

@@ -1,0 +1,85 @@
+name: Set up workspace
+description: Restore Node, pnpm, and the pnpm store from one cache, then install dependencies.
+
+inputs:
+  node-version:
+    description: Node.js version to install and cache.
+    default: "24.24.0"
+  primary:
+    description: >-
+      Set in exactly one job per directory. It checks the lockfile against the
+      supply-chain policies and saves the cache, so the other jobs can skip both.
+    default: "false"
+  directory:
+    description: Directory whose lockfile to install. Each has its own cache.
+    default: "."
+  package:
+    description: Install only this package, its workspace dependencies and the root tooling.
+    default: ""
+  install-args:
+    description: Extra arguments for pnpm install.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - id: cache
+      name: Restore Node, pnpm, and the pnpm store
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        # pnpm/action-setup keeps pnpm and its store in ~/setup-pnpm.
+        path: |
+          ~/setup-pnpm
+          ${{ runner.tool_cache }}/node/${{ inputs.node-version }}
+        # Keep the Node version, pnpm manifests and install directory fixed.
+        # A previous lockfile can seed the store. The frozen install still runs.
+        key: workspace-${{ runner.os }}-${{ runner.arch }}-node-${{ inputs.node-version }}-${{ inputs.directory }}-${{ hashFiles('package.json', format('{0}/package.json', inputs.directory)) }}-${{ hashFiles(format('{0}/pnpm-lock.yaml', inputs.directory)) }}
+        # Only read-only jobs may restore an older store. The primary job
+        # saves a fresh archive on a miss, so stale packages cannot accumulate.
+        restore-keys: >-
+          ${{ inputs.primary != 'true' && format('workspace-{0}-{1}-node-{2}-{3}-{4}-',
+          runner.os, runner.arch, inputs.node-version, inputs.directory,
+          hashFiles('package.json', format('{0}/package.json', inputs.directory))) || '' }}
+
+    - name: Install pnpm
+      if: steps.cache.outputs.cache-matched-key == ''
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+    - name: Use cached pnpm
+      if: steps.cache.outputs.cache-matched-key != ''
+      shell: bash
+      run: |
+        bin="$HOME/setup-pnpm/node_modules/.bin"
+        echo "PNPM_HOME=$bin" >> "$GITHUB_ENV"
+        printf '%s\n' "$bin" "$bin/bin" >> "$GITHUB_PATH"
+
+    # Takes Node from the restored tool cache, or downloads it.
+    - name: Set up Node.js
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      with:
+        node-version: ${{ inputs.node-version }}
+        package-manager-cache: false
+
+    - name: Install dependencies
+      shell: bash
+      env:
+        PRIMARY: ${{ inputs.primary }}
+        DIRECTORY: ${{ inputs.directory }}
+        PACKAGE: ${{ inputs.package }}
+        INSTALL_ARGS: ${{ inputs.install-args }}
+      run: |
+        read -ra args <<< "$INSTALL_ARGS"
+        if [[ -n "$PACKAGE" ]]; then
+          args+=(--filter=kaneo "--filter=${PACKAGE}...")
+        fi
+        [[ "$PRIMARY" == true ]] || args+=(--trust-lockfile)
+        pnpm --dir "$DIRECTORY" install --frozen-lockfile "${args[@]}"
+
+    - name: Save Node, pnpm, and the pnpm store
+      if: inputs.primary == 'true' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/setup-pnpm
+          ${{ runner.tool_cache }}/node/${{ inputs.node-version }}
+        key: ${{ steps.cache.outputs.cache-primary-key }}

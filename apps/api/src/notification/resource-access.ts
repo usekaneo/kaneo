@@ -16,7 +16,7 @@ import { workspacePermissionGrants } from "../utils/workspace-permission-grants"
 // who may be subscribed to private task activity. Archived workspaces hide
 // their notifications until restored. Use the same predicate when
 // creating, reading and delivering notifications, including historical rows.
-export function notificationResourceAccess(
+function notificationResourceAccess(
   userId: string,
   resourceId: string | null | SQLWrapper,
   resourceType: string | null | SQLWrapper,

@@ -6,6 +6,7 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -37,8 +38,14 @@ async function fixture() {
 }
 
 describe("JSON import assignees", () => {
-  it("resolves member emails to opaque user IDs and preserves ID and unassigned imports", async () => {
-    const { user, project, importUsers } = await fixture();
+  it("resolves a padded email and an ID despite duplicate memberships and leaves blank assignees unset", async () => {
+    const { user, workspace, project, importUsers } = await fixture();
+    await db.insert(schema.workspaceUserTable).values({
+      userId: user.id,
+      workspaceId: workspace.id,
+      role: "owner",
+      joinedAt: new Date(),
+    });
     const result = await importUsers([
       `  ${user.email.toUpperCase()}  `,
       user.id,
@@ -51,43 +58,19 @@ describe("JSON import assignees", () => {
       .select()
       .from(schema.taskTable)
       .where(eq(schema.taskTable.projectId, project.id));
+    expect(tasks).toHaveLength(5);
     expect(tasks.filter((task) => task.userId === user.id)).toHaveLength(2);
     expect(tasks.filter((task) => task.userId === null)).toHaveLength(3);
-    expect(tasks.some((task) => task.userId === user.email)).toBe(false);
-  });
-
-  it("resolves an email when the same user has duplicate workspace memberships", async () => {
-    const { user, workspace, importUsers } = await fixture();
-    await db.insert(schema.workspaceUserTable).values({
-      userId: user.id,
-      workspaceId: workspace.id,
-      role: "owner",
-      joinedAt: new Date(),
-    });
-    const result = await importUsers([
-      user.email,
-      `  ${user.email.toUpperCase()}  `,
-    ]);
-    expect(result.results.successful).toBe(2);
-    expect(result.results.failed).toBe(0);
-    expect(
-      result.results.tasks.map(
-        (entry: { task: { userId: string } }) => entry.task.userId,
-      ),
-    ).toEqual([user.id, user.id]);
   });
 
   it("prefers an actual user ID over another eligible user's matching email", async () => {
     const { user, workspace, importUsers } = await fixture();
-    const [idHolder] = await db
-      .insert(schema.userTable)
-      .values({
-        id: user.email,
-        email: `${user.id}@id-holder.example.com`,
-        emailVerified: true,
-        name: "ID Holder",
-      })
-      .returning();
+    const idHolder = await insertFixture(schema.userTable, {
+      id: user.email,
+      email: `${user.id}@id-holder.example.com`,
+      emailVerified: true,
+      name: "ID Holder",
+    });
     await db.insert(schema.workspaceUserTable).values({
       userId: idHolder.id,
       workspaceId: workspace.id,
@@ -151,13 +134,12 @@ describe("JSON import assignees", () => {
       expect(resolved.get(user.id)).toBe(user.id);
       expect(resolved.has("missing-user-id")).toBe(false);
       expect(queries).toHaveBeenCalledTimes(1);
-      const statement = queries.mock.calls[0]?.[0];
+      const statement: unknown = queries.mock.calls[0]?.[0];
       const text =
-        typeof statement === "string"
-          ? statement
-          : statement && typeof statement === "object" && "text" in statement
-            ? statement.text
-            : "";
+        typeof statement === "object" && statement && "text" in statement
+          ? statement.text
+          : statement;
+      expect(text).toMatch(/select/i);
       expect(text).not.toMatch(/lower\s*\(/i);
     } finally {
       queries.mockRestore();

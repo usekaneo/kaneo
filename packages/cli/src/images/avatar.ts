@@ -9,8 +9,8 @@ export type Avatar = Picture & {
   readonly placement: "beside" | "above";
 };
 
-export const AVATAR_COLUMNS = 16;
-export const AVATAR_ROWS = 8;
+const AVATAR_COLUMNS = 16;
+const AVATAR_ROWS = 8;
 const AVATAR_TIMEOUT = Duration.seconds(3);
 
 const loadAvatarArt = Effect.fnUntraced(function* (image: string | null) {

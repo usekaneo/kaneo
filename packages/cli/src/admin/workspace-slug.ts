@@ -31,11 +31,11 @@ export function slugify(value: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-export function isReservedSlug(slug: string): boolean {
+function isReservedSlug(slug: string): boolean {
   return RESERVED_SLUGS.has(slug.toLowerCase());
 }
 
-export function randomSlugSuffix(): string {
+function randomSlugSuffix(): string {
   return crypto.randomUUID().replace(/-/g, "").slice(0, RANDOM_SUFFIX_LENGTH);
 }
 

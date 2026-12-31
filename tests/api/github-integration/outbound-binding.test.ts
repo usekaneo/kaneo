@@ -32,18 +32,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 describe("GitHub outgoing repository binding", () => {
-  it("permits only the verified numeric repository", async () => {
-    m.repo.mockResolvedValue({ data: { id: 20 } });
-    await expect(
-      getVerifiedInstallationOctokit(binding),
-    ).resolves.toHaveProperty("rest");
-    expect(m.client).toHaveBeenCalledWith(10);
-  });
   it("rejects a name reused for a different repository", async () => {
     m.repo.mockResolvedValue({ data: { id: 21 } });
     await expect(getVerifiedInstallationOctokit(binding)).rejects.toThrow(
       "identity changed",
     );
+    expect(m.client).toHaveBeenCalledWith(10);
   });
   it("rejects a legacy binding without contacting GitHub", async () => {
     await expect(

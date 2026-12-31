@@ -1,4 +1,3 @@
-import type { ReactElement } from "react";
 import { render } from "react-email";
 import {
   afterEach,
@@ -34,40 +33,23 @@ describe("email instance name", () => {
     vi.unstubAllEnvs();
   });
 
-  it("preserves Kaneo in a task title in the notification subject", async () => {
+  it("preserves the task title and localizes the notification action", async () => {
     setBrandNameResolver(async () => "Acme");
     const title = "You were assigned to Upgrade Kaneo";
     await sendNotificationEmail("member@example.test", title, {
       title,
       message: "Upgrade Kaneo",
+      actionUrl: "https://kaneo.example/task/1",
+      locale: "zh-TW",
     });
-    expect(smtp.sendMail).toHaveBeenCalledWith(
-      expect.objectContaining({ subject: title }),
-    );
-  });
-
-  it("inserts replacement tokens in an instance name literally", async () => {
-    setBrandNameResolver(async () => "Acme $&");
-    await sendMagicLinkEmail(
-      "member@example.test",
-      (name) => `Login for ${name}`,
-      {
-        magicLink: "https://example.test/sign-in",
-      },
-    );
-    expect(smtp.sendMail).toHaveBeenCalledWith(
-      expect.objectContaining({
-        subject: "Login for Acme $&",
-        html: expect.stringContaining("Acme $&amp;"),
-      }),
-    );
+    const message = smtp.sendMail.mock.calls[0]?.[0];
+    expect(message.subject).toBe(title);
+    expect(message.html).toContain("在 Kaneo 中開啟");
+    expect(message.html).toContain("有一則通知符合你的通知設定。");
   });
 
   it("resolves the password reset subject to a string using one name per send", async () => {
-    const resolveName = vi
-      .fn()
-      .mockResolvedValueOnce("Acme $&")
-      .mockResolvedValueOnce("Other");
+    const resolveName = vi.fn().mockResolvedValue("Acme $&");
     setBrandNameResolver(resolveName);
     await sendPasswordResetEmail(
       "member@example.test",
@@ -79,30 +61,24 @@ describe("email instance name", () => {
       },
     );
     expect(resolveName).toHaveBeenCalledTimes(1);
-    expect(smtp.sendMail).toHaveBeenCalledWith(
-      expect.objectContaining({
-        subject: "Acme $&-Passwort zurücksetzen",
-        html: expect.stringContaining("Acme $&amp;"),
-      }),
-    );
-    expect(smtp.sendMail.mock.calls[0]?.[0].html).toContain("Upgrade Kaneo");
+    const { subject, html } = smtp.sendMail.mock.calls[0]?.[0] ?? {};
+    expect(subject).toBe("Acme $&-Passwort zurücksetzen");
+    expect(html).toContain("Acme $&amp;");
+    expect(html).toContain("Upgrade Kaneo");
+    expect(html).toContain('lang="de"');
+    expect(html).toContain("Passwort zurücksetzen");
+    expect(html).toContain('href="https://example.test/reset"');
   });
 
   it("uses the same name in the body and subject across concurrent sends", async () => {
-    let releaseFirst!: () => void;
-    let firstRendered!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      releaseFirst = resolve;
-    });
-    const ready = new Promise<void>((resolve) => {
-      firstRendered = resolve;
-    });
+    const gate = Promise.withResolvers<void>();
+    const ready = Promise.withResolvers<void>();
     const original =
       await vi.importActual<typeof import("react-email")>("react-email");
-    vi.mocked(render).mockImplementationOnce(async (template: ReactElement) => {
+    vi.mocked(render).mockImplementationOnce(async (template) => {
       const html = await original.render(template);
-      firstRendered();
-      await gate;
+      ready.resolve();
+      await gate.promise;
       return html;
     });
     const resolveName = vi
@@ -110,38 +86,42 @@ describe("email instance name", () => {
       .mockResolvedValueOnce("Alpha")
       .mockResolvedValueOnce("Beta");
     setBrandNameResolver(resolveName);
-    const first = sendMagicLinkEmail(
-      "first@example.test",
-      (name) => `Login for ${name}`,
-      {
-        magicLink: "https://example.test/sign-in",
-      },
-    );
-    await ready;
-    try {
-      await sendMagicLinkEmail(
-        "second@example.test",
+    const send = (recipient: string, locale: string) =>
+      sendMagicLinkEmail(
+        `${recipient}@example.test`,
         (name) => `Login for ${name}`,
         {
-          magicLink: "https://example.test/sign-in",
+          magicLink: `https://example.test/sign-in/${recipient}`,
+          locale,
         },
       );
+    const first = send("first", "da_DK");
+    await ready.promise;
+    try {
+      await send("second", "en-US");
     } finally {
-      releaseFirst();
+      gate.resolve();
     }
     await first;
     expect(resolveName).toHaveBeenCalledTimes(2);
-    for (const [to, name] of [
-      ["first@example.test", "Alpha"],
-      ["second@example.test", "Beta"],
-    ]) {
-      expect(smtp.sendMail).toHaveBeenCalledWith(
-        expect.objectContaining({
-          to,
-          subject: `Login for ${name}`,
-          html: expect.stringContaining(name!),
-        }),
-      );
-    }
+    const [second, firstMessage] = smtp.sendMail.mock.calls.map(
+      ([message]) => message,
+    );
+    expect(second).toMatchObject({
+      to: "second@example.test",
+      subject: "Login for Beta",
+      html: expect.stringContaining("Beta"),
+    });
+    expect(firstMessage).toMatchObject({
+      to: "first@example.test",
+      subject: "Login for Alpha",
+      html: expect.stringContaining("Alpha"),
+    });
+    expect(firstMessage.html).toContain('lang="da"');
+    expect(firstMessage.html).toContain("Sikkerhedsmail fra Kaneo");
+    expect(firstMessage.html).toContain(
+      'href="https://example.test/sign-in/first"',
+    );
+    expect(second.html).toContain('href="https://example.test/sign-in/second"');
   });
 });

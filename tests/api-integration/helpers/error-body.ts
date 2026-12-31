@@ -1,6 +1,6 @@
 import { expect } from "vite-plus/test";
 
-export type ApiErrorBody = {
+type ApiErrorBody = {
   message: string;
   code: string;
   issues?: Array<{ path: string; message: string }>;

@@ -1,5 +1,8 @@
 import { useTranslation } from "react-i18next";
-import { cn } from "@/lib/cn";
+import { PluginIcon } from "@/components/plugins/plugin-icon";
+import { pluginLayoutId } from "@/lib/plugins/plugin-layout-id";
+import { useProjectPluginViews } from "@/lib/plugins/runtime/use-project-plugin-views";
+import { LayoutButtons, type LayoutOption } from "./layout-buttons";
 import {
   type ProjectRoute,
   type ProjectView,
@@ -22,34 +25,25 @@ export function LayoutSwitch({
 }: LayoutSwitchProps) {
   const { t } = useTranslation();
   const goToView = useGoToProjectView({ workspaceId, projectId, currentRoute });
+  const pluginViews = useProjectPluginViews(workspaceId, projectId);
+  const layouts: LayoutOption[] = [
+    ...TASK_LAYOUTS.map(({ id, labelKey, icon: Icon }) => ({
+      id,
+      label: t(labelKey),
+      icon: <Icon className="size-4" />,
+    })),
+    ...pluginViews.map((view) => ({
+      id: pluginLayoutId(view),
+      label: view.title,
+      icon: <PluginIcon icon={view.icon} className="size-4" />,
+    })),
+  ];
 
   return (
-    <div
-      role="group"
-      aria-label={t("tasks:display.layout")}
-      className="grid grid-cols-4 gap-1 rounded-lg border border-border/80 bg-background p-1 dark:bg-input/32"
-    >
-      {TASK_LAYOUTS.map((layout) => {
-        const Icon = layout.icon;
-        const active = layout.id === currentView;
-        return (
-          <button
-            key={layout.id}
-            type="button"
-            aria-pressed={active}
-            onClick={() => goToView(layout.id)}
-            className={cn(
-              "flex h-13 flex-col items-center justify-center gap-1 rounded-[calc(var(--radius-lg)-5px)] text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-              active
-                ? "bg-accent text-foreground"
-                : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-            )}
-          >
-            <Icon className="size-4" aria-hidden="true" />
-            {t(layout.labelKey)}
-          </button>
-        );
-      })}
-    </div>
+    <LayoutButtons
+      layouts={layouts}
+      currentView={currentView}
+      onSelect={goToView}
+    />
   );
 }

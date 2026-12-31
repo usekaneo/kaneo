@@ -4,7 +4,7 @@ type LabelSource = {
   color: string;
 };
 
-export type FeedLabel = {
+type FeedLabel = {
   id: string;
   name: string | null;
   color: string;

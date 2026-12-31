@@ -1,3 +1,4 @@
+import { isComposing } from "@/lib/is-composing";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 
@@ -38,6 +39,7 @@ export function InlineNameInput({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (isComposing(event.nativeEvent)) return;
     if (event.key === "Enter") {
       event.preventDefault();
       event.currentTarget.blur();

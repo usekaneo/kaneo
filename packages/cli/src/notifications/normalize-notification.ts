@@ -36,11 +36,16 @@ function statusLabel(slug: string | null): string {
 
 function leadTime(data: EventData): string {
   const minutes = Number(data.leadTimeMinutes ?? 1440);
+  if (!Number.isSafeInteger(minutes) || minutes <= 0) return "soon";
   const plural = (count: number, unit: string) =>
     `${count} ${unit}${count === 1 ? "" : "s"}`;
-  if (minutes % 1440 === 0) return plural(minutes / 1440, "day");
-  if (minutes % 60 === 0) return plural(minutes / 60, "hour");
-  return plural(minutes, "minute");
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const parts: string[] = [];
+  if (days) parts.push(plural(days, "day"));
+  if (hours) parts.push(plural(hours, "hour"));
+  if (minutes % 60 || !parts.length) parts.push(plural(minutes % 60, "minute"));
+  return `in ${parts.join(", ")}`;
 }
 
 function describe(
@@ -79,7 +84,7 @@ function describe(
     case "due_date_reminder":
       return {
         title: "Task due soon",
-        message: `${named} is due in ${leadTime(data)}`,
+        message: `${named} is due ${leadTime(data)}`,
       };
     case "task_overdue":
       return {

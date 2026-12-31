@@ -76,7 +76,7 @@
 		},
 		{
 			"name": "Cron: missed check-in (any)",
-			"description": "A monitored cron job missed its check-in (or reported an error). Covers all 4 crons created by Sentry.captureCheckIn in apps/api/src/scheduler/index.ts.",
+			"description": "A reminder or seat reconciliation job listed in detector_slugs missed its check-in or reported an error.",
 			"kind": "metric",
 			"detector_slugs": [
 				"due-date-reminders",

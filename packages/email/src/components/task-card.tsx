@@ -1,13 +1,10 @@
 import { Column, Text } from "react-email";
-import React from "react";
 import { Row } from "./row";
 import { Section } from "./section";
 import { ThemedImg } from "./themed-img";
 import { colors, shadow } from "./tokens";
 
-void React;
-
-export type TaskCardLabel = {
+type TaskCardLabel = {
   name: string;
   color: string;
 };

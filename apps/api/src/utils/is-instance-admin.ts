@@ -4,8 +4,6 @@ import db from "../database";
 import { userTable } from "../database/schema";
 import { hasInstanceAdminRole } from "./instance-admin-role";
 
-export { hasInstanceAdminRole };
-
 export async function isInstanceAdmin(c: Context): Promise<boolean> {
   const user = c.get("user") as { role?: string | null } | null | undefined;
   if (user?.role) {

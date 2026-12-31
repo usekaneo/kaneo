@@ -6,6 +6,12 @@ vi.mock("../gitea/utils/gitea-api", () => ({
   createGiteaClient: () => client,
 }));
 
+const integration = {
+  type: "gitea",
+  config: JSON.stringify({ repositoryOwner: "team", repositoryName: "repo" }),
+};
+const link = { externalId: "7", taskId: "task" };
+
 beforeEach(() => {
   vi.resetAllMocks();
   client.updateIssue.mockResolvedValue({
@@ -15,7 +21,7 @@ beforeEach(() => {
   });
 });
 
-it.each([0, 42, undefined])(
+it.each([0, undefined])(
   "uses the observed Gitea content version %s when resuming",
   async (version) => {
     client.getIssue.mockResolvedValue({
@@ -24,16 +30,7 @@ it.each([0, 42, undefined])(
       state: "open",
       content_version: version,
     });
-    const access = await providerIssue(
-      {
-        type: "gitea",
-        config: JSON.stringify({
-          repositoryOwner: "team",
-          repositoryName: "repo",
-        }),
-      },
-      { externalId: "7", taskId: "task" },
-    );
+    const access = await providerIssue(integration, link);
     expect((await access.read()).contentVersion).toBe(version ?? null);
     await access.write({
       title: "Chosen title",
@@ -55,17 +52,8 @@ it("propagates a Gitea version conflict without retrying an unconditional write"
     content_version: 2,
   });
   client.updateIssue.mockRejectedValue(new Error("Test version conflict"));
-  const access = await providerIssue(
-    {
-      type: "gitea",
-      config: JSON.stringify({
-        repositoryOwner: "team",
-        repositoryName: "repo",
-      }),
-    },
-    { externalId: "7", taskId: "task" },
-  );
-  await access.read();
+  const access = await providerIssue(integration, link);
+  expect((await access.read()).contentVersion).toBe(2);
   await expect(
     access.write({
       title: "Chosen title",

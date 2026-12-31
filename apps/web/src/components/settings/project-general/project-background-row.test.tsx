@@ -1,12 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ProjectWithTasks } from "@/types/project";
 import { ProjectBackgroundRow } from "./project-background-row";
 
@@ -32,30 +25,22 @@ const project = { id: "p1", backgroundVersion: null } as ProjectWithTasks;
 function uploadButton() {
   return screen.getByRole("button", {
     name: "settings:projectGeneral.backgroundUpload",
-  }) as HTMLButtonElement;
+  });
 }
 
 describe("ProjectBackgroundRow", () => {
   afterEach(cleanup);
-  beforeEach(() => {
-    m.config = undefined;
-  });
 
-  it("offers an upload when the instance stores images", () => {
+  it("disables uploads and explains why when storage is unavailable", () => {
     m.config = { hasImageUploads: true };
-    render(<ProjectBackgroundRow project={project} canEdit />);
+    const { rerender } = render(
+      <ProjectBackgroundRow project={project} canEdit />,
+    );
+    expect(uploadButton()).toBeEnabled();
 
-    expect(uploadButton().disabled).toBe(false);
-    expect(
-      screen.getByText("settings:projectGeneral.backgroundHint"),
-    ).toBeTruthy();
-  });
-
-  it("explains why uploads are off when no storage is configured", () => {
     m.config = { hasImageUploads: false };
-    render(<ProjectBackgroundRow project={project} canEdit />);
-
-    expect(uploadButton().disabled).toBe(true);
+    rerender(<ProjectBackgroundRow project={project} canEdit />);
+    expect(uploadButton()).toBeDisabled();
     expect(
       screen.getByText("settings:projectGeneral.backgroundUnavailable"),
     ).toBeTruthy();

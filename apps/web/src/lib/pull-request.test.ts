@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { ExternalLink } from "@/types/external-link";
-import {
-  getPullRequestRepoName,
-  getPullRequests,
-  getPullRequestsStatus,
-} from "./pull-request";
+import { getPullRequests, getPullRequestsStatus } from "./pull-request";
 
 const link = (overrides: Partial<ExternalLink>): ExternalLink => ({
   id: "1",
@@ -38,16 +34,5 @@ describe("getPullRequestsStatus", () => {
     expect(
       getPullRequestsStatus([merged, link({ metadata: { draft: true } })]),
     ).toBe("draft");
-  });
-});
-
-describe("getPullRequestRepoName", () => {
-  it("reads the owner and repository from a GitHub URL", () => {
-    expect(getPullRequestRepoName("https://github.com/acme/repo/pull/9")).toBe(
-      "acme/repo",
-    );
-    expect(
-      getPullRequestRepoName("https://gitlab.com/acme/repo/-/merge_requests/9"),
-    ).toBeNull();
   });
 });

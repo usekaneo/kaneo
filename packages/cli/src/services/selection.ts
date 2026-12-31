@@ -1,6 +1,5 @@
 import { Effect, Option } from "effect";
 import { listProjects, listWorkspaces } from "../api/endpoints.js";
-import type { Project } from "../api/schemas.js";
 import {
   ProjectNotFound,
   ProjectRequired,
@@ -8,6 +7,7 @@ import {
 } from "../errors/errors.js";
 import { Output } from "../output/output.js";
 import { withSpinner } from "../output/spinner.js";
+import { matchProject } from "../projects/match-project.js";
 import { pick } from "../prompts/pick.js";
 import { Session } from "./session.js";
 
@@ -33,20 +33,6 @@ export const resolveWorkspaceId = Effect.fn("selection.workspace")(
     return yield* new WorkspaceRequired();
   },
 );
-
-export function matchProject(
-  projects: ReadonlyArray<Project>,
-  reference: string,
-): Project | undefined {
-  const normalized = reference.normalize("NFKC").toLowerCase();
-  return (
-    projects.find((project) => project.id === reference) ??
-    projects.find(
-      (project) => project.slug.normalize("NFKC").toLowerCase() === normalized,
-    ) ??
-    projects.find((project) => project.name.toLowerCase() === normalized)
-  );
-}
 
 export const resolveProject = Effect.fn("selection.project")(function* (
   workspaceId: string,

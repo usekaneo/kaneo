@@ -11,13 +11,8 @@ afterEach(() => {
 
 describe("background sign-in emails", () => {
   it("returns before eligibility or delivery finishes and drains pending work", async () => {
-    let release!: () => void;
-    const deliver = vi.fn(
-      () =>
-        new Promise<void>((resolve) => {
-          release = resolve;
-        }),
-    );
+    const delivery = Promise.withResolvers<void>();
+    const deliver = vi.fn(() => delivery.promise);
     expect(queueSignInEmail(deliver)).toBeUndefined();
     expect(deliver).not.toHaveBeenCalled();
     await Promise.resolve();
@@ -28,7 +23,7 @@ describe("background sign-in emails", () => {
     });
     await Promise.resolve();
     expect(drained).toBe(false);
-    release();
+    delivery.resolve();
     await draining;
     expect(drained).toBe(true);
   });
@@ -53,17 +48,12 @@ describe("background sign-in emails", () => {
 
   it("bounds shutdown waiting without discarding the pending send", async () => {
     vi.useFakeTimers();
-    let release!: () => void;
-    queueSignInEmail(
-      () =>
-        new Promise<void>((resolve) => {
-          release = resolve;
-        }),
-    );
+    const delivery = Promise.withResolvers<void>();
+    queueSignInEmail(() => delivery.promise);
     const draining = drainSignInEmails(100);
     await vi.advanceTimersByTimeAsync(100);
     expect(await draining).toBe(false);
-    release();
+    delivery.resolve();
     expect(await drainSignInEmails()).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
   });

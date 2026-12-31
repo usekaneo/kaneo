@@ -8,7 +8,15 @@ import {
   projectTable,
   taskTable,
 } from "../../database/schema";
+import type { RestoreAttempt } from "../github/services/restore-issue-job";
+import {
+  issueEditScope,
+  parseDeferredIssueEdit,
+} from "../github/utils/deferred-issue-edit";
+import { isRestoreRetry } from "../github/utils/restore-retry";
+import { parseLinkMetadata } from "../github/utils/parse-link-metadata";
 import { updateExternalLink } from "../github/services/link-manager";
+import { activeIntegrationCondition } from "../active-integration-condition";
 import type { IntegrationDatabase } from "../github/services/integration-task-scope";
 import { isSyncPaused, readSyncRules, type LabelRule } from "./rules";
 
@@ -52,9 +60,13 @@ export async function canSyncTask(
   integrationId: string,
   database: IntegrationDatabase = db,
   expectedConfig?: string,
+  purpose?: "restore-reservation" | RestoreAttempt,
 ): Promise<boolean> {
   const integration = await database.query.integrationTable.findFirst({
-    where: eq(integrationTable.id, integrationId),
+    where: and(
+      eq(integrationTable.id, integrationId),
+      activeIntegrationCondition(),
+    ),
   });
   if (
     !integration?.isActive ||
@@ -89,5 +101,32 @@ export async function canSyncTask(
     }
     return false;
   }
-  return !links.some((link) => isSyncPaused(link.metadata));
+  return !links.some((link) => {
+    if (integration.type !== "github" || purpose === "restore-reservation")
+      return isSyncPaused(link.metadata);
+    const metadata = parseLinkMetadata(link.metadata, {
+      externalLinkId: link.id,
+      source: "issue_eligibility",
+    });
+    if (metadata.syncFilterPaused === true) return true;
+    if (
+      metadata.syncRestored !== true ||
+      metadata.syncInitializationPending !== true
+    )
+      return false;
+    // Verification belongs to the current call only. A crashed worker must
+    // never leave ordinary sync enabled for a still-pending reservation.
+    if (!purpose) return true;
+    const job = parseDeferredIssueEdit(metadata.deferredIssueEdit);
+    return (
+      purpose.link.id !== link.id ||
+      purpose.link.externalId !== link.externalId ||
+      purpose.binding.id !== integration.id ||
+      metadata.syncRestoreRepositoryId !== String(purpose.repositoryId) ||
+      !job ||
+      !isRestoreRetry(job) ||
+      job.id !== purpose.jobId ||
+      job.scope !== issueEditScope(integration)
+    );
+  });
 }

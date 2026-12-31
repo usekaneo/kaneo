@@ -1,4 +1,4 @@
-export type Frontmatter = Record<string, string | boolean>;
+type Frontmatter = Record<string, string | boolean>;
 
 const DELIMITER = "---";
 
@@ -16,33 +16,21 @@ function parseValue(raw: string) {
   return value;
 }
 
-/**
- * Minimal frontmatter reader for the flat `key: value` blocks used by posts.
- * Deliberately not a YAML parser: unsupported syntax throws at build time
- * rather than being silently ignored.
- */
+// Posts use a flat set of metadata fields.
 export function parseFrontmatter(source: string, file: string) {
-  const normalised = source.replace(/^﻿/, "");
-
-  if (!normalised.startsWith(`${DELIMITER}\n`)) {
+  const lines = source.replace(/^\uFEFF/, "").split(/\r?\n/);
+  if (lines[0] !== DELIMITER) {
     throw new Error(
       `Blog post ${file} does not start with a "---" frontmatter block.`,
     );
   }
-
-  const end = normalised.indexOf(`\n${DELIMITER}`, DELIMITER.length);
+  const end = lines.indexOf(DELIMITER, 1);
   if (end === -1) {
     throw new Error(`Blog post ${file} has an unterminated frontmatter block.`);
   }
 
-  const block = normalised.slice(DELIMITER.length + 1, end);
-  const body = normalised
-    .slice(end + DELIMITER.length + 1)
-    .replace(/^\r?\n/, "");
-
-  const data: Frontmatter = {};
-
-  for (const line of block.split("\n")) {
+  const data: Frontmatter = Object.create(null);
+  for (const line of lines.slice(1, end)) {
     const trimmed = line.trim();
     if (trimmed === "" || trimmed.startsWith("#")) continue;
 
@@ -63,5 +51,5 @@ export function parseFrontmatter(source: string, file: string) {
     data[key] = parseValue(trimmed.slice(separator + 1));
   }
 
-  return { data, content: body };
+  return { data, content: lines.slice(end + 1).join("\n") };
 }

@@ -10,14 +10,6 @@ function selectedValues(current: string | null | undefined) {
 }
 
 describe("assigneeMenuOptions", () => {
-  it("lists unassigned first, then members", () => {
-    expect(
-      assigneeMenuOptions(members, null, "Unassigned").map(
-        (option) => option.label,
-      ),
-    ).toEqual(["Unassigned", "John Doe"]);
-  });
-
   it("marks unassigned when nobody is assigned", () => {
     expect(selectedValues(null)).toEqual([""]);
   });

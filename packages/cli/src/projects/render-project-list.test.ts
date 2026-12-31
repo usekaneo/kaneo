@@ -1,61 +1,48 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { ProjectSummary } from "../api/project-summaries.js";
+import { plainCapabilities } from "../render/capabilities.js";
 import { makeUi } from "../render/ui.js";
 import { stringWidth } from "../render/width.js";
 import { type ProjectJson, toProjectJson } from "./project-json.js";
 import { renderProjectList } from "./render-project-list.js";
 
-const ui = (columns: number) =>
-  makeUi({
-    color: 0,
-    unicode: true,
-    hyperlinks: false,
-    animate: false,
-    columns,
-  });
+const ui = (columns: number) => makeUi({ ...plainCapabilities, columns });
 
 const now = new Date(2026, 9, 7, 12);
 
-function summary(overrides: Partial<ProjectSummary> = {}): ProjectSummary {
-  return {
-    id: "p_kan",
-    workspaceId: "ws_acme",
-    slug: "kan",
-    name: "Kaneo Web",
-    description: null,
-    archivedAt: null,
-    statistics: { totalTasks: 7, completionPercentage: 14, dueDate: null },
-    ...overrides,
-  };
-}
-
-const kan = toProjectJson(
-  summary({
-    statistics: {
-      totalTasks: 7,
-      completionPercentage: 14,
-      dueDate: new Date(2026, 9, 20, 12).toISOString(),
-    },
-  }),
-  "https://kaneo.test",
-);
+const summary: ProjectSummary = {
+  id: "p_kan",
+  workspaceId: "ws_acme",
+  slug: "kan",
+  name: "Kaneo Web",
+  description: null,
+  archivedAt: null,
+  statistics: {
+    totalTasks: 7,
+    completionPercentage: 14,
+    dueDate: new Date(2026, 9, 20, 12).toISOString(),
+  },
+};
+const kan = toProjectJson(summary, "https://kaneo.test");
 const mob = toProjectJson(
-  summary({
+  {
+    ...summary,
     id: "p_mob",
     slug: "mob",
     name: "Mobile App",
     statistics: { totalTasks: 0, completionPercentage: 0, dueDate: null },
-  }),
+  },
   "https://kaneo.test",
 );
 const old = toProjectJson(
-  summary({
+  {
+    ...summary,
     id: "p_old",
     slug: "old",
     name: "Old Site",
     archivedAt: "2026-01-01T00:00:00.000Z",
     statistics: { totalTasks: 1, completionPercentage: 100, dueDate: null },
-  }),
+  },
   "https://kaneo.test",
 );
 
@@ -94,7 +81,21 @@ describe("renderProjectList", () => {
     for (const line of lines) expect(stringWidth(line)).toBeLessThanOrEqual(80);
   });
 
-  it("drops the optional columns on a narrow terminal instead of wrapping", () => {
+  it("shows a first step and keeps a gap before completion in ASCII", () => {
+    const ascii = makeUi({ ...plainCapabilities, unicode: false });
+    const lines = renderProjectList(ascii, {
+      projects: [
+        { ...kan, completion: 1 },
+        { ...mob, totalTasks: 100, completion: 99 },
+      ],
+      includeArchived: false,
+      now,
+    });
+    expect(lines[1]).toContain("#---------   1%");
+    expect(lines[2]).toContain("#########-  99%");
+  });
+
+  it("drops the optional columns on a narrow terminal", () => {
     const lines = renderProjectList(ui(30), {
       projects: [kan, mob],
       includeArchived: false,
@@ -103,11 +104,5 @@ describe("renderProjectList", () => {
     for (const line of lines) expect(stringWidth(line)).toBeLessThanOrEqual(30);
     expect(lines[1]).toContain("KAN");
     expect(lines[1]).not.toContain("◷");
-  });
-
-  it("explains an empty list", () => {
-    expect(
-      renderProjectList(ui(80), { projects: [], includeArchived: false, now }),
-    ).toEqual(["", "  No active projects in this workspace.", ""]);
   });
 });

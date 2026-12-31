@@ -13,8 +13,8 @@ import { InvalidArgument } from "../../errors/errors.js";
 import { emit } from "../../output/emit.js";
 import { withSpinner } from "../../output/spinner.js";
 import { ApiLayer } from "../api-layer.js";
+import { projectFlag } from "../project-flag.js";
 import { loadProjectColumns } from "./load-columns.js";
-import { projectFlag } from "./project-flag.js";
 
 function describeChanges(
   before: ColumnDetail,
@@ -36,61 +36,57 @@ function describeChanges(
   return details.length > 0 ? details : ["no changes"];
 }
 
-export const runColumnEdit = Effect.fn("command.column.edit")(
-  function* (options: {
-    readonly column: string;
-    readonly project: Option.Option<string>;
-    readonly name: Option.Option<string>;
-    readonly final: Option.Option<boolean>;
-    readonly color: Option.Option<string>;
-    readonly icon: Option.Option<string>;
-  }) {
-    const name = Option.getOrUndefined(options.name)?.trim();
-    if (name === "") {
-      return yield* new InvalidArgument({
-        message: "--name cannot be empty.",
-      });
-    }
-    const color = Option.isSome(options.color)
-      ? yield* Effect.fromResult(parseColor(options.color.value))
-      : undefined;
-    const iconInput = Option.getOrUndefined(options.icon)?.trim();
-    const icon =
-      iconInput === undefined
-        ? undefined
-        : iconInput === "" || iconInput.toLowerCase() === "none"
-          ? null
-          : iconInput;
-    const body: UpdateColumnBody = {
-      ...(name === undefined ? {} : { name }),
-      ...(Option.isSome(options.final) ? { isFinal: options.final.value } : {}),
-      ...(color === undefined ? {} : { color }),
-      ...(icon === undefined ? {} : { icon }),
-    };
-    if (Object.keys(body).length === 0) {
-      return yield* new InvalidArgument({
-        message: "Nothing to change.",
-        hint: "Pass --name, --final or --no-final, --color, or --icon.",
-      });
-    }
+const runColumnEdit = Effect.fn("command.column.edit")(function* (options: {
+  readonly column: string;
+  readonly project: Option.Option<string>;
+  readonly name: Option.Option<string>;
+  readonly final: Option.Option<boolean>;
+  readonly color: Option.Option<string>;
+  readonly icon: Option.Option<string>;
+}) {
+  const name = Option.getOrUndefined(options.name)?.trim();
+  if (name === "") {
+    return yield* new InvalidArgument({
+      message: "--name cannot be empty.",
+    });
+  }
+  const color = Option.isSome(options.color)
+    ? yield* Effect.fromResult(parseColor(options.color.value))
+    : undefined;
+  const iconInput = Option.getOrUndefined(options.icon)?.trim();
+  const icon =
+    iconInput === undefined
+      ? undefined
+      : iconInput === "" || iconInput.toLowerCase() === "none"
+        ? null
+        : iconInput;
+  const body: UpdateColumnBody = {
+    ...(name === undefined ? {} : { name }),
+    ...(Option.isSome(options.final) ? { isFinal: options.final.value } : {}),
+    ...(color === undefined ? {} : { color }),
+    ...(icon === undefined ? {} : { icon }),
+  };
+  if (Object.keys(body).length === 0) {
+    return yield* new InvalidArgument({
+      message: "Nothing to change.",
+      hint: "Pass --name, --final or --no-final, --color, or --icon.",
+    });
+  }
 
-    const { columns } = yield* loadProjectColumns(options.project);
-    const column = yield* Effect.fromResult(
-      findColumn(columns, options.column),
-    );
-    const updated = yield* withSpinner(`Updating ${column.name}`)(
-      updateColumn(column.id, body),
-    );
+  const { columns } = yield* loadProjectColumns(options.project);
+  const column = yield* Effect.fromResult(findColumn(columns, options.column));
+  const updated = yield* withSpinner(`Updating ${column.name}`)(
+    updateColumn(column.id, body),
+  );
 
-    yield* emit(toColumnJson(updated, null), (ui) =>
-      renderColumnChange(ui, {
-        verb: "Updated",
-        column: updated,
-        details: describeChanges(column, body),
-      }),
-    );
-  },
-);
+  yield* emit(toColumnJson(updated, null), (ui) =>
+    renderColumnChange(ui, {
+      verb: "Updated",
+      column: updated,
+      details: describeChanges(column, body),
+    }),
+  );
+});
 
 export const columnEdit = Command.make(
   "edit",
@@ -116,7 +112,7 @@ export const columnEdit = Command.make(
       Flag.optional,
     ),
   },
-  (options) => runColumnEdit(options),
+  runColumnEdit,
 ).pipe(
   Command.withDescription(
     "Rename a column, or change its done state, color or icon",

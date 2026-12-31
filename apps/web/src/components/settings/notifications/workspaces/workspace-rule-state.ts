@@ -55,15 +55,22 @@ export function createWorkspaceRuleState(
 export function toWorkspaceRuleRequest(
   state: WorkspaceRuleState,
   availability: ChannelAvailabilityMap,
-): UpsertNotificationWorkspaceRuleRequest {
+  saved?: WorkspaceRule,
+) {
   return {
     isActive: state.isActive,
-    emailEnabled: state.emailEnabled && availability.email === "available",
+    // SMTP can disappear while the form is open. Keep a saved opt-in, but
+    // never turn a new rule or an unsaved draft into an unavailable opt-in.
+    emailEnabled:
+      state.emailEnabled &&
+      (availability.email === "available" ||
+        (availability.email === "requiresSmtp" &&
+          saved?.emailEnabled === true)),
     gotifyEnabled: state.gotifyEnabled && availability.gotify === "available",
     ntfyEnabled: state.ntfyEnabled && availability.ntfy === "available",
     webhookEnabled:
       state.webhookEnabled && availability.webhook === "available",
     projectMode: state.projectMode,
     selectedProjectIds: state.selectedProjectIds,
-  };
+  } satisfies UpsertNotificationWorkspaceRuleRequest;
 }

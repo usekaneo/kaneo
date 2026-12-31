@@ -13,9 +13,9 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 import { toast } from "@/lib/toast";
+import { AuthIdentityField } from "./auth-identity-field";
 import { AuthCaptcha } from "./auth-captcha";
 import {
   authFieldClassName,
@@ -94,27 +94,7 @@ export function PasswordSignInForm({
         className="flex flex-col gap-4"
         noValidate
       >
-        <FormField
-          control={form.control}
-          name="email"
-          render={({ field }) => (
-            <FormItem className={authFieldClassName}>
-              <FormLabel className={authLabelClassName}>
-                {t("auth:forms.email")}
-              </FormLabel>
-              <FormControl>
-                <Input
-                  size="lg"
-                  type="email"
-                  autoComplete="email"
-                  placeholder={t("auth:forms.emailPlaceholder")}
-                  {...field}
-                />
-              </FormControl>
-              <FormMessage className={authMessageClassName} />
-            </FormItem>
-          )}
-        />
+        <AuthIdentityField name="email" />
         <FormField
           control={form.control}
           name="password"

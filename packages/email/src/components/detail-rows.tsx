@@ -1,13 +1,11 @@
 import { Column } from "react-email";
-import React from "react";
+import type { ReactNode } from "react";
 import { Row } from "./row";
 import { colors } from "./tokens";
 
-void React;
-
 export type DetailRow = {
   label: string;
-  value: React.ReactNode;
+  value: ReactNode;
 };
 
 type DetailRowsProps = {

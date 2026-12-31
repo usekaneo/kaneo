@@ -1,7 +1,8 @@
 import { client } from "@kaneo/libs";
+import { requireRecordList } from "@/fetchers/require-record-list";
 import { HttpError } from "@/lib/http-error";
 
-export type GetProjectMembersRequest = {
+type GetProjectMembersRequest = {
   workspaceId: string;
   projectId: string;
 };
@@ -19,7 +20,7 @@ async function getProjectMembers({
     throw await HttpError.fromResponse(response);
   }
 
-  return response.json();
+  return requireRecordList(await response.json());
 }
 
 export default getProjectMembers;

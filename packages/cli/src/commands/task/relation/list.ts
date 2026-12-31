@@ -10,7 +10,7 @@ import { Session } from "../../../services/session.js";
 import { resolveTask } from "../../../tasks/resolve-task.js";
 import { ApiLayer } from "../../api-layer.js";
 
-export const runRelationList = Effect.fn("command.task.relation.list")(
+const runRelationList = Effect.fn("command.task.relation.list")(
   function* (options: { readonly task: string }) {
     const session = yield* Session;
     const { resolved, relations, projects } = yield* withSpinner(
@@ -54,7 +54,7 @@ export const relationList = Command.make(
       Argument.withDescription("Ticket id such as KAN-12, or the task id"),
     ),
   },
-  (options) => runRelationList(options),
+  runRelationList,
 ).pipe(
   Command.withDescription(
     "Show the parent, subtasks and linked tasks of a task",

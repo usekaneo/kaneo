@@ -38,7 +38,7 @@ import useDeleteTaskRelation from "@/hooks/mutations/task-relation/use-delete-ta
 import useGetProject from "@/hooks/queries/project/use-get-project";
 import { useGetTasks } from "@/hooks/queries/task/use-get-tasks";
 import useGetTaskRelations from "@/hooks/queries/task-relation/use-get-task-relations";
-import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
+import useWorkspaceById from "@/hooks/queries/workspace/use-workspace-by-id";
 import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { getColumnIcon } from "@/lib/column";
@@ -97,7 +97,7 @@ export default function TaskRelations({
     refetchOnMount: false,
   });
   const { data: project } = useGetProject({ id: projectId, workspaceId });
-  const { data: workspace } = useActiveWorkspace();
+  const workspace = useWorkspaceById(workspaceId);
   const { data: workspaceUsers } = useGetActiveWorkspaceUsers(
     workspace?.id ?? "",
   );

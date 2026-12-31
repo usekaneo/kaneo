@@ -15,7 +15,7 @@ import type { JiraAuth } from "./auth.js";
 import { toJiraError } from "./errors.js";
 import type { JiraSite } from "./url.js";
 
-export const PROJECTS_PAGE_SIZE = 50;
+const PROJECTS_PAGE_SIZE = 50;
 export const SEARCH_PAGE_SIZE = 100;
 export const COMMENTS_PAGE_SIZE = 100;
 

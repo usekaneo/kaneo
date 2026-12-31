@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { LinkIcon } from "lucide-react";
 import { useEffect } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { isInsidePopup } from "@/components/bulk-selection/use-bulk-selection-keys";
 import { prefetchTask } from "@/hooks/queries/task/prefetch-task";
@@ -26,9 +27,13 @@ type TaskViewShortcutsOptions = {
   getGroups: () => TaskGroup[];
   getMoveGroups?: () => TaskGroup[];
   project: { id: string; workspaceId: string } | null | undefined;
+  /** Cross-project views route each task to its own project. */
+  resolveTaskProject?: (
+    taskId: string,
+  ) => { id: string; workspaceId: string } | null | undefined;
   enabled?: boolean;
   canMove?: boolean;
-  onMove?: (taskId: string, overId: string) => void;
+  onMove?: (taskId: string, overId: string, expectedGroupId?: string) => void;
   onToggleGroup?: (groupId: string) => void;
   onToggleAllGroups?: () => void;
 };
@@ -42,6 +47,7 @@ export function useTaskViewShortcuts({
   getGroups,
   getMoveGroups = getGroups,
   project,
+  resolveTaskProject,
   enabled = true,
   canMove = false,
   onMove,
@@ -54,21 +60,26 @@ export function useTaskViewShortcuts({
   const queryClient = useQueryClient();
   const focused = () => selection.getState().focusedTaskId;
 
-  const taskRoute = (taskId: string) =>
-    project
+  const taskRoute = (taskId: string) => {
+    const owner = resolveTaskProject?.(taskId) ?? project;
+    return owner
       ? ({
           to: "/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId",
           params: {
-            workspaceId: project.workspaceId,
-            projectId: project.id,
+            workspaceId: owner.workspaceId,
+            projectId: owner.id,
             taskId,
           },
         } as const)
       : null;
+  };
 
   const focus = (taskId: string | null, rowId?: string) => {
     if (!taskId) return;
-    selection.getState().setFocusedTask(taskId, rowId);
+    // Mount a virtual row before the shortcut looks up its DOM element.
+    const select = () => selection.getState().setFocusedTask(taskId, rowId);
+    if (rowId) flushSync(select);
+    else select();
     void prefetchTask(queryClient, taskId);
     const route = taskRoute(taskId);
     if (route) void router.preloadRoute(route).catch(() => undefined);
@@ -99,9 +110,16 @@ export function useTaskViewShortcuts({
     const taskId = focused();
     const rowId = selection.getState().focusedTaskRowId;
     if (!taskId || !onMove) return;
-    const overId = moveTarget(getMoveGroups(), layout, taskId, direction);
+    const groups = getMoveGroups();
+    const overId = moveTarget(groups, layout, taskId, direction);
     if (!overId) return;
-    onMove(taskId, overId);
+    if (direction === "left" || direction === "right") {
+      onMove(taskId, overId);
+    } else {
+      const current = findTaskGroup(groups, taskId);
+      if (!current) return;
+      onMove(taskId, overId, current.group.id);
+    }
     requestAnimationFrame(() =>
       focusTaskElement(taskId, !peekedTaskId(), rowId),
     );

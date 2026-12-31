@@ -4,6 +4,7 @@ import db, { getDatabase, schema } from "../../apps/api/src/database";
 import bulkUpdateTasks from "../../apps/api/src/task/controllers/bulk-update-tasks";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -84,10 +85,11 @@ it("commits every project before publishing successful status changes", async ()
 it("uses the locked prior status when a concurrent edit rewrites a no-op snapshot", async () => {
   const { user, workspace } = await createWorkspaceMember();
   const { project } = await createProjectFixture({ workspaceId: workspace.id });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({ projectId: project.id, title: "concurrent", status: "to-do" })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "concurrent",
+    status: "to-do",
+  });
   const transaction = db.transaction.bind(db);
   vi.spyOn(getDatabase(), "transaction").mockImplementationOnce(
     async (apply, config) => {

@@ -49,9 +49,13 @@ export function tasksQueryOptions(queryClient: QueryClient, projectId: string) {
             }
           });
       try {
-        return await getTasks(projectId, signal, (board) => {
-          if (!hasCachedBoard) setBoardProgress(projectId, board);
-        });
+        return await getTasks(
+          projectId,
+          signal,
+          hasCachedBoard
+            ? undefined
+            : (board) => setBoardProgress(projectId, board),
+        );
       } catch (error) {
         unsubscribe();
         throw error;

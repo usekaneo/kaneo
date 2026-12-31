@@ -88,7 +88,7 @@ export async function publishReview(
   const authorization = await authorizeRequest(
     eventName,
     event,
-    (endpoint) => api(endpoint),
+    api,
     "peekareview",
   );
   if (!authorization.allowed || authorization.pr !== report.pr)

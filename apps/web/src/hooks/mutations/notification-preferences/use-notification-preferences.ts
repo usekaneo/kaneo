@@ -2,27 +2,42 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BellOffIcon, BellIcon } from "lucide-react";
 import i18n from "i18next";
 import deleteNotificationWorkspaceRule from "@/fetchers/notification-preferences/delete-notification-workspace-rule";
-import updateNotificationPreferences, {
-  type UpdateNotificationPreferencesRequest,
-} from "@/fetchers/notification-preferences/update-notification-preferences";
+import type { NotificationPreferences } from "@/fetchers/notification-preferences/get-notification-preferences";
+import updateNotificationPreferences from "@/fetchers/notification-preferences/update-notification-preferences";
 import upsertNotificationWorkspaceRule, {
   type UpsertNotificationWorkspaceRuleRequest,
 } from "@/fetchers/notification-preferences/upsert-notification-workspace-rule";
 import { toast } from "@/lib/toast";
 
-export function useUpdateNotificationPreferences({
-  silent = false,
-}: { silent?: boolean } = {}) {
+function usePreferencesMutation<T>(
+  mutationFn: (input: T) => Promise<NotificationPreferences>,
+  onSaved: () => void,
+  failureMessage: () => string,
+) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (json: UpdateNotificationPreferencesRequest) =>
-      updateNotificationPreferences(json),
-    onSuccess: (preferences) => {
-      queryClient.setQueryData(["notification-preferences"], preferences);
-      void queryClient.invalidateQueries({
-        queryKey: ["notification-preferences"],
-      });
+    // Each response replaces the complete settings, including workspace rules.
+    scope: { id: "notification-preferences" },
+    mutationFn,
+    onSuccess: async (preferences) => {
+      const queryKey = ["notification-preferences"];
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData(queryKey, preferences);
+      onSaved();
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : failureMessage());
+    },
+  });
+}
+
+export function useUpdateNotificationPreferences({
+  silent = false,
+}: { silent?: boolean } = {}) {
+  return usePreferencesMutation(
+    updateNotificationPreferences,
+    () => {
       if (!silent) {
         toast.success(
           i18n.t("settings:notificationsPage.toastPreferencesSaved"),
@@ -30,69 +45,36 @@ export function useUpdateNotificationPreferences({
         );
       }
     },
-    onError: (error) => {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : i18n.t("settings:notificationsPage.toastPreferencesSaveFailed"),
-      );
-    },
-  });
+    () => i18n.t("settings:notificationsPage.toastPreferencesSaveFailed"),
+  );
 }
 
 export function useUpsertNotificationWorkspaceRule() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({
+  return usePreferencesMutation(
+    ({
       workspaceId,
       json,
     }: {
       workspaceId: string;
       json: UpsertNotificationWorkspaceRuleRequest;
     }) => upsertNotificationWorkspaceRule(workspaceId, json),
-    onSuccess: (preferences) => {
-      queryClient.setQueryData(["notification-preferences"], preferences);
-      void queryClient.invalidateQueries({
-        queryKey: ["notification-preferences"],
-      });
+    () =>
       toast.success(
         i18n.t("settings:notificationsPage.toastRuleSavedGeneric"),
         { icon: BellIcon },
-      );
-    },
-    onError: (error) => {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : i18n.t("settings:notificationsPage.toastRuleSaveFailed", {}),
-      );
-    },
-  });
+      ),
+    () => i18n.t("settings:notificationsPage.toastRuleSaveFailed"),
+  );
 }
 
 export function useDeleteNotificationWorkspaceRule() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (workspaceId: string) =>
-      deleteNotificationWorkspaceRule(workspaceId),
-    onSuccess: (preferences) => {
-      queryClient.setQueryData(["notification-preferences"], preferences);
-      void queryClient.invalidateQueries({
-        queryKey: ["notification-preferences"],
-      });
+  return usePreferencesMutation(
+    deleteNotificationWorkspaceRule,
+    () =>
       toast.success(
         i18n.t("settings:notificationsPage.toastRuleRemovedGeneric"),
         { icon: BellOffIcon },
-      );
-    },
-    onError: (error) => {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : i18n.t("settings:notificationsPage.toastRuleRemoveFailed", {}),
-      );
-    },
-  });
+      ),
+    () => i18n.t("settings:notificationsPage.toastRuleRemoveFailed"),
+  );
 }

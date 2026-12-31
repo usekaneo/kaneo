@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { LogOut, Settings, LogOutIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useShortcut } from "@/lib/shortcuts/use-shortcut";
-import { useAuth } from "@/components/providers/auth-provider/hooks/use-auth";
+import useAuth from "@/components/providers/auth-provider/hooks/use-auth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,7 +17,6 @@ import useSignOut from "@/hooks/mutations/use-sign-out";
 import useGetConfig from "@/hooks/queries/config/use-get-config";
 import { getInitials } from "@/lib/get-initials";
 import { toast } from "@/lib/toast";
-import useProjectStore from "@/store/project";
 
 export function UserAvatar() {
   const { t } = useTranslation();
@@ -26,13 +25,11 @@ export function UserAvatar() {
   const { mutateAsync: signOut, isPending } = useSignOut(
     config?.customOAuthLogoutUrl,
   );
-  const { setProject } = useProjectStore();
   const navigate = useNavigate();
 
   const handleSignOut = async () => {
     try {
       await signOut();
-      setProject(undefined);
       toast.success(t("navigation:userMenu.signedOutSuccess"), {
         icon: LogOutIcon,
       });

@@ -32,6 +32,15 @@ function deriveTestDatabaseUrl(connectionString: string) {
   return url.toString();
 }
 
+// Files run in parallel and truncate every table, so each worker needs its own
+// database. helpers/database.ts creates and migrates it on first use.
+function deriveWorkerDatabaseUrl(connectionString: string) {
+  const url = new URL(connectionString);
+  const workerId = process.env.VITEST_POOL_ID ?? "1";
+  url.pathname = url.pathname.replace(/_test$/, `_w${workerId}_test`);
+  return url.toString();
+}
+
 function assertTestDatabaseUrl(connectionString: string) {
   const url = new URL(connectionString);
   const databaseName = url.pathname.replace(/^\//, "");
@@ -62,8 +71,9 @@ const envDatabaseUrl = process.env.DATABASE_URL?.trim();
 const fromEnv = envDatabaseUrl ? stripEnvValueQuotes(envDatabaseUrl) : "";
 const rawDatabaseUrl =
   fromEnv || readDatabaseUrlFromEnvFile() || defaultTestDatabaseUrl;
-process.env.DATABASE_URL = deriveTestDatabaseUrl(rawDatabaseUrl);
-assertTestDatabaseUrl(process.env.DATABASE_URL);
+const testDatabaseUrl = deriveTestDatabaseUrl(rawDatabaseUrl);
+assertTestDatabaseUrl(testDatabaseUrl);
+process.env.DATABASE_URL = deriveWorkerDatabaseUrl(testDatabaseUrl);
 
 process.env.NODE_ENV = "test";
 process.env.AUTH_SECRET = "test-secret-with-at-least-32-chars";

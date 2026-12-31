@@ -10,7 +10,7 @@ type ValidationResult = {
   error?: { issues: readonly ValidationIssueInput[] };
 };
 
-export function validationError(
+function validationError(
   issues: readonly ValidationIssueInput[],
   target?: string,
   message?: string,

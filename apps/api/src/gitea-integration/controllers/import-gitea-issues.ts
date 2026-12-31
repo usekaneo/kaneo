@@ -1,3 +1,18 @@
+import {
+  creationHint,
+  issueCreationPending,
+} from "../../plugins/sync/wait-for-issue-creation";
+import { issueCreationScope } from "../../plugins/sync/issue-creation-scope";
+import { SyncLeaseBusyError } from "../../plugins/sync/lease-busy-error";
+import {
+  assertAssetsAvailable,
+  extractAssetIds,
+  scheduleOrphanedAssetCleanup,
+} from "../../storage/cleanup-assets";
+import {
+  importNumberedProviderCollections,
+  type ProviderImportResult,
+} from "../../import/numbered-provider-import";
 import { confirmedFieldLabels } from "../../plugins/sync/field-labels";
 import { acceptsIssue } from "../../plugins/sync/rules";
 import { canSyncTask } from "../../plugins/sync/eligibility";
@@ -21,7 +36,6 @@ import {
   type GiteaIssue,
   type GiteaComment,
   type GiteaLabel,
-  type GiteaPullRequest,
 } from "../../plugins/gitea/utils/gitea-api";
 import {
   createExternalLink,
@@ -37,16 +51,10 @@ import { claimTaskNumber } from "../../task/controllers/claim-task-numbers";
 
 import {
   type IntegrationDatabase,
+  type IntegrationTransaction,
   linkedTaskScope,
   withIntegrationTask,
 } from "../../plugins/github/services/integration-task-scope";
-
-type ImportResult = {
-  imported: number;
-  updated: number;
-  skipped: number;
-  errors?: string[];
-};
 
 type LabelLike = { name?: string };
 
@@ -56,12 +64,8 @@ function toPriorityLabels(labels: GiteaLabel[]): LabelLike[] {
 
 export async function importGiteaIssues(
   projectId: string,
-): Promise<ImportResult> {
-  const errors: string[] = [];
-  let imported = 0;
-  let updated = 0;
-  let skipped = 0;
-
+  currentUserId?: string,
+): Promise<ProviderImportResult> {
   const project = await db.query.projectTable.findFirst({
     where: eq(projectTable.id, projectId),
   });
@@ -109,97 +113,49 @@ export async function importGiteaIssues(
 
   const client = createGiteaClient(config);
 
-  const allIssues: GiteaIssue[] = [];
-  let page = 1;
-
-  while (true) {
-    const issues = await client.listIssues(
-      config.repositoryOwner,
-      config.repositoryName,
-      page,
-      "open",
-    );
-
-    if (issues.length === 0) break;
-
-    const issuesOnly = issues.filter((issue) => !issue.pull_request);
-    allIssues.push(...issuesOnly);
-
-    if (issues.length < 100) break;
-    page++;
-  }
-
-  for (const issue of allIssues) {
-    try {
-      const result = await importSingleIssue(
-        issue,
-        integration.id,
-        projectId,
-        project.workspaceId,
-        config,
-        client,
-      );
-
-      if (result === "imported") {
-        imported++;
-      } else if (result === "updated") {
-        updated++;
-      } else {
-        skipped++;
-      }
-    } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : String(error);
-      errors.push(`Issue #${issue.number}: ${errorMessage}`);
-    }
-  }
-
-  const allPRs: GiteaPullRequest[] = [];
-  page = 1;
-
-  while (true) {
-    const pulls = await client.listPulls(
-      config.repositoryOwner,
-      config.repositoryName,
-      page,
-    );
-
-    if (pulls.length === 0) break;
-
-    allPRs.push(...pulls);
-
-    if (pulls.length < 100) break;
-    page++;
-  }
-
-  for (const pr of allPRs) {
-    try {
-      if (!pr.head?.ref) {
-        continue;
-      }
-      await linkPullRequestToTask(
-        {
-          ...pr,
-          head: { ref: pr.head.ref },
-        },
-        integration.id,
-        projectId,
-        project.slug,
-        config,
-      );
-    } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : String(error);
-      errors.push(`PR #${pr.number}: ${errorMessage}`);
-    }
-  }
-
-  return {
-    imported,
-    updated,
-    skipped,
-    ...(errors.length > 0 ? { errors } : {}),
-  };
+  return importNumberedProviderCollections(
+    {
+      name: "issues",
+      pageSize: 100,
+      load: (page) =>
+        client.listIssues(
+          config.repositoryOwner,
+          config.repositoryName,
+          page,
+          "open",
+        ),
+      identify: (issue) => `Issue #${issue.number}`,
+      async apply(issue) {
+        if (issue.pull_request) return;
+        return importSingleIssue(
+          issue,
+          integration.id,
+          projectId,
+          project.workspaceId,
+          config,
+          client,
+          currentUserId,
+        );
+      },
+    },
+    {
+      name: "pull requests",
+      pageSize: 100,
+      load: (page) =>
+        client.listPulls(config.repositoryOwner, config.repositoryName, page),
+      identify: (pr) => `PR #${pr.number}`,
+      async apply(pr) {
+        if (!pr.head?.ref) return;
+        await linkPullRequestToTask(
+          { ...pr, head: { ref: pr.head.ref } },
+          integration.id,
+          projectId,
+          project.slug,
+          config,
+        );
+      },
+    },
+  );
 }
 
 async function importSingleIssue(
@@ -209,6 +165,7 @@ async function importSingleIssue(
   workspaceId: string,
   config: GiteaConfig,
   client: ReturnType<typeof createGiteaClient>,
+  currentUserId?: string,
 ): Promise<"imported" | "updated" | "skipped"> {
   const existingLink = await findExternalLink(
     integrationId,
@@ -231,8 +188,12 @@ async function importSingleIssue(
       { id: integrationId, projectId, project: { workspaceId } },
       async (database, afterCommit) => {
         const [linked] = await database
-          .select({ id: externalLinkTable.id })
+          .select({
+            id: externalLinkTable.id,
+            description: taskTable.description,
+          })
           .from(externalLinkTable)
+          .innerJoin(taskTable, eq(taskTable.id, externalLinkTable.taskId))
           .where(
             and(
               eq(externalLinkTable.id, existingLink.id),
@@ -240,16 +201,23 @@ async function importSingleIssue(
               eq(externalLinkTable.integrationId, integrationId),
             ),
           )
-          .for("update");
+          .for("update", { of: externalLinkTable });
         if (
           !linked ||
           !(await canSyncTask(existingLink.taskId, integrationId, database))
         )
           return "skipped" as const;
 
+        const description = formatTaskDescriptionFromIssue(issue.body);
+        await scheduleOrphanedAssetCleanup(
+          database,
+          existingLink.taskId,
+          linked.description,
+          description,
+        );
         const updateData: Record<string, unknown> = {
           title: issue.title,
-          description: formatTaskDescriptionFromIssue(issue.body),
+          description,
         };
 
         if (priority) updateData.priority = priority;
@@ -306,6 +274,17 @@ async function importSingleIssue(
         ))
       )
         return null;
+      const pendingTask = creationHint(issue.body);
+      if (
+        await issueCreationPending(
+          tx,
+          integrationId,
+          pendingTask,
+          issueCreationScope(projectId, config, "gitea"),
+          issue.number,
+        )
+      )
+        throw new SyncLeaseBusyError();
       const nextNumber = await claimTaskNumber(projectId, tx);
 
       const taskValues: typeof taskTable.$inferInsert = {
@@ -356,9 +335,11 @@ async function importSingleIssue(
   if (!createdTask) return "skipped";
 
   await publishEvent("task.created", {
+    workspaceId,
     ...createdTask,
     taskId: createdTask.id,
     userId: createdTask.userId ?? "",
+    currentUserId,
     type: "task",
     content: null,
     source: "gitea-import",
@@ -482,7 +463,7 @@ async function fetchIssueComments(
 async function importCommentsForTask(
   allComments: GiteaComment[],
   taskId: string,
-  database: IntegrationDatabase,
+  database: IntegrationTransaction,
 ): Promise<void> {
   for (const comment of allComments) {
     const username = comment.user?.login ?? comment.user?.username ?? "";
@@ -490,6 +471,9 @@ async function importCommentsForTask(
       continue;
     }
 
+    await assertAssetsAvailable(database, taskId, [
+      ...extractAssetIds(comment.body),
+    ]);
     await database
       .insert(activityTable)
       .values({

@@ -13,18 +13,16 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 
-vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-
 const [project] = buildSettingsNav({
   t: (key) => key,
   billingEnabled: false,
   canImport: false,
   adminPermissions: [],
-  projects: [{ id: "p1", name: "Kaneo Web" }],
+  projects: [{ id: "p1", name: "Kaneo Web", icon: "Unknown" }],
 }).projects;
 
 function renderProject(pathname: string) {
-  return render(
+  render(
     <SidebarProvider>
       <SidebarMenu>
         {project ? (
@@ -35,9 +33,7 @@ function renderProject(pathname: string) {
   );
 }
 
-afterEach(() => {
-  cleanup();
-});
+afterEach(cleanup);
 
 describe("SettingsNavProject", () => {
   it("starts expanded on one of its own pages and marks that page", () => {

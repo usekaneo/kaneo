@@ -4,6 +4,7 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -17,14 +18,11 @@ it.each(["comment", "activity"])(
     const { project } = await createProjectFixture({
       workspaceId: member.workspace.id,
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Comment bounds",
-        status: "to-do",
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Comment bounds",
+      status: "to-do",
+    });
     mockAuthenticatedSession(member.user);
     const { app } = createApp();
     const request = (method: string, content: string, id = task.id) =>
@@ -52,6 +50,10 @@ it.each(["comment", "activity"])(
     expect(await db.query.activityTable.findMany()).toMatchObject([
       { id, content: "x".repeat(10_000) },
     ]);
-    expect((await request("PUT", "edited", id)).status).toBe(200);
+    const edited = "y".repeat(10_000);
+    expect((await request("PUT", edited, id)).status).toBe(200);
+    expect(await db.query.activityTable.findMany()).toMatchObject([
+      { id, content: edited },
+    ]);
   },
 );

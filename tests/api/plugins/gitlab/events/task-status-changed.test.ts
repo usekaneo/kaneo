@@ -11,19 +11,18 @@ vi.mock(
   "../../../../../apps/api/src/plugins/github/services/link-manager",
   () => ({
     findExternalLinksByTask: async () => [mocks.issueLink()],
-    updateExternalLink: (...args: unknown[]) =>
-      mocks.updateExternalLink(...args),
+    updateExternalLink: mocks.updateExternalLink,
   }),
 );
 
 vi.mock("../../../../../apps/api/src/plugins/gitlab/utils/gitlab-api", () => ({
   createGitlabClient: () => ({
-    updateIssue: (...args: unknown[]) => mocks.updateIssue(...args),
+    updateIssue: mocks.updateIssue,
   }),
 }));
 
 vi.mock("../../../../../apps/api/src/plugins/gitlab/utils/labels", () => ({
-  updateIssueLabelsGitlab: (...args: unknown[]) => mocks.updateLabels(...args),
+  updateIssueLabelsGitlab: mocks.updateLabels,
 }));
 
 const { handleTaskStatusChanged } =
@@ -88,24 +87,24 @@ describe("handleTaskStatusChanged link metadata", () => {
 
     await closeTask();
 
-    expect(mocks.updateExternalLink).toHaveBeenCalledOnce();
-    const [, update] = mocks.updateExternalLink.mock.calls[0] as [
-      string,
-      { metadata: Record<string, unknown> },
-    ];
-    expect(Object.keys(update.metadata).sort()).toEqual([
-      "lastOutboundStateSyncAt",
-      "state",
-    ]);
+    expect(mocks.updateExternalLink).toHaveBeenCalledWith("link-1", {
+      metadata: {
+        state: "closed",
+        lastOutboundStateSyncAt: expect.any(Number),
+      },
+    });
   });
 
-  it("keeps existing metadata fields", async () => {
+  it("syncs a close from another integration and keeps existing metadata", async () => {
     mocks.issueLink.mockReturnValue(
       linkWithMetadata(JSON.stringify({ author: "octocat", state: "opened" })),
     );
 
-    await closeTask();
-
+    await closeTask("another-integration");
+    expect(mocks.updateLabels).toHaveBeenCalledOnce();
+    expect(mocks.updateIssue).toHaveBeenCalledWith("acme/web", 3, {
+      state_event: "close",
+    });
     expect(mocks.updateExternalLink).toHaveBeenCalledWith("link-1", {
       metadata: expect.objectContaining({ author: "octocat", state: "closed" }),
     });
@@ -118,14 +117,6 @@ describe("GitLab status webhook feedback", () => {
     expect(mocks.issueLink).not.toHaveBeenCalled();
     expect(mocks.updateLabels).not.toHaveBeenCalled();
     expect(mocks.updateIssue).not.toHaveBeenCalled();
-  });
-  it("still syncs changes originating from another integration", async () => {
-    mocks.issueLink.mockReturnValue(linkWithMetadata(null));
-    await closeTask("another-integration");
-    expect(mocks.updateLabels).toHaveBeenCalledOnce();
-    expect(mocks.updateIssue).toHaveBeenCalledWith("acme/web", 3, {
-      state_event: "close",
-    });
   });
 });
 
@@ -146,11 +137,6 @@ vi.mock(
   "../../../../../apps/api/src/plugins/sync/dispatch-issue-write",
   () => ({
     createIssueWrite: () => (send: () => Promise<unknown>) => send(),
-    dispatchIssueWrite: async (
-      _link: unknown,
-      _config: unknown,
-      send: () => Promise<unknown>,
-    ) => ({ value: await send() }),
   }),
 );
 

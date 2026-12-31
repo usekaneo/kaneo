@@ -14,14 +14,12 @@ const {
   saveCredentialsMock,
   requestDeviceCodeMock,
   pollDeviceAccessTokenMock,
-  openMock,
 } = vi.hoisted(() => ({
   loadCredentialsMock: vi.fn(),
   clearCredentialsMock: vi.fn(),
   saveCredentialsMock: vi.fn(),
   requestDeviceCodeMock: vi.fn(),
   pollDeviceAccessTokenMock: vi.fn(),
-  openMock: vi.fn(),
 }));
 
 vi.mock("./token-store.js", () => ({
@@ -36,74 +34,49 @@ vi.mock("./device-flow.js", () => ({
 }));
 
 vi.mock("open", () => ({
-  default: openMock,
+  default: vi.fn(),
 }));
 
 describe("AuthService", () => {
-  const originalFetch = globalThis.fetch;
+  const options = { baseUrl: "https://api.example.com", clientId: "kaneo-mcp" };
+  const fetchMock = vi.fn<typeof fetch>();
 
   beforeEach(() => {
-    loadCredentialsMock.mockReset();
-    clearCredentialsMock.mockReset();
-    saveCredentialsMock.mockReset();
-    requestDeviceCodeMock.mockReset();
-    pollDeviceAccessTokenMock.mockReset();
-    openMock.mockReset();
+    vi.resetAllMocks();
+    vi.stubGlobal("fetch", fetchMock);
+    loadCredentialsMock.mockResolvedValue({
+      ...options,
+      version: 1,
+      accessToken: "cached-token",
+    });
   });
 
   afterEach(() => {
-    globalThis.fetch = originalFetch;
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
   it("reuses the cached token when validation succeeds", async () => {
     const timeoutSpy = vi.spyOn(AbortSignal, "timeout");
-    loadCredentialsMock.mockResolvedValue({
-      version: 1,
-      baseUrl: "https://api.example.com",
-      clientId: "kaneo-mcp",
-      accessToken: "cached-token",
-    });
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ user: { id: "user-1" } }), {
-        status: 200,
-      }),
-    );
-    globalThis.fetch = fetchMock as typeof fetch;
-
-    const service = new AuthService({
-      baseUrl: "https://api.example.com",
-      clientId: "kaneo-mcp",
-    });
+    fetchMock.mockResolvedValue(Response.json({ user: { id: "user-1" } }));
+    const service = new AuthService(options);
 
     await expect(service.getAccessToken()).resolves.toBe("cached-token");
     expect(timeoutSpy).toHaveBeenCalledWith(10_000);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const requestInit = fetchMock.mock.calls[0]?.[1] as
-      | { signal?: AbortSignal }
-      | undefined;
-    expect(requestInit?.signal).toBeInstanceOf(AbortSignal);
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+      "https://api.example.com/api/auth/get-session",
+      {
+        headers: { Authorization: "Bearer cached-token" },
+        signal: expect.any(AbortSignal),
+      },
+    );
     expect(clearCredentialsMock).not.toHaveBeenCalled();
     expect(requestDeviceCodeMock).not.toHaveBeenCalled();
   });
 
   it("keeps the cached token when validation cannot confirm validity", async () => {
-    loadCredentialsMock.mockResolvedValue({
-      version: 1,
-      baseUrl: "https://api.example.com",
-      clientId: "kaneo-mcp",
-      accessToken: "cached-token",
-    });
-    globalThis.fetch = vi
-      .fn()
-      .mockRejectedValue(
-        new Error("temporary network failure"),
-      ) as typeof fetch;
-
-    const service = new AuthService({
-      baseUrl: "https://api.example.com",
-      clientId: "kaneo-mcp",
-    });
+    fetchMock.mockRejectedValue(new Error("temporary network failure"));
+    const service = new AuthService(options);
 
     await expect(service.getAccessToken()).resolves.toBe("cached-token");
     expect(clearCredentialsMock).not.toHaveBeenCalled();
@@ -111,17 +84,7 @@ describe("AuthService", () => {
   });
 
   it("clears the cached token and starts device auth after a 401", async () => {
-    loadCredentialsMock.mockResolvedValue({
-      version: 1,
-      baseUrl: "https://api.example.com",
-      clientId: "kaneo-mcp",
-      accessToken: "expired-token",
-    });
-    globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ message: "Unauthorized" }), {
-        status: 401,
-      }),
-    ) as typeof fetch;
+    fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
     requestDeviceCodeMock.mockResolvedValue({
       device_code: "device-code",
       user_code: "ABCD-EFGH",
@@ -130,10 +93,7 @@ describe("AuthService", () => {
     });
     pollDeviceAccessTokenMock.mockResolvedValue("fresh-token");
 
-    const service = new AuthService({
-      baseUrl: "https://api.example.com",
-      clientId: "kaneo-mcp",
-    });
+    const service = new AuthService(options);
 
     await expect(service.getAccessToken()).resolves.toBe("fresh-token");
     expect(clearCredentialsMock).toHaveBeenCalledTimes(1);
@@ -143,8 +103,7 @@ describe("AuthService", () => {
     );
     expect(saveCredentialsMock).toHaveBeenCalledWith({
       version: 1,
-      baseUrl: "https://api.example.com",
-      clientId: "kaneo-mcp",
+      ...options,
       accessToken: "fresh-token",
     });
   });

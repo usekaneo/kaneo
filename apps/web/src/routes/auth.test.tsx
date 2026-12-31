@@ -25,29 +25,25 @@ beforeEach(() => {
   mocks.getSettledSession.mockReset().mockReturnValue(undefined);
 });
 
-it.each([
-  "/auth/reset-password",
-  "/auth/forgot-password",
-  "/auth/reset-password/",
-])("allows an existing session to open %s", async (pathname) => {
-  const session = { user: { id: "existing-user" } };
-  mocks.getSession.mockResolvedValue({ data: session });
-  await expect(beforeLoad({ location: { pathname } })).resolves.toEqual({
-    session,
-  });
-});
-
-it.each(["/auth/sign-in", "/auth/sign-up", "/auth/verify-otp"])(
-  "keeps the authenticated redirect on %s",
+it.each(["/auth/forgot-password", "/auth/reset-password/"])(
+  "allows an existing session to open %s",
   async (pathname) => {
-    mocks.getSession.mockResolvedValue({
-      data: { user: { id: "existing-user" } },
+    const session = { user: { id: "existing-user" } };
+    mocks.getSession.mockResolvedValue({ data: session });
+    await expect(beforeLoad({ location: { pathname } })).resolves.toEqual({
+      session,
     });
-    await expect(beforeLoad({ location: { pathname } })).rejects.toThrow(
-      "Redirect to /dashboard",
-    );
   },
 );
+
+it("redirects a signed-in visitor from sign-in to the dashboard", async () => {
+  mocks.getSession.mockResolvedValue({
+    data: { user: { id: "existing-user" } },
+  });
+  await expect(
+    beforeLoad({ location: { pathname: "/auth/sign-in" } }),
+  ).rejects.toThrow("Redirect to /dashboard");
+});
 
 it("allows signed-out visitors to recover their password", async () => {
   mocks.getSession.mockResolvedValue({ data: null });

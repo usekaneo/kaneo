@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import {
   afterEach,
   beforeEach,
@@ -12,10 +13,7 @@ import {
   handleTaskUnassigned,
 } from "../../../../apps/api/src/plugins/generic-webhook/events";
 
-const { selectMock, findFirstMock } = vi.hoisted(() => ({
-  selectMock: vi.fn(),
-  findFirstMock: vi.fn(),
-}));
+const selectMock = vi.hoisted(() => vi.fn());
 
 vi.mock("../../../../apps/api/src/plugins/generic-webhook/client", () => ({
   postToGenericWebhook: vi.fn(),
@@ -24,11 +22,7 @@ vi.mock("../../../../apps/api/src/plugins/generic-webhook/client", () => ({
 vi.mock("../../../../apps/api/src/database", () => ({
   default: {
     select: selectMock,
-    query: {
-      integrationTable: {
-        findFirst: findFirstMock,
-      },
-    },
+    update: () => ({ set: () => ({ where: async () => undefined }) }),
   },
 }));
 
@@ -42,6 +36,16 @@ function selectChain(rows: unknown[]) {
   };
 }
 
+function mockProjectAndActor() {
+  selectMock
+    .mockReturnValueOnce(
+      selectChain([
+        { id: "project-1", name: "Roadmap", workspaceId: "workspace-1" },
+      ]),
+    )
+    .mockReturnValueOnce(selectChain([{ id: "user-1", name: "Andrej" }]));
+}
+
 const context = {
   integrationId: "integration-1",
   projectId: "project-1",
@@ -53,7 +57,7 @@ const context = {
 const enabledContext = {
   ...context,
   config: {
-    webhookUrl: "https://example.com/hooks/kaneo",
+    ...context.config,
     events: { taskDeleted: true },
   },
 };
@@ -70,21 +74,10 @@ describe("generic webhook event handlers", () => {
   beforeEach(() => {
     vi.mocked(postToGenericWebhook).mockClear();
     selectMock.mockReset();
-    findFirstMock.mockReset();
-    findFirstMock.mockResolvedValue(undefined);
   });
 
   it("does not post task.unassigned when taskUnassigned is disabled", async () => {
-    await handleTaskUnassigned(
-      {
-        taskId: "task-1",
-        projectId: "project-1",
-        userId: "user-1",
-        title: "Ship the release",
-      },
-      context,
-    );
-
+    await handleTaskUnassigned(deletedEvent, context);
     expect(postToGenericWebhook).not.toHaveBeenCalled();
   });
 
@@ -95,16 +88,7 @@ describe("generic webhook event handlers", () => {
   });
 
   it("posts a project-scoped task.deleted envelope when enabled", async () => {
-    selectMock
-      .mockImplementationOnce(() =>
-        selectChain([
-          { id: "project-1", name: "Roadmap", workspaceId: "workspace-1" },
-        ]),
-      )
-      .mockImplementationOnce(() =>
-        selectChain([{ id: "user-1", name: "Andrej" }]),
-      );
-
+    mockProjectAndActor();
     await handleTaskDeleted(deletedEvent, enabledContext);
 
     expect(postToGenericWebhook).toHaveBeenCalledTimes(1);
@@ -124,28 +108,20 @@ describe("generic webhook event handlers", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const secretUrl =
       "https://example.com/hooks/private-token?key=secret-value";
-    selectMock
-      .mockImplementationOnce(() =>
-        selectChain([
-          { id: "project-1", name: "Roadmap", workspaceId: "workspace-1" },
-        ]),
-      )
-      .mockImplementationOnce(() =>
-        selectChain([{ id: "user-1", name: "User" }]),
-      );
+    mockProjectAndActor();
     vi.mocked(postToGenericWebhook).mockRejectedValueOnce(new Error(secretUrl));
     await handleTaskDeleted(deletedEvent, {
       ...enabledContext,
       config: { ...enabledContext.config, webhookUrl: secretUrl },
     });
     expect(log).toHaveBeenCalled();
-    expect(JSON.stringify(log.mock.calls)).not.toContain("private-token");
-    expect(JSON.stringify(log.mock.calls)).not.toContain("secret-value");
-    expect(JSON.stringify(log.mock.calls)).toContain("Outbound request failed");
+    const output = inspect(log.mock.calls, { depth: null });
+    expect(output).not.toMatch(/private-token|secret-value/);
+    expect(output).toContain("Outbound request failed");
   });
 
   it("skips task.deleted when the project row no longer exists", async () => {
-    selectMock.mockImplementationOnce(() => selectChain([]));
+    selectMock.mockReturnValueOnce(selectChain([]));
 
     await handleTaskDeleted(deletedEvent, enabledContext);
 

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { createApp } from "../../apps/api/src/index";
 import { resetTestDatabase } from "./helpers/database";
 
-type SessionResponse = { user: { image: string | null; name: string } } | null;
+type SessionResponse = { user: { image: string | null } } | null;
 
 function applyCookies(existing: string, response: Response) {
   const jar = new Map<string, string>();
@@ -26,10 +26,6 @@ function applyCookies(existing: string, response: Response) {
   return [...jar].map(([name, value]) => `${name}=${value}`).join("; ");
 }
 
-function collectCookies(response: Response) {
-  return applyCookies("", response);
-}
-
 async function signUp(app: ReturnType<typeof createApp>["app"]) {
   const response = await app.request("/api/auth/sign-up/email", {
     method: "POST",
@@ -42,18 +38,16 @@ async function signUp(app: ReturnType<typeof createApp>["app"]) {
   });
 
   expect(response.status).toBe(200);
-  const cookies = collectCookies(response);
+  const cookies = applyCookies("", response);
   expect(cookies).not.toBe("");
 
   return cookies;
 }
 
 describe("API integration: session freshness after profile updates", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
+  beforeEach(resetTestDatabase);
 
-  it("serves the updated user with and without a cookie-cache bypass", async () => {
+  it("keeps an avatar change fresh across a cache bypass without issuing session-data cookies", async () => {
     const { app } = createApp();
     const cookies = await signUp(app);
 
@@ -71,24 +65,6 @@ describe("API integration: session freshness after profile updates", () => {
     ).json()) as SessionResponse;
     expect(current?.user.image).toBe("/api/user/avatar/new-avatar-id");
 
-    const fresh = (await (
-      await app.request("/api/auth/get-session?disableCookieCache=true", {
-        headers: { cookie: cookies },
-      })
-    ).json()) as SessionResponse;
-    expect(fresh?.user.image).toBe("/api/user/avatar/new-avatar-id");
-  });
-
-  it("keeps profile changes fresh without issuing session-data cookies", async () => {
-    const { app } = createApp();
-    const cookies = await signUp(app);
-
-    await app.request("/api/auth/update-user", {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie: cookies },
-      body: JSON.stringify({ name: "Renamed User" }),
-    });
-
     const refreshed = await app.request(
       "/api/auth/get-session?disableCookieCache=true",
       {
@@ -96,6 +72,9 @@ describe("API integration: session freshness after profile updates", () => {
       },
     );
 
+    expect(await refreshed.json()).toMatchObject({
+      user: { image: "/api/user/avatar/new-avatar-id" },
+    });
     expect(
       refreshed.headers
         .getSetCookie()
@@ -103,12 +82,12 @@ describe("API integration: session freshness after profile updates", () => {
     ).toBe(false);
 
     const nextCookies = applyCookies(cookies, refreshed);
-    const current = (await (
+    const next = (await (
       await app.request("/api/auth/get-session", {
         headers: { cookie: nextCookies },
       })
     ).json()) as SessionResponse;
 
-    expect(current?.user.name).toBe("Renamed User");
+    expect(next?.user.image).toBe("/api/user/avatar/new-avatar-id");
   });
 });

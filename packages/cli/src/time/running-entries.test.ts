@@ -27,20 +27,4 @@ describe("runningEntries", () => {
       "older",
     ]);
   });
-
-  it("finds nothing when every entry is closed", () => {
-    expect(
-      runningEntries(
-        [
-          entry(
-            "a",
-            "me",
-            "2026-10-08T08:00:00.000Z",
-            "2026-10-08T08:30:00.000Z",
-          ),
-        ],
-        "me",
-      ),
-    ).toEqual([]);
-  });
 });

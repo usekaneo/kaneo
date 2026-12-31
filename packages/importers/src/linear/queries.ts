@@ -1,9 +1,9 @@
-export const TEAMS_PAGE_SIZE = 100;
-export const STATES_PER_TEAM = 100;
-export const ISSUES_PAGE_SIZE = 50;
+const TEAMS_PAGE_SIZE = 100;
+const STATES_PER_TEAM = 100;
+const ISSUES_PAGE_SIZE = 50;
 export const LABELS_PER_ISSUE = 20;
 export const RELATIONS_PER_ISSUE = 10;
-export const COMMENTS_PAGE_SIZE = 100;
+const COMMENTS_PAGE_SIZE = 100;
 
 export const VIEWER_QUERY = `query ImportViewer {
   viewer { id name email }

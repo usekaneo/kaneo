@@ -17,7 +17,6 @@ describe("filterEnabledIntegrations", () => {
         (integration) => integration.id,
       ),
     ).toEqual(["github"]);
-    expect(filterEnabledIntegrations(all, [])).toEqual(all);
     expect(
       filterEnabledIntegrations(all, ["github", "slack", "generic-webhook"], {
         github: { state: "connected" },

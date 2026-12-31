@@ -1,9 +1,9 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
-  waitFor,
 } from "@testing-library/react";
 import {
   afterEach,
@@ -16,9 +16,14 @@ import {
 import { WorkspaceGeneralPage } from "./workspace-general-page";
 
 const m = vi.hoisted(() => ({
+  workspace: {
+    id: "w1",
+    name: "Studio",
+    description: undefined as string | undefined,
+    metadata: { description: "Imported description" },
+  },
   update: vi.fn(),
   success: vi.fn(),
-  error: vi.fn(),
   isOwner: true,
   canDelete: true,
   members: [] as Array<{
@@ -41,9 +46,7 @@ vi.mock("@/components/providers/auth-provider/hooks/use-auth", () => ({
   default: () => ({ user: { id: "u1" } }),
 }));
 vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
-  default: () => ({
-    data: { id: "w1", name: "Studio", description: "", metadata: null },
-  }),
+  default: () => ({ data: m.workspace }),
 }));
 vi.mock("@/hooks/queries/workspace/use-get-full-workspace", () => ({
   default: () => ({ data: { members: m.members } }),
@@ -65,7 +68,7 @@ vi.mock("@/hooks/mutations/workspace/use-transfer-workspace-ownership", () => ({
   default: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/lib/toast", () => ({
-  toast: { success: m.success, error: m.error },
+  toast: { success: m.success, error: vi.fn() },
 }));
 
 const owner = {
@@ -76,11 +79,14 @@ const owner = {
 };
 
 describe("WorkspaceGeneralPage", () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();
-    m.update.mockResolvedValue(undefined);
+    m.workspace.description = undefined;
     m.isOwner = true;
     m.canDelete = true;
     m.members = [owner];
@@ -115,28 +121,31 @@ describe("WorkspaceGeneralPage", () => {
     ).toBeNull();
   });
 
-  it("no longer carries the advanced settings switch", () => {
-    render(<WorkspaceGeneralPage />);
+  it("keeps a cleared description from falling back to legacy metadata", () => {
+    const { rerender } = render(<WorkspaceGeneralPage />);
+    const description = screen.getByLabelText(
+      "settings:workspaceGeneral.descriptionLabel",
+    );
+    expect(description).toHaveValue("Imported description");
 
-    expect(screen.queryByText("settings:advancedSettings")).toBeNull();
+    m.workspace.description = "";
+    rerender(<WorkspaceGeneralPage />);
+    expect(description).toHaveValue("");
   });
 
-  it("saves the name without a success toast", async () => {
+  it("silently saves only the trimmed name when the description is unchanged", async () => {
+    vi.useFakeTimers();
     render(<WorkspaceGeneralPage />);
 
     fireEvent.change(
       screen.getByLabelText("settings:workspaceGeneral.nameLabel"),
-      { target: { value: "Studio North" } },
+      { target: { value: "  Studio North " } },
     );
-
-    await waitFor(
-      () =>
-        expect(m.update).toHaveBeenCalledWith({
-          workspaceId: "w1",
-          name: "Studio North",
-        }),
-      { timeout: 3000 },
-    );
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(m.update).toHaveBeenCalledWith({
+      workspaceId: "w1",
+      name: "Studio North",
+    });
     expect(m.success).not.toHaveBeenCalled();
   });
 });

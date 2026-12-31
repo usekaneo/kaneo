@@ -1,9 +1,6 @@
-import { describe, expect, it } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 import type { CustomFieldDefinition } from "@/components/project/custom-fields/types";
-import {
-  findMissingRequiredFields,
-  isCustomFieldValueEmpty,
-} from "./missing-required-fields";
+import { findMissingRequiredFields } from "./missing-required-fields";
 
 const field = (
   id: string,
@@ -23,36 +20,22 @@ const field = (
   updatedAt: "",
 });
 
-describe("isCustomFieldValueEmpty", () => {
-  it("treats blank text and empty multiselect arrays as empty", () => {
-    expect(isCustomFieldValueEmpty("text", "  ")).toBe(true);
-    expect(isCustomFieldValueEmpty("multiselect", "[]")).toBe(true);
-    expect(isCustomFieldValueEmpty("multiselect", '["Web"]')).toBe(false);
+it("returns required fields without a value, in order", () => {
+  const fields = [
+    field("customer", "text"),
+    field("points", "number"),
+    field("notes", "text", false),
+    field("billable", "boolean"),
+    field("platforms", "multiselect"),
+    field("browsers", "multiselect"),
+  ];
+  const missing = findMissingRequiredFields(fields, {
+    customer: "  ",
+    points: "5",
+    notes: "",
+    billable: "",
+    platforms: "[]",
+    browsers: '["Web"]',
   });
-});
-
-describe("findMissingRequiredFields", () => {
-  it("returns required fields without a value, in order", () => {
-    const fields = [
-      field("customer", "text"),
-      field("points", "number"),
-      field("notes", "text", false),
-      field("platforms", "multiselect"),
-    ];
-    const missing = findMissingRequiredFields(fields, {
-      customer: "",
-      points: "5",
-      notes: "",
-      platforms: "[]",
-    });
-    expect(missing.map((f) => f.id)).toEqual(["customer", "platforms"]);
-  });
-
-  it("never flags booleans because off is a valid value", () => {
-    expect(
-      findMissingRequiredFields([field("billable", "boolean")], {
-        billable: "",
-      }),
-    ).toEqual([]);
-  });
+  expect(missing.map((f) => f.id)).toEqual(["customer", "platforms"]);
 });

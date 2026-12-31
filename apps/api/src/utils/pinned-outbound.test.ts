@@ -11,7 +11,6 @@ import { postToGenericWebhook } from "../plugins/generic-webhook/client";
 import { giteaFetch } from "../plugins/gitea/utils/gitea-api";
 import { gitlabFetch } from "../plugins/gitlab/utils/gitlab-api";
 import { postToMattermost } from "../plugins/mattermost/client";
-import { assertPublicDestination } from "./assert-public-destination";
 import { sendOutboundRequest } from "./outbound-request";
 
 const { preflightLookup, connectLookup } = vi.hoisted(() => ({
@@ -74,11 +73,6 @@ afterEach(async () => {
 describe("outbound connection destination validation", () => {
   it.each([
     [
-      "notification",
-      (url: string) =>
-        sendOutboundRequest(url, {}, { publicDestination: true }),
-    ],
-    [
       "generic webhook",
       (url: string) => postToGenericWebhook(url, { title: "Task" }),
     ],
@@ -100,33 +94,7 @@ describe("outbound connection destination validation", () => {
     },
   );
 
-  it("preserves the private-service opt-in and original HTTP host", async () => {
-    vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", "true");
-    await sendOutboundRequest(
-      `http://internal.example:${port}`,
-      { body: "Message" },
-      { publicDestination: true },
-    );
-    expect(host).toBe(`internal.example:${port}`);
-    expect(connections).toBe(1);
-    expect(globalThis.fetch).not.toHaveBeenCalled();
-  });
-
-  it("accepts a public IPv6 literal without a hostname lookup", async () => {
-    await expect(
-      assertPublicDestination("https://[2606:4700:4700::1111]", "Test"),
-    ).resolves.toBeUndefined();
-    expect(preflightLookup).not.toHaveBeenCalled();
-  });
-
-  it("keeps the fixed-service transport for requests without a custom destination", async () => {
-    vi.mocked(globalThis.fetch).mockResolvedValue(new Response(null));
-    await sendOutboundRequest("https://api.telegram.org/bot/test", {});
-    expect(globalThis.fetch).toHaveBeenCalledOnce();
-    expect(connectLookup).not.toHaveBeenCalled();
-  });
-
-  it("does not follow redirects through the guarded transport", async () => {
+  it("preserves the opted-in private host without following redirects", async () => {
     vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", "true");
     await expect(
       sendOutboundRequest(
@@ -136,5 +104,8 @@ describe("outbound connection destination validation", () => {
       ),
     ).rejects.toMatchObject({ reason: "http", status: 307 });
     expect(requestedPaths).toEqual(["/redirect"]);
+    expect(host).toBe(`redirect.example:${port}`);
+    expect(connections).toBe(1);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 });

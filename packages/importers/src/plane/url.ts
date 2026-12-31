@@ -3,7 +3,7 @@ export type PlaneTarget = {
   workspaceSlug: string;
 };
 
-export const PLANE_CLOUD_API = "https://api.plane.so";
+const PLANE_CLOUD_API = "https://api.plane.so";
 
 export const MISSING_WORKSPACE_MESSAGE =
   "Add your Plane workspace URL, for example https://app.plane.so/your-workspace";

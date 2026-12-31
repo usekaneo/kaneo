@@ -1,3 +1,18 @@
+import {
+  creationHint,
+  issueCreationPending,
+} from "../../plugins/sync/wait-for-issue-creation";
+import { issueCreationScope } from "../../plugins/sync/issue-creation-scope";
+import {
+  assertAssetsAvailable,
+  extractAssetIds,
+  scheduleOrphanedAssetCleanup,
+} from "../../storage/cleanup-assets";
+import {
+  ProviderImportRateLimitError,
+  readProviderPage,
+} from "../../import/read-provider-page";
+import { runProviderPages } from "../../import/run-provider-pages";
 import { confirmedFieldLabels } from "../../plugins/sync/field-labels";
 import { acceptsIssue, readSyncRules } from "../../plugins/sync/rules";
 import { canSyncTask } from "../../plugins/sync/eligibility";
@@ -7,7 +22,6 @@ import { createId } from "@paralleldrive/cuid2";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import { publishEvent } from "../../events";
 import {
   activityTable,
   columnTable,
@@ -30,8 +44,10 @@ import {
 import { formatTaskDescriptionFromIssue } from "../../plugins/github/utils/format";
 import { getVerifiedInstallationOctokit } from "../../plugins/github/utils/github-app";
 import { claimTaskNumber } from "../../task/controllers/claim-task-numbers";
+import { isDetachedGithubIssue } from "../../plugins/github/services/detached-issue";
 import { VIRTUAL_STATUSES } from "../../task/validate-task-fields";
-import { withGithubImportLock } from "../import-lock";
+import { githubImportBusy, withGithubImportLock } from "../import-lock";
+import { publishImportNotifications } from "../publish-import-notifications";
 import {
   commentsPageSchema,
   fetchImportPage,
@@ -106,7 +122,7 @@ function conflict() {
 }
 
 export async function importIssues(projectId: string, runId?: string) {
-  return withGithubImportLock(projectId, async () => {
+  return withGithubImportLock(projectId, async (lease) => {
     const project = await db.query.projectTable.findFirst({
       where: eq(projectTable.id, projectId),
     });
@@ -131,32 +147,39 @@ export async function importIssues(projectId: string, runId?: string) {
       (!run || run.runId !== runId || run.state.repositoryId !== repositoryId)
     )
       throw conflict();
-    if (runId && run?.state.phase === "complete")
-      return importProgress(run.runId, run.state);
+    if (run && run.state.repositoryId === repositoryId) {
+      const resuming = runId || run.state.pendingNotifications?.length;
+      run = await publishImportNotifications(run, projectId, lease);
+      if (resuming && run.state.phase === "complete")
+        return importProgress(run.runId, run.state);
+    }
     if (
       !run ||
       run.state.phase === "complete" ||
       run.state.repositoryId !== repositoryId
     ) {
-      const [created] = await db
-        .insert(githubImportTable)
-        .values({
-          integrationId: integration.id,
-          state: initialImportState(repositoryId),
-        })
-        .onConflictDoUpdate({
-          target: githubImportTable.integrationId,
-          set: {
-            runId: createId(),
+      const [created] = await lease.transaction((tx) =>
+        tx
+          .insert(githubImportTable)
+          .values({
+            integrationId: integration.id,
             state: initialImportState(repositoryId),
-            updatedAt: new Date(),
-          },
-        })
-        .returning();
+          })
+          .onConflictDoUpdate({
+            target: githubImportTable.integrationId,
+            set: {
+              runId: createId(),
+              state: initialImportState(repositoryId),
+              updatedAt: new Date(),
+            },
+          })
+          .returning(),
+      );
       run = created;
     }
     if (!run) throw new Error("Failed to start import");
     let octokit: Awaited<ReturnType<typeof getVerifiedInstallationOctokit>>;
+    await lease.check();
     try {
       octokit = await getVerifiedInstallationOctokit(config, true);
     } catch {
@@ -165,24 +188,28 @@ export async function importIssues(projectId: string, runId?: string) {
           "GitHub repository could not be verified; check the integration and resume",
       });
     }
-    for (
-      let page = 0;
-      page < IMPORT_PAGES_PER_REQUEST && run.state.phase !== "complete";
-      page++
-    ) {
+    let checkpoint = run;
+    await runProviderPages(IMPORT_PAGES_PER_REQUEST, async () => {
+      if (checkpoint.state.phase === "complete") return false;
       let payload: unknown;
+      await lease.check();
       try {
-        payload = await fetchImportPage(octokit, config, run.state);
-      } catch {
+        payload = await readProviderPage(() =>
+          fetchImportPage(octokit, config, checkpoint.state),
+        );
+      } catch (error) {
         throw new HTTPException(502, {
-          message: "GitHub import paused; retry to resume saved progress",
+          message:
+            error instanceof ProviderImportRateLimitError
+              ? `${error.message} Retrying will resume saved progress.`
+              : "GitHub import paused; retry to resume saved progress",
         });
       }
       const rules = readSyncRules(integration.config);
       let admitted = rules !== null;
       let scopeLabels: unknown = [];
       if (
-        run.state.phase === "issues" &&
+        checkpoint.state.phase === "issues" &&
         (rules?.incoming.mode === "labels" || rules?.outgoing.mode === "labels")
       ) {
         const parsed = issuesPageSchema.safeParse(payload);
@@ -190,6 +217,7 @@ export async function importIssues(projectId: string, runId?: string) {
           ? parsed.data.repository.issues.nodes[0]
           : undefined;
         if (issue) {
+          await lease.check();
           try {
             const remote = await octokit.rest.issues.get({
               owner: config.repositoryOwner,
@@ -207,12 +235,12 @@ export async function importIssues(projectId: string, runId?: string) {
           }
         }
       }
-      const currentRun: typeof githubImportTable.$inferSelect = run;
+      const currentRun: typeof githubImportTable.$inferSelect = checkpoint;
       const notifications = new Map<
         string,
         { type: ImportEvent; taskId: string }
       >();
-      run = await db.transaction(async (tx) => {
+      checkpoint = await lease.transaction(async (tx) => {
         const [currentProject] = await tx
           .select()
           .from(projectTable)
@@ -252,6 +280,10 @@ export async function importIssues(projectId: string, runId?: string) {
           admitted,
           scopeLabels,
         );
+        state.pendingNotifications = [
+          ...notifications.values(),
+          { type: "project.updated" },
+        ];
         const [saved] = await tx
           .update(githubImportTable)
           .set({ state })
@@ -265,13 +297,14 @@ export async function importIssues(projectId: string, runId?: string) {
         if (!saved) throw conflict();
         return saved;
       });
-      // Each bounded page is durable before other clients refresh, including
-      // continuation pages that change labels, comments or linked resources.
-      for (const { type, taskId } of notifications.values())
-        await publishEvent(type, { projectId, taskId });
-      await publishEvent("project.updated", { projectId });
-    }
-    return importProgress(run.runId, run.state);
+      checkpoint = await publishImportNotifications(
+        checkpoint,
+        projectId,
+        lease,
+      );
+      return checkpoint.state.phase !== "complete";
+    });
+    return importProgress(checkpoint.runId, checkpoint.state);
   });
 }
 
@@ -337,7 +370,13 @@ async function applyPage(
       finishIssue(state);
       return;
     }
-    const task = await importIssue(tx, issue, integrationId, project.id);
+    const task = await importIssue(
+      tx,
+      issue,
+      integrationId,
+      project,
+      state.repositoryId,
+    );
     if (!task) {
       state.skipped++;
       finishIssue(state);
@@ -349,6 +388,7 @@ async function applyPage(
     state.currentIssue = {
       number: issue.number,
       taskId: task.id,
+      linkId: task.linkId,
       isNewTask: task.result === "imported",
       labelCursor: cursor(issue.labels.pageInfo, null),
       commentCursor: cursor(issue.comments.pageInfo, null),
@@ -413,6 +453,7 @@ async function applyPage(
         eq(externalLinkTable.resourceType, "issue"),
         eq(externalLinkTable.externalId, String(current.number)),
         eq(externalLinkTable.taskId, current.taskId),
+        current.linkId ? eq(externalLinkTable.id, current.linkId) : undefined,
       ),
     )
     .for("update");
@@ -525,8 +566,14 @@ async function importIssue(
   tx: Transaction,
   issue: ImportedIssue,
   integrationId: string,
-  projectId: string,
-): Promise<{ id: string; result: "imported" | "updated" } | null> {
+  project: typeof projectTable.$inferSelect,
+  repositoryId: number,
+): Promise<{
+  id: string;
+  linkId: string;
+  result: "imported" | "updated";
+} | null> {
+  const projectId = project.id;
   const link = await findLink(tx, integrationId, "issue", issue.number);
   const priority = extractIssuePriority(issue.labels.nodes);
   const status = extractIssueStatus(issue.labels.nodes);
@@ -546,18 +593,47 @@ async function importIssue(
       .where(eq(externalLinkTable.id, link.id))
       .for("update");
     if (!linked) return null;
+    const description = formatTaskDescriptionFromIssue(issue.body, task.id);
+    await scheduleOrphanedAssetCleanup(
+      tx,
+      task.id,
+      task.description,
+      description,
+    );
     const [updated] = await tx
       .update(taskTable)
       .set({
         title: issue.title,
-        description: formatTaskDescriptionFromIssue(issue.body, task.id),
+        description,
         ...(await resolveImportedStatus(tx, projectId, status, task.status)),
         ...(priority ? { priority } : {}),
       })
       .where(and(eq(taskTable.id, task.id), eq(taskTable.projectId, projectId)))
       .returning({ id: taskTable.id });
-    return updated ? { id: updated.id, result: "updated" } : null;
+    return updated
+      ? { id: updated.id, linkId: link.id, result: "updated" }
+      : null;
   }
+  if (
+    await isDetachedGithubIssue(
+      tx,
+      project.workspaceId,
+      repositoryId,
+      issue.number,
+    )
+  )
+    return null;
+  const taskId = creationHint(issue.body);
+  if (
+    await issueCreationPending(
+      tx,
+      integrationId,
+      taskId,
+      issueCreationScope(projectId, { repositoryId }, "github"),
+      issue.number,
+    )
+  )
+    throw githubImportBusy();
   const number = await claimTaskNumber(projectId, tx);
   const [created] = await tx
     .insert(taskTable)
@@ -572,21 +648,25 @@ async function importIssue(
     })
     .returning({ id: taskTable.id });
   if (!created) throw new Error("Failed to create imported task");
-  await tx.insert(externalLinkTable).values({
-    taskId: created.id,
-    integrationId,
-    resourceType: "issue",
-    externalId: String(issue.number),
-    url: issue.url,
-    title: issue.title,
-    metadata: JSON.stringify({
-      state: issue.state.toLowerCase(),
-      createdFrom: "github-import",
-      author: issue.author?.login,
-      ...confirmedFieldLabels(issue.labels.nodes),
-    }),
-  });
-  return { id: created.id, result: "imported" };
+  const [createdLink] = await tx
+    .insert(externalLinkTable)
+    .values({
+      taskId: created.id,
+      integrationId,
+      resourceType: "issue",
+      externalId: String(issue.number),
+      url: issue.url,
+      title: issue.title,
+      metadata: JSON.stringify({
+        state: issue.state.toLowerCase(),
+        createdFrom: "github-import",
+        author: issue.author?.login,
+        ...confirmedFieldLabels(issue.labels.nodes),
+      }),
+    })
+    .returning({ id: externalLinkTable.id });
+  if (!createdLink) throw new Error("Failed to link imported issue");
+  return { id: created.id, linkId: createdLink.id, result: "imported" };
 }
 async function importLabels(
   tx: Transaction,
@@ -637,7 +717,12 @@ async function importComments(
       externalSource: "github",
       externalUrl: comment.url,
     }));
-  if (values.length)
+  if (values.length) {
+    await assertAssetsAvailable(
+      tx,
+      taskId,
+      values.flatMap(({ content }) => [...extractAssetIds(content)]),
+    );
     await tx
       .insert(activityTable)
       .values(values)
@@ -648,6 +733,7 @@ async function importComments(
           activityTable.externalUrl,
         ],
       });
+  }
 }
 async function linkPull(
   tx: Transaction,

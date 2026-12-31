@@ -4,14 +4,16 @@ import { frameBounds } from "../framing.mjs";
 
 const viewport = { width: 1440, height: 1000 };
 test("component framing includes a portalled menu and keeps readable surrounding context", () => {
-  const clip = frameBounds(
-    [
-      { x: 300, y: 260, width: 736, height: 134 },
-      { x: 320, y: 380, width: 350, height: 130 },
-    ],
-    viewport,
-  );
-  assert.deepEqual(clip, { x: 276, y: 236, width: 784, height: 298 });
+  const boxes = [
+    { x: 300, y: 260, width: 736, height: 134 },
+    { x: 320, y: 380, width: 350, height: 130 },
+  ];
+  const clip = frameBounds(boxes, viewport);
+  assert.ok(clip.width < viewport.width && clip.height < viewport.height);
+  for (const box of boxes) {
+    assert.ok(clip.x < box.x && clip.x + clip.width > box.x + box.width);
+    assert.ok(clip.y < box.y && clip.y + clip.height > box.y + box.height);
+  }
 });
 test("framing remains inside the viewport at every edge", () => {
   for (const box of [

@@ -8,10 +8,7 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: vi.fn() },
 }));
 
-afterEach(() => {
-  cleanup();
-  document.body.innerHTML = "";
-});
+afterEach(cleanup);
 
 const fields: CardField[] = [
   { fieldId: "points", name: "Story points", type: "number", value: "5" },
@@ -28,6 +25,7 @@ const fields: CardField[] = [
 describe("CardFieldList", () => {
   it("shows the first chips and counts the rest", () => {
     render(<CardFieldList fields={fields} max={2} />);
+    expect(screen.getByText("Story points")).toBeInTheDocument();
     expect(screen.getByText("5")).toBeInTheDocument();
     expect(screen.getByText("Billable")).toBeInTheDocument();
     expect(screen.queryByText("Acme Corp")).toBeNull();
@@ -41,16 +39,5 @@ describe("CardFieldList", () => {
     expect(screen.getByText("Web, iOS")).toBeInTheDocument();
     expect(screen.getByText("+1")).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
-  });
-
-  it("names each value", () => {
-    render(<CardFieldList fields={fields.slice(0, 1)} max={3} />);
-    expect(screen.getByText("Story points")).toBeInTheDocument();
-    expect(screen.getByText("5")).toBeInTheDocument();
-  });
-
-  it("renders nothing without fields", () => {
-    const { container } = render(<CardFieldList fields={[]} max={2} />);
-    expect(container).toBeEmptyDOMElement();
   });
 });

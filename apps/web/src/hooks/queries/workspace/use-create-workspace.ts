@@ -1,71 +1,34 @@
 import { useMutation } from "@tanstack/react-query";
 import { authClient } from "@/lib/auth-client";
-import {
-  createUniqueWorkspaceSlug,
-  isWorkspaceSlugCollisionError,
-} from "@/lib/utils/create-workspace-slug";
+import { createUniqueWorkspaceSlug } from "@/lib/utils/create-workspace-slug";
 
 type CreateWorkspaceRequest = {
   name: string;
   description?: string;
-  logo?: string;
-  slug?: string;
-  keepCurrentActiveOrganization?: boolean;
-  userId?: string;
 };
 
-function useCreateWorkspace() {
+export default function useCreateWorkspace() {
   return useMutation({
-    mutationFn: async ({
-      name,
-      description,
-      logo,
-      slug,
-      keepCurrentActiveOrganization = false,
-      userId,
-    }: CreateWorkspaceRequest) => {
-      const metadata = description ? { description } : undefined;
-      const existingWorkspaces = slug
-        ? []
-        : ((await authClient.organization.list()).data ?? []);
-      let workspaceSlug = slug
-        ? slug
-        : createUniqueWorkspaceSlug(
-            name,
-            existingWorkspaces.map((workspace) => workspace.slug),
-          );
-
-      for (let attempt = 0; attempt < 5; attempt += 1) {
+    mutationFn: async ({ name, description }: CreateWorkspaceRequest) => {
+      const attempted = new Set<string>();
+      for (;;) {
+        const slug = createUniqueWorkspaceSlug(name, attempted);
+        // Creation activates the workspace in this session.
         const { data, error } = await authClient.organization.create({
           name,
-          slug: workspaceSlug,
-          logo: logo || undefined,
-          metadata,
-          keepCurrentActiveOrganization,
-          userId: userId,
+          slug,
+          metadata: description ? { description } : undefined,
         });
+        if (!error) return data;
 
-        if (!error) {
-          return data;
+        attempted.add(slug);
+        if (
+          error.code !== "ORGANIZATION_ALREADY_EXISTS" ||
+          attempted.size >= 5
+        ) {
+          throw new Error(error.message);
         }
-
-        const createError = new Error(
-          error.message || "Failed to create workspace",
-        );
-
-        if (slug || !isWorkspaceSlugCollisionError(createError)) {
-          throw createError;
-        }
-
-        workspaceSlug = createUniqueWorkspaceSlug(name, [
-          ...existingWorkspaces.map((workspace) => workspace.slug),
-          workspaceSlug,
-        ]);
       }
-
-      throw new Error("Failed to create workspace");
     },
   });
 }
-
-export default useCreateWorkspace;

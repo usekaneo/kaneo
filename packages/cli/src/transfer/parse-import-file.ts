@@ -1,5 +1,7 @@
 import { Result } from "effect";
 import { InvalidArgument } from "../errors/errors.js";
+import { checkDateRange } from "../tasks/date-range.js";
+import { isTimeZone } from "../tasks/time-zone.js";
 
 export type ImportCandidate = {
   readonly title: string;
@@ -8,6 +10,7 @@ export type ImportCandidate = {
   readonly priority?: string | undefined;
   readonly startDate?: string | null | undefined;
   readonly dueDate?: string | null | undefined;
+  readonly dueDateTimeZone?: string | null | undefined;
   readonly userId?: string | null | undefined;
   readonly labels: number;
 };
@@ -62,7 +65,12 @@ function date(
   return Result.flatMap(nullableText(fields, key, where), (value) => {
     if (typeof value !== "string") return Result.succeed(value);
     if (value.trim() === "") return Result.succeed(null);
-    return Number.isNaN(Date.parse(value))
+    const day = /^\d{4}-\d{2}-\d{2}/u.exec(value.trim())?.[0];
+    const invalidDay =
+      day &&
+      (Number.isNaN(Date.parse(day)) ||
+        new Date(day).toISOString().slice(0, 10) !== day);
+    return Number.isNaN(Date.parse(value)) || invalidDay
       ? Result.fail(invalid(`${where} has an invalid ${key} "${value}".`))
       : Result.succeed(value);
   });
@@ -87,6 +95,7 @@ function parseTask(
     priority: text(item, "priority", named),
     startDate: date(item, "startDate", named),
     dueDate: date(item, "dueDate", named),
+    dueDateTimeZone: nullableText(item, "dueDateTimeZone", named),
     userId: nullableText(item, "userId", named),
   }).pipe(
     Result.map((fields) => ({
@@ -105,7 +114,7 @@ export function parseImportDocument(
 ): Result.Result<ImportCandidate[], InvalidArgument> {
   let document: unknown;
   try {
-    document = JSON.parse(content);
+    document = JSON.parse(content.replace(/^\uFEFF/u, ""));
   } catch {
     return Result.fail(invalid(`${source} is not valid JSON.`));
   }
@@ -122,6 +131,34 @@ export function parseImportDocument(
   for (const [index, item] of items.entries()) {
     const parsed = parseTask(item, index);
     if (Result.isFailure(parsed)) return Result.fail(parsed.failure);
+    const { startDate, dueDate, dueDateTimeZone } = parsed.success;
+    const named = `Task ${index + 1} (${parsed.success.title})`;
+    if (dueDateTimeZone != null) {
+      if (!dueDate)
+        return Result.fail(
+          invalid(`${named} has a dueDateTimeZone without a dueDate.`),
+        );
+      if (!isTimeZone(dueDateTimeZone)) {
+        return Result.fail(
+          invalid(
+            `${named} has an invalid dueDateTimeZone "${dueDateTimeZone}".`,
+          ),
+        );
+      }
+    }
+    if (startDate && dueDate) {
+      // Bare due days default to UTC. Legacy timestamps are exact instants.
+      const zone =
+        dueDateTimeZone ??
+        (/^\d{4}-\d{2}-\d{2}$/u.test(dueDate.trim()) ? "UTC" : null);
+      const range = checkDateRange(
+        new Date(startDate).toISOString(),
+        dueDate.trim(),
+        zone,
+      );
+      if (Result.isFailure(range))
+        return Result.fail(invalid(`${named} starts after its due date.`));
+    }
     tasks.push(parsed.success);
   }
   return Result.succeed(tasks);

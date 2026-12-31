@@ -1,10 +1,13 @@
+import {
+  assertAssetsAvailable,
+  extractAssetIds,
+} from "../../../storage/cleanup-assets";
 import { withIntegrationLink } from "../../github/services/with-integration-link";
 import { activityTable } from "../../../database/schema";
 import { findExternalLink } from "../../github/services/link-manager";
 import { findAllIntegrationsByGitlabProject } from "../services/integration-lookup";
 import type { GitlabWebhookProject, GitlabWebhookUser } from "../utils/payload";
 import { syncedNoteIds } from "../utils/synced-notes";
-import { baseUrlFromProjectWebUrl } from "../utils/webhook-project";
 
 type NoteCreatedPayload = {
   event_type?: string;
@@ -41,15 +44,8 @@ export async function handleGitlabNoteCreated(
     return;
   }
 
-  const baseUrl = baseUrlFromProjectWebUrl(
-    payload.project.web_url,
-    payload.project.path_with_namespace,
-  );
-  if (!baseUrl) return;
-
   const integrations = await findAllIntegrationsByGitlabProject(
-    baseUrl,
-    payload.project.path_with_namespace,
+    payload.project,
     integrationId,
   );
 
@@ -75,6 +71,9 @@ export async function handleGitlabNoteCreated(
           return;
         }
 
+        await assertAssetsAvailable(db, externalLink.taskId, [
+          ...extractAssetIds(note.note),
+        ]);
         await db
           .insert(activityTable)
           .values({

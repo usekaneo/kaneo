@@ -67,20 +67,25 @@ function run(
 }
 
 describe("loadTaskView", () => {
-  it("loads the task and every section", async () => {
-    const { result, paths } = run();
+  it("loads every section and resolves related projects", async () => {
+    const { result, paths } = run({
+      "/api/task-relation/t12": () => json(relationsFixture),
+    });
     const loaded = Result.getOrThrow(await result);
     expect(loaded.resolved).toEqual(resolvedTask);
     expect(loaded.sections.labels._tag).toBe("Loaded");
-    expect(sectionValue(loaded.sections.relations)).toHaveLength(8);
+    expect(sectionValue(loaded.sections.relations)).toHaveLength(
+      relationsFixture.length,
+    );
     expect(sectionValue(loaded.sections.comments)).toHaveLength(5);
-    expect(loaded.projectSlugs).toEqual(new Map([["p1", "kan"]]));
+    expect(loaded.projectSlugs.get("p2")).toBe("mob");
     expect(paths()).toEqual([
       "/api/column/p1",
       "/api/comment/t12",
       "/api/custom-field/task/t12",
       "/api/external-link/task/t12",
       "/api/label/task/t12",
+      "/api/project",
       "/api/project/p1",
       "/api/task-relation/t12",
       "/api/task/by-ticket-id/KAN-12",
@@ -88,20 +93,13 @@ describe("loadTaskView", () => {
     ]);
   });
 
-  it("skips the comments request when no comments are wanted", async () => {
+  it("skips disabled comments and unnecessary project lookups", async () => {
     const { result, paths } = run({}, { comments: false });
     const loaded = Result.getOrThrow(await result);
     expect(sectionValue(loaded.sections.comments)).toEqual([]);
     expect(paths()).not.toContain("/api/comment/t12");
-  });
-
-  it("looks up project keys only for tasks linked from other projects", async () => {
-    const { result, paths } = run({
-      "/api/task-relation/t12": () => json(relationsFixture),
-    });
-    const loaded = Result.getOrThrow(await result);
-    expect(loaded.projectSlugs.get("p2")).toBe("mob");
-    expect(paths()).toContain("/api/project");
+    expect(paths()).not.toContain("/api/project");
+    expect(loaded.projectSlugs).toEqual(new Map([["p1", "kan"]]));
   });
 
   it("keeps going when a section fails", async () => {

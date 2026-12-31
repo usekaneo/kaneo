@@ -11,6 +11,7 @@ import {
 import { resetTestDatabase } from "./helpers/database";
 import { readErrorBody } from "./helpers/error-body";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -100,19 +101,16 @@ describe("API integration: API key sent with an invalid bearer token", () => {
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [asset] = await db
-      .insert(schema.assetTable)
-      .values({
-        workspaceId: workspace.id,
-        projectId: project.id,
-        objectKey: randomUUID(),
-        filename: "image.png",
-        mimeType: "image/png",
-        size: 3,
-        surface: "comment",
-        createdBy: user.id,
-      })
-      .returning();
+    const asset = await insertFixture(schema.assetTable, {
+      workspaceId: workspace.id,
+      projectId: project.id,
+      objectKey: randomUUID(),
+      filename: "image.png",
+      mimeType: "image/png",
+      size: 3,
+      surface: "comment",
+      createdBy: user.id,
+    });
     const key = await createKey(user.id);
     const { app } = createApp();
 

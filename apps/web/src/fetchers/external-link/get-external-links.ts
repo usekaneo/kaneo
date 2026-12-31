@@ -1,6 +1,7 @@
 import { client } from "@kaneo/libs";
-
+import { requireRecordList } from "@/fetchers/require-record-list";
 import { HttpError } from "@/lib/http-error";
+import { isExternalLink } from "./is-external-link";
 
 async function getExternalLinks(taskId: string) {
   const response = await client["external-link"].task[":taskId"].$get({
@@ -11,9 +12,7 @@ async function getExternalLinks(taskId: string) {
     throw await HttpError.fromResponse(response);
   }
 
-  const data = await response.json();
-
-  return data;
+  return requireRecordList(await response.json(), isExternalLink);
 }
 
 export default getExternalLinks;

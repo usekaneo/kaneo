@@ -49,6 +49,7 @@ async function getRole(id: string) {
     .select({ role: schema.userTable.role })
     .from(schema.userTable)
     .where(eq(schema.userTable.id, id));
+  if (!user) throw new Error("Missing role subject");
   return user.role;
 }
 
@@ -63,23 +64,21 @@ describe.each(["/admin/set-role", "/admin/update-user"])(
 
     beforeEach(resetTestDatabase);
 
-    it.each([
-      { role: "user" },
-      { role: ["user"] },
-      { role: [] },
-      { role: "admin" },
-    ])("rejects setting your own role to $role", async ({ role }) => {
-      const admin = await createUser("admin");
-      const response = await request(path, body(admin.id, role), {
-        Cookie: admin.cookie,
-      });
+    it.each([{ role: "user" }, { role: ["admin"] }, { role: [] }])(
+      "rejects setting your own role to $role",
+      async ({ role }) => {
+        const admin = await createUser("admin");
+        const response = await request(path, body(admin.id, role), {
+          Cookie: admin.cookie,
+        });
 
-      expect(response.status).toBe(400);
-      expect(await response.json()).toMatchObject({
-        code: "YOU_CANNOT_CHANGE_YOUR_OWN_ROLE",
-      });
-      expect(await getRole(admin.id)).toBe("admin");
-    });
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({
+          code: "YOU_CANNOT_CHANGE_YOUR_OWN_ROLE",
+        });
+        expect(await getRole(admin.id)).toBe("admin");
+      },
+    );
 
     it("rejects changing your own role using a bearer token", async () => {
       const admin = await createUser("admin");
@@ -109,31 +108,13 @@ describe.each(["/admin/set-role", "/admin/update-user"])(
       expect(
         (await request(path, body(other.id, "user"), headers)).status,
       ).toBe(200);
-      expect(
-        (await request(path, body(admin.id, "user"), headers)).status,
-      ).toBe(400);
       expect(await getRole(admin.id)).toBe("admin");
       expect(await getRole(other.id)).toBe("user");
     });
 
-    it("counts an admin stored as a role list as remaining", async () => {
+    it("denies a demoted multi-role admin even with their old session cookie", async () => {
       const admin = await createUser("admin");
-      const listed = await createUser("user,admin");
-      const headers = { Cookie: admin.cookie };
-
-      expect(
-        (await request(path, body(listed.id, "user"), headers)).status,
-      ).toBe(200);
-      expect(await getRole(listed.id)).toBe("user");
-      expect(
-        (await request(path, body(admin.id, "user"), headers)).status,
-      ).toBe(400);
-      expect(await getRole(admin.id)).toBe("admin");
-    });
-
-    it("denies a demoted admin even with their old session cookie", async () => {
-      const admin = await createUser("admin");
-      const other = await createUser("admin");
+      const other = await createUser("user,admin");
       expect(
         (
           await request(path, body(other.id, "user"), {
@@ -142,6 +123,7 @@ describe.each(["/admin/set-role", "/admin/update-user"])(
         ).status,
       ).toBe(200);
 
+      expect(await getRole(other.id)).toBe("user");
       const response = await request(path, body(admin.id, "user"), {
         Cookie: other.cookie,
       });

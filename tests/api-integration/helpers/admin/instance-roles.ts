@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import db, { schema } from "../../../../apps/api/src/database";
+import { schema } from "../../../../apps/api/src/database";
+import { insertFixture } from "../fixtures";
 import type { createApp } from "../../../../apps/api/src/index";
 import { signUpWithSession } from "../auth-session";
 
@@ -21,11 +22,7 @@ export function adminApi(app: App, headers: Record<string, string>) {
 }
 
 export async function insertInstanceRole(name: string, permissions: string[]) {
-  const [role] = await db
-    .insert(schema.instanceRoleTable)
-    .values({ name, permissions })
-    .returning();
-  return role;
+  return insertFixture(schema.instanceRoleTable, { name, permissions });
 }
 
 /** A signed-in user holding `role`, with an admin API client. */
@@ -42,9 +39,10 @@ export async function signInWithRole(app: App, role: string) {
 /** A user without a session, to act on. */
 export async function insertUser(role = "user") {
   const id = `user-${randomUUID()}`;
-  const [user] = await db
-    .insert(schema.userTable)
-    .values({ id, email: `${id}@example.com`, name: "Target", role })
-    .returning();
-  return user;
+  return insertFixture(schema.userTable, {
+    id,
+    email: `${id}@example.com`,
+    name: "Target",
+    role,
+  });
 }

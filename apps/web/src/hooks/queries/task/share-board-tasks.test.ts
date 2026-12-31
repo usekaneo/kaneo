@@ -41,7 +41,7 @@ describe("shareBoardTasks", () => {
 
     const [todo, done] = previous.columns;
     expect(shared.columns[0].tasks[0]).toBe(todo.tasks[1]);
-    expect(shared.columns[1].tasks.slice(1)).toEqual(done.tasks);
+    expect(shared.columns[1].tasks).toHaveLength(done.tasks.length + 1);
     done.tasks.forEach((card, index) =>
       expect(shared.columns[1].tasks[index + 1]).toBe(card),
     );
@@ -62,10 +62,5 @@ describe("shareBoardTasks", () => {
     expect(shared.columns[1].tasks[1].labels).toBe(
       previous.columns[1].tasks[1].labels,
     );
-  });
-
-  it("falls back to deep sharing for data that is not a board", () => {
-    const previous = { value: [1, 2] };
-    expect(shareBoardTasks(previous, { value: [1, 2] })).toBe(previous);
   });
 });

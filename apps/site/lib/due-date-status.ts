@@ -1,23 +1,11 @@
+import { Calendar, CalendarClock, CalendarX } from "lucide-react";
+import { differenceInCalendarDays } from "date-fns";
+
 export type DueDateStatus =
   | "overdue"
   | "due-soon"
   | "far-future"
   | "no-due-date";
-
-type CompletionColumn = { slug: string; isFinal: boolean };
-
-// Columns are user-configurable, so completion comes from the column's isFinal
-// flag. The slug check is the fallback for surfaces that render before columns
-// load, or that never have them.
-export function isTaskCompleted(
-  status: string,
-  columns?: CompletionColumn[],
-): boolean {
-  if (columns?.length) {
-    return columns.find((column) => column.slug === status)?.isFinal ?? false;
-  }
-  return status === "done" || status === "archived";
-}
 
 export function getDueDateStatus(
   dueDate: string | null,
@@ -27,12 +15,7 @@ export function getDueDateStatus(
   // A finished task cannot be late, so it keeps the neutral badge.
   if (isCompleted) return "far-future";
 
-  const now = new Date();
-  const due = new Date(dueDate);
-  const diffInDays = Math.ceil(
-    (due.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
-  );
-
+  const diffInDays = differenceInCalendarDays(new Date(dueDate), new Date());
   if (diffInDays < 0) return "overdue";
   if (diffInDays <= 3) return "due-soon";
   return "far-future";
@@ -45,9 +28,9 @@ export const dueDateStatusColors = {
   "no-due-date": "bg-muted/50 text-muted-foreground",
 } as const;
 
-export const dueDateStatusIcons = {
-  overdue: "calendar-x",
-  "due-soon": "calendar-clock",
-  "far-future": "calendar",
-  "no-due-date": "calendar",
-} as const;
+export const dueDateIcons: Record<DueDateStatus, typeof Calendar> = {
+  overdue: CalendarX,
+  "due-soon": CalendarClock,
+  "far-future": Calendar,
+  "no-due-date": Calendar,
+};

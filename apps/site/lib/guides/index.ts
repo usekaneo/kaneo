@@ -37,10 +37,10 @@ import { whatIsProjectScope } from "./what-is-project-scope";
 import { workBreakdownStructure } from "./work-breakdown-structure";
 import type { Guide } from "./types";
 
-export type { Guide, GuideItem, GuideSection, GuideTable } from "./types";
+export type { Guide, GuideTable } from "./types";
 export { guidePath } from "./types";
 
-const all: Guide[] = [
+export const guideList: Guide[] = [
   bestOpenSourceProjectManagement,
   openSourceJiraAlternatives,
   selfHostedTrelloAlternatives,
@@ -80,12 +80,6 @@ const all: Guide[] = [
   projectKickoffMeeting,
 ];
 
-export const guideList = all;
-
 export const guides: Record<string, Guide> = Object.fromEntries(
-  all.map((guide) => [guide.slug, guide]),
+  guideList.map((guide) => [guide.slug, guide]),
 );
-
-export function getGuide(slug: string) {
-  return guides[slug];
-}

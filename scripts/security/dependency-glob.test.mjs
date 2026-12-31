@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname } from "node:path";
 import test from "node:test";
 
 const mobileRequire = createRequire(
@@ -13,26 +11,12 @@ const expoRequire = createRequire(mobileRequire.resolve("expo/package.json"));
 const cliRequire = createRequire(expoRequire.resolve("@expo/cli/package.json"));
 const globRequire = createRequire(cliRequire.resolve("glob"));
 
-test("Expo glob retains recursive matching, dotfile and ignore behavior", async () => {
-  const { glob } = cliRequire("glob");
-  const directory = await mkdtemp(join(tmpdir(), "kaneo-glob-security-"));
-  try {
-    await mkdir(join(directory, "nested"));
-    await writeFile(join(directory, "nested", "keep.json"), "{}");
-    await writeFile(join(directory, "nested", "ignore.json"), "{}");
-    await writeFile(join(directory, ".hidden.json"), "{}");
-    const options = { cwd: directory, dot: true, ignore: "**/ignore.json" };
-    assert.deepEqual((await glob("**/*.json", options)).sort(), [
-      ".hidden.json",
-      "nested/keep.json",
-    ]);
-    assert.deepEqual(cliRequire("glob").globSync("**/*.json", options).sort(), [
-      ".hidden.json",
-      "nested/keep.json",
-    ]);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
+test("the glob override supports the async and sync calls used by Expo", async () => {
+  const { glob, sync } = cliRequire("glob");
+  const options = { cwd: dirname(mobileRequire.resolve("expo/package.json")) };
+  const pattern = "package.@(json|yml)";
+  assert.deepEqual(await glob(pattern, options), ["package.json"]);
+  assert.deepEqual(sync(pattern, options), ["package.json"]);
 });
 
 test("glob preprocessing cannot amplify a small pattern without a bound", () => {

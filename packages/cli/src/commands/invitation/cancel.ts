@@ -20,7 +20,7 @@ import { resolveWorkspaceId } from "../../services/selection.js";
 import { Session } from "../../services/session.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runInvitationCancel = Effect.fn("command.invitation.cancel")(
+const runInvitationCancel = Effect.fn("command.invitation.cancel")(
   function* (options: {
     readonly invitation: Option.Option<string>;
     readonly yes: boolean;
@@ -98,7 +98,7 @@ export const invitationCancel = Command.make(
       Flag.withDefault(false),
     ),
   },
-  (options) => runInvitationCancel(options),
+  runInvitationCancel,
 ).pipe(
   Command.withDescription("Cancel a pending invitation you sent"),
   Command.provide(ApiLayer),

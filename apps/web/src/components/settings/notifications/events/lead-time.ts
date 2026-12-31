@@ -26,10 +26,6 @@ export function leadTimeFromMinutes(minutes: number): LeadTime {
   };
 }
 
-export function leadTimeToMinutes(amount: number, unit: LeadTimeUnit) {
-  return amount * MINUTES_PER_UNIT[unit];
-}
-
 export function getLeadTimeMax(unit: LeadTimeUnit) {
   return MAX_AMOUNT[unit];
 }
@@ -37,5 +33,5 @@ export function getLeadTimeMax(unit: LeadTimeUnit) {
 export function getValidLeadTimeMinutes({ amount, unit }: LeadTime) {
   if (amount === null || !Number.isInteger(amount)) return null;
   if (amount < 1 || amount > MAX_AMOUNT[unit]) return null;
-  return leadTimeToMinutes(amount, unit);
+  return amount * MINUTES_PER_UNIT[unit];
 }

@@ -14,6 +14,8 @@ import {
   it,
   vi,
 } from "vite-plus/test";
+import { toast } from "@/lib/toast";
+import queryClient from "@/query-client";
 import { Route } from "./accept.$inviteId";
 
 const m = vi.hoisted(() => ({
@@ -27,7 +29,9 @@ const m = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => options,
-  Link: ({ children }: { children: ReactNode }) => <a href="/">{children}</a>,
+  Link: ({ children, to }: { children: ReactNode; to: string }) => (
+    <a href={to}>{children}</a>
+  ),
   useNavigate: () => m.navigate,
   useParams: () => ({ inviteId: "invitation-1" }),
 }));
@@ -80,8 +84,12 @@ beforeEach(() => {
     error: null,
   });
   m.signOut.mockResolvedValue({});
+  m.setActive.mockResolvedValue({ error: null });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  queryClient.clear();
+});
 
 describe("signed-out invitee", () => {
   it("sends an invitee without an account to sign-up with the invitation", () => {
@@ -108,15 +116,54 @@ describe("signed-out invitee", () => {
 });
 
 describe("signed-in invitee", () => {
-  it("joins the workspace when the invited email is signed in", async () => {
+  it("does not navigate to a workspace that failed to activate", async () => {
     m.session = {
-      data: { user: { email: "Invitee@kaneo.test", name: "Invitee" } },
+      data: { user: { email: invitation.email, name: "Invitee" } },
       isPending: false,
     };
+    m.setActive.mockResolvedValue({
+      error: { message: "Workspace unavailable" },
+    });
     render(<AcceptInvitation />);
     fireEvent.click(
       screen.getByRole("button", { name: "auth:invitation.join" }),
     );
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Workspace unavailable"),
+    );
+    expect(m.setActive).toHaveBeenCalledWith({ organizationId: "workspace-1" });
+    expect(m.navigate).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("opens the joined workspace and refreshes only the recipient's invitations", async () => {
+    m.session = {
+      data: {
+        user: { email: invitation.email.toUpperCase(), name: "Invitee" },
+      },
+      isPending: false,
+    };
+    const queryKey = ["invitations", "pending", invitation.email];
+    const remaining = { id: "invitation-2" };
+    const getPending = vi
+      .fn()
+      .mockResolvedValueOnce([invitation, remaining])
+      .mockResolvedValue([remaining]);
+    await queryClient.fetchQuery({ queryKey, queryFn: getPending });
+    const other = vi.fn().mockResolvedValue([]);
+    await queryClient.fetchQuery({
+      queryKey: ["invitations", "pending", "other@example.com"],
+      queryFn: other,
+    });
+
+    render(<AcceptInvitation />);
+    expect(
+      screen.getByRole("link", { name: "auth:invitation.notNow" }),
+    ).toHaveAttribute("href", "/dashboard");
+    fireEvent.click(
+      screen.getByRole("button", { name: "auth:invitation.join" }),
+    );
+
     await waitFor(() =>
       expect(m.navigate).toHaveBeenCalledWith({
         to: "/dashboard/workspace/$workspaceId",
@@ -124,9 +171,13 @@ describe("signed-in invitee", () => {
       }),
     );
     expect(m.acceptInvitation).toHaveBeenCalledWith({
-      invitationId: "invitation-1",
+      invitationId: invitation.id,
     });
     expect(m.setActive).toHaveBeenCalledWith({ organizationId: "workspace-1" });
+    await waitFor(() =>
+      expect(queryClient.getQueryData(queryKey)).toEqual([remaining]),
+    );
+    expect(other).toHaveBeenCalledTimes(1);
   });
 
   it("offers to switch accounts instead of a join that would fail", async () => {
@@ -154,7 +205,7 @@ describe("signed-in invitee", () => {
 });
 
 describe("unusable invitations", () => {
-  it("names the inviter when the invitation expired", () => {
+  it("offers no join action for an expired invitation", () => {
     m.details = {
       data: {
         valid: false,
@@ -169,7 +220,7 @@ describe("unusable invitations", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("explains an invitation that was accepted or canceled", () => {
+  it("explains a canceled invitation", () => {
     m.details = {
       data: { valid: false, error: "This invitation has been canceled" },
       isLoading: false,

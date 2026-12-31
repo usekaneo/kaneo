@@ -1,4 +1,6 @@
-import { checklistSection, joinSections, toIsoDate } from "../markdown.js";
+import { toIsoDate } from "../dates.js";
+import { mapDueDate } from "../map-due-date.js";
+import { checklistSection, joinSections } from "../markdown.js";
 import type {
   ImportedColumn,
   ImportedComment,
@@ -82,7 +84,7 @@ export function mapColumns(openLists: TrelloList[]): ImportedColumn[] {
   });
 }
 
-export function mapLabel(label: TrelloLabel): ImportedLabel {
+function mapLabel(label: TrelloLabel): ImportedLabel {
   return {
     key: label.id,
     name: label.name?.trim() || trelloColorName(label.color) || "Label",
@@ -90,7 +92,7 @@ export function mapLabel(label: TrelloLabel): ImportedLabel {
   };
 }
 
-export function cardCreatedAt(cardId: string): string | undefined {
+function cardCreatedAt(cardId: string): string | undefined {
   if (!TRELLO_ID.test(cardId)) return undefined;
   const seconds = Number.parseInt(cardId.slice(0, 8), 16);
   return seconds > 0 ? new Date(seconds * 1000).toISOString() : undefined;
@@ -100,7 +102,6 @@ function mapCard(card: TrelloCard, context: CardContext): ImportedTask {
   const listIsOpen = context.openListIds.has(card.idList);
   const archived = Boolean(card.closed) || !listIsOpen;
   const startDate = toIsoDate(card.start);
-  const dueDate = toIsoDate(card.due);
   const createdAt = cardCreatedAt(card.id);
   const assignee = mapAssignee(card.idMembers ?? [], context);
 
@@ -113,7 +114,7 @@ function mapCard(card: TrelloCard, context: CardContext): ImportedTask {
     description: cardDescription(card, context.checklists.get(card.id) ?? []),
     priority: "no-priority",
     ...(startDate ? { startDate } : {}),
-    ...(dueDate ? { dueDate } : {}),
+    ...mapDueDate(card.due),
     ...(createdAt ? { createdAt } : {}),
     ...(assignee ? { assignee } : {}),
     labelKeys: [...new Set(card.idLabels ?? [])].filter((id) =>

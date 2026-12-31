@@ -2,17 +2,19 @@ import { statusContext } from "./policy.mjs";
 
 export function checkPublisher(github) {
   const ids = new Map();
+  const rules = `https://github.com/${github.repository}/blob/main/CONTRIBUTING.md#contribution-eligibility`;
   return async (sha, result) => {
+    const pending = result.state === "pending";
     const body = {
       name: statusContext,
-      status: result.state === "pending" ? "in_progress" : "completed",
-      ...(result.state === "pending"
+      status: pending ? "in_progress" : "completed",
+      ...(pending
         ? {}
         : { conclusion: result.state === "success" ? "success" : "failure" }),
-      details_url: `https://github.com/${github.repository}/blob/main/CONTRIBUTING.md#contribution-eligibility`,
+      details_url: rules,
       output: {
         title: result.description,
-        summary: `${result.description}\n\n[Contribution rules](https://github.com/${github.repository}/blob/main/CONTRIBUTING.md#contribution-eligibility).`,
+        summary: `${result.description}\n\n[Contribution rules](${rules}).`,
       },
     };
     const id = ids.get(sha);

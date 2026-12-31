@@ -1,9 +1,21 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sql } from "drizzle-orm";
+import type { PgRelationalQuery } from "drizzle-orm/pg-core/query-builders/query";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client } from "pg";
 import db from "../../../apps/api/src/database";
+import { drainEventWork } from "../../../apps/api/src/events/pending";
+
+// Keep the read lazy so concurrent writes run exactly when the caller executes it.
+export function interceptQuery<T>(
+  query: PgRelationalQuery<T>,
+  run: (execute: () => Promise<T>) => Promise<T>,
+) {
+  const execute = query.execute.bind(query);
+  query.execute = () => run(execute);
+  return query;
+}
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const migrationsFolder = resolve(currentDir, "../../../apps/api/drizzle");
@@ -79,36 +91,32 @@ export async function ensureTestDatabaseMigrated() {
   }
 }
 
-// Ponytail: query Postgres directly. The catalog is the canonical source of
-// what tables actually exist after migrations run. Reflecting on the schema
-// object in apps/api/src/database misses any table that is not exported from
-// the index.ts registry (for example mcp_oauth_state and task_reminder_sent).
-async function listPublicTableNames(): Promise<string[]> {
-  const result = await db.execute<{ table_name: string }>(sql`
-    SELECT table_name
-    FROM information_schema.tables
-    WHERE table_schema = 'public'
-      AND table_type = 'BASE TABLE'
-    ORDER BY table_name
-  `);
-
-  return result.rows.map((row) => row.table_name);
-}
-
 export async function resetTestDatabase() {
+  // Let notification handlers finish before taking exclusive locks.
+  await drainEventWork();
   await ensureTestDatabaseMigrated();
 
-  const tableNames = await listPublicTableNames();
+  // Discover ordinary and partitioned tables on every reset, including tables
+  // outside the schema registry. One statement keeps all locks through DELETE
+  // and scopes the foreign-key bypass to this reset (requires a superuser).
+  await db.execute(sql`
+    DO $$
+    DECLARE
+      targets text[];
+    BEGIN
+      SELECT array_agg(format('public.%I', relname) ORDER BY relname)
+        INTO targets
+        FROM pg_catalog.pg_class
+        WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p');
 
-  if (tableNames.length === 0) {
-    throw new Error(
-      "resetTestDatabase found no tables to truncate. Did migrations run?",
-    );
-  }
+      IF targets IS NULL THEN
+        RAISE EXCEPTION 'resetTestDatabase found no public tables. Did migrations run?';
+      END IF;
 
-  const formattedTableNames = tableNames.map(quoteIdentifier).join(", ");
-
-  await db.execute(
-    sql.raw(`TRUNCATE TABLE ${formattedTableNames} RESTART IDENTITY CASCADE`),
-  );
+      -- Wait for any earlier write before clearing the few rows left by a test.
+      EXECUTE 'LOCK TABLE ' || array_to_string(targets, ', ') || ' IN ACCESS EXCLUSIVE MODE';
+      SET LOCAL session_replication_role = replica;
+      EXECUTE 'DELETE FROM ' || array_to_string(targets, '; DELETE FROM ');
+    END $$;
+  `);
 }

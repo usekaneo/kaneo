@@ -8,22 +8,27 @@ async function createImageUpload({
   contentType,
   size,
   surface,
+  signal,
 }: {
   taskId: string;
   filename: string;
   contentType: string;
   size: number;
   surface: "description" | "comment";
+  signal?: AbortSignal;
 }) {
-  const response = await client.task["image-upload"][":id"].$put({
-    param: { id: taskId },
-    json: {
-      filename,
-      contentType,
-      size,
-      surface,
+  const response = await client.task["image-upload"][":id"].$put(
+    {
+      param: { id: taskId },
+      json: {
+        filename,
+        contentType,
+        size,
+        surface,
+      },
     },
-  });
+    { init: { signal } },
+  );
 
   if (!response.ok) {
     throw await HttpError.fromResponse(response);
@@ -39,6 +44,7 @@ export async function finalizeImageUpload({
   contentType,
   size,
   surface,
+  signal,
 }: {
   taskId: string;
   key: string;
@@ -46,17 +52,21 @@ export async function finalizeImageUpload({
   contentType: string;
   size: number;
   surface: "description" | "comment";
+  signal?: AbortSignal;
 }) {
-  const response = await client.task["image-upload"][":id"].finalize.$post({
-    param: { id: taskId },
-    json: {
-      key,
-      filename,
-      contentType,
-      size,
-      surface,
+  const response = await client.task["image-upload"][":id"].finalize.$post(
+    {
+      param: { id: taskId },
+      json: {
+        key,
+        filename,
+        contentType,
+        size,
+        surface,
+      },
     },
-  });
+    { init: { signal } },
+  );
 
   if (!response.ok) {
     throw await HttpError.fromResponse(response);

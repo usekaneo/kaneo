@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import db from "../../database";
 import { userAvatarTable } from "../../database/schema";
 
-export async function deleteAvatar(userId: string) {
+export default async function deleteAvatar(userId: string) {
   const deleted = await db
     .delete(userAvatarTable)
     .where(eq(userAvatarTable.userId, userId))
@@ -10,5 +10,3 @@ export async function deleteAvatar(userId: string) {
 
   return { deleted: deleted.length > 0 };
 }
-
-export default deleteAvatar;

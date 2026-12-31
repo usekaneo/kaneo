@@ -41,7 +41,15 @@ function toolRequest() {
   });
 }
 
+const apiFetch = vi.fn(async (_url: RequestInfo | URL) =>
+  Response.json({
+    user: { id: "test-user", name: "Test User", email: "test@example.com" },
+  }),
+);
+
 async function loadMcpRoutes(internalApiUrl?: string) {
+  apiFetch.mockClear();
+  vi.stubGlobal("fetch", apiFetch);
   vi.stubEnv("KANEO_API_URL", "http://public.test:5273/api");
   vi.stubEnv("KANEO_INTERNAL_API_URL", internalApiUrl);
   vi.resetModules();
@@ -51,22 +59,10 @@ async function loadMcpRoutes(internalApiUrl?: string) {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
-  vi.resetModules();
-  authMocks.getSession.mockClear();
 });
 
 describe("MCP API URLs", () => {
   it("advertises the public URL while fetching tools through the internal URL", async () => {
-    const apiFetch = vi.fn(async () =>
-      Response.json({
-        user: {
-          id: "test-user",
-          name: "Test User",
-          email: "test@example.com",
-        },
-      }),
-    );
-    vi.stubGlobal("fetch", apiFetch);
     const mcpRoutes = await loadMcpRoutes();
 
     const metadataResponse = await mcpRoutes.request(
@@ -94,16 +90,6 @@ describe("MCP API URLs", () => {
   it.each(["http://api.internal:1337/api/", "http://api.internal:1337/"])(
     "uses the configured internal URL %s without duplicate slashes",
     async (internalApiUrl) => {
-      const apiFetch = vi.fn(async () =>
-        Response.json({
-          user: {
-            id: "test-user",
-            name: "Test User",
-            email: "test@example.com",
-          },
-        }),
-      );
-      vi.stubGlobal("fetch", apiFetch);
       const mcpRoutes = await loadMcpRoutes(internalApiUrl);
 
       const toolResponse = await mcpRoutes.request(toolRequest());

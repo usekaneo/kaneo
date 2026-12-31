@@ -43,6 +43,13 @@ describe("legacy HTML descriptions", () => {
     ).toBe("````\na\n```\nb\n````\n\nafter");
   });
 
+  it("keeps deeply nested legacy descriptions readable as text", () => {
+    const html =
+      "<strong>".repeat(70) + "Keep this text" + "</strong>".repeat(70);
+    expect(legacyHtmlToMarkdown(html)).toContain("Keep this text");
+    expect(legacyHtmlToMarkdown(html)).toContain("\\<strong\\>");
+  });
+
   it("converts editor task lists with their checked state", () => {
     const html =
       '<ul class="not-prose pl-2" data-type="taskList"><li class="flex gap-2 items-start" data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>Move the instances.json</p></div></li><li data-checked="true" data-type="taskItem"><label><input type="checkbox" checked="checked"><span></span></label><div><p>Use a $schema</p></div></li></ul>';

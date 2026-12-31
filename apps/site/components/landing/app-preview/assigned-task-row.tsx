@@ -2,7 +2,6 @@ import { getColumnIcon } from "@/lib/column";
 import { getPriorityIcon } from "@/lib/priority";
 import type { AssignedTask } from "./assigned-tasks";
 import { DueDateText } from "./due-date-text";
-import { resolveLabelColor } from "./label-color";
 
 // Same row as apps/web's my-work/assigned-task-row.
 export function AssignedTaskRow({
@@ -32,7 +31,7 @@ export function AssignedTaskRow({
       <span className="min-w-0 flex-1 truncate text-sm text-foreground">
         {task.title}
       </span>
-      {showLabels && !!task.labels?.length && (
+      {showLabels && task.labels.length > 0 && (
         <span className="flex w-44 shrink-0 items-center gap-2.5 overflow-hidden">
           {task.labels.slice(0, 2).map((label) => (
             <span
@@ -42,7 +41,7 @@ export function AssignedTaskRow({
               <span
                 aria-hidden="true"
                 className="size-1.5 shrink-0 rounded-full"
-                style={{ backgroundColor: resolveLabelColor(label.color) }}
+                style={{ backgroundColor: label.color }}
               />
               <span className="truncate">{label.name}</span>
             </span>

@@ -13,7 +13,7 @@ import { SettingsPage } from "@/components/settings/settings-page";
 import { SettingsRowsSkeleton } from "@/components/settings/settings-rows-skeleton";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { Button } from "@/components/ui/button";
-import useGetLabelsByWorkspace from "@/hooks/queries/label/use-get-labels-by-workspace";
+import { useCalendarLabels } from "./use-calendar-labels";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 
 export function CalendarFeedSettings({ projectId }: { projectId: string }) {
@@ -22,7 +22,7 @@ export function CalendarFeedSettings({ projectId }: { projectId: string }) {
     useWorkspacePermission();
   const canShare = canShareProjects();
   const workspaceId = workspace?.id ?? "";
-  const labelsQuery = useGetLabelsByWorkspace(workspaceId);
+  const labelsQuery = useCalendarLabels(projectId, workspaceId, canShare);
   const feedsQuery = useCalendarFeeds(projectId, canShare);
   const [createOpen, setCreateOpen] = useState(false);
   const [revokeOpen, setRevokeOpen] = useState(false);

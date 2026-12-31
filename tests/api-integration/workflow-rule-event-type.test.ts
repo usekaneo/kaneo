@@ -1,6 +1,5 @@
-import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
-import db, { schema } from "../../apps/api/src/database";
+import { beforeEach, expect, it } from "vite-plus/test";
+import db from "../../apps/api/src/database";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
@@ -11,55 +10,27 @@ import { projectAccessApi } from "./helpers/project-access/project-access-api";
 
 beforeEach(resetTestDatabase);
 
-async function ownerProject() {
+it("rejects a provider event name but accepts the Kaneo event type", async () => {
   const owner = await createWorkspaceMember({ role: "owner" });
-  const fixture = await createProjectFixture({
+  const { project, columns } = await createProjectFixture({
     workspaceId: owner.workspace.id,
   });
   mockAuthenticatedSession(owner.user);
-  return fixture;
-}
+  const api = projectAccessApi();
+  const putRule = (eventType: string) =>
+    api(`/workflow-rule/${project.id}`, {
+      method: "PUT",
+      body: {
+        integrationType: "github",
+        eventType,
+        columnId: columns.inProgress.id,
+      },
+    });
 
-function putRule(projectId: string, eventType: string, columnId: string) {
-  return projectAccessApi()(`/workflow-rule/${projectId}`, {
-    method: "PUT",
-    body: {
-      integrationType: "github",
-      eventType,
-      columnId,
-    },
-  });
-}
+  expect((await putRule("pull_request.opened")).status).toBe(400);
+  expect(await db.query.workflowRuleTable.findMany()).toEqual([]);
 
-describe("workflow rule event types", () => {
-  it("rejects a provider event name and stores nothing", async () => {
-    const { project, columns } = await ownerProject();
-
-    const response = await putRule(
-      project.id,
-      "pull_request.opened",
-      columns.inProgress.id,
-    );
-
-    expect(response.status).toBe(400);
-    const rows = await db
-      .select()
-      .from(schema.workflowRuleTable)
-      .where(eq(schema.workflowRuleTable.projectId, project.id));
-    expect(rows).toHaveLength(0);
-  });
-
-  it("accepts a Kaneo event type", async () => {
-    const { project, columns } = await ownerProject();
-
-    const response = await putRule(
-      project.id,
-      "pr_opened",
-      columns.inProgress.id,
-    );
-
-    expect(response.status).toBe(200);
-    const body = (await response.json()) as { eventType: string };
-    expect(body.eventType).toBe("pr_opened");
-  });
+  const response = await putRule("pr_opened");
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ eventType: "pr_opened" });
 });

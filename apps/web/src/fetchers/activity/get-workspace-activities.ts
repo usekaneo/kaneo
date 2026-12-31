@@ -1,4 +1,5 @@
 import { client } from "@kaneo/libs";
+import { requireRecordList } from "@/fetchers/require-record-list";
 import type { InferResponseType } from "hono/client";
 import { HttpError } from "@/lib/http-error";
 
@@ -16,7 +17,7 @@ async function getWorkspaceActivities(workspaceId: string) {
     throw await HttpError.fromResponse(response);
   }
 
-  return response.json();
+  return requireRecordList(await response.json());
 }
 
 export default getWorkspaceActivities;

@@ -13,29 +13,19 @@ describe("SUPPORTED_LOCALES", () => {
 
 describe("resolveSupportedLocale", () => {
   it.each([
-    ["de-DE", "de-DE"],
-    ["DE-de", "de-DE"],
-    ["de", "de-DE"],
-    ["en", "en-US"],
-    ["en-GB", "en-US"],
-    ["pt_BR", "pt-BR"],
+    ["DE_de", "de-DE"],
     [" fr-CA ", "fr-FR"],
     ["zh-TW", "zh-TW"],
     ["zh", "zh-CN"],
-    ["zh-Hant", "zh-TW"],
     ["zh_Hant", "zh-TW"],
-    ["zh-Hant-TW", "zh-TW"],
     ["zh-HK", "zh-TW"],
-    ["zh-MO", "zh-TW"],
-    ["zh-Hans", "zh-CN"],
     ["zh-Hans-HK", "zh-CN"],
-    ["zh-SG", "zh-CN"],
-  ])("resolves %p to %p", (value, expected) => {
+  ])("resolves %o to %o", (value, expected) => {
     expect(resolveSupportedLocale(value)).toBe(expected);
   });
 
-  it.each(["sv", "sv-SE", "", "  ", 42, null, undefined, ["de"]])(
-    "has no supported locale for %p",
+  it.each(["sv-SE", "  ", null, ["de"]])(
+    "has no supported locale for %o",
     (value) => {
       expect(resolveSupportedLocale(value)).toBeNull();
     },

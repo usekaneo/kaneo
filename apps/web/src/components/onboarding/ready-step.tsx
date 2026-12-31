@@ -4,8 +4,8 @@ import { ReadySummaryRow } from "./ready-summary-row";
 
 type ReadyStepProps = {
   workspaceName: string;
-  projectName: string;
-  taskCount: number;
+  projectName: string | null;
+  taskCount: number | null;
   invitedCount: number;
   opening: boolean;
   onOpen: () => void;
@@ -28,13 +28,19 @@ export function ReadyStep({
           label={t("auth:onboarding.ready.workspace")}
           value={workspaceName}
         />
-        <ReadySummaryRow
-          label={t("auth:onboarding.ready.project")}
-          value={t("auth:onboarding.ready.projectValue", {
-            name: projectName,
-            count: taskCount,
-          })}
-        />
+        {projectName ? (
+          <ReadySummaryRow
+            label={t("auth:onboarding.ready.project")}
+            value={
+              taskCount === null
+                ? projectName
+                : t("auth:onboarding.ready.projectValue", {
+                    name: projectName,
+                    count: taskCount,
+                  })
+            }
+          />
+        ) : null}
         {invitedCount > 0 ? (
           <ReadySummaryRow
             label={t("auth:onboarding.ready.invitations")}

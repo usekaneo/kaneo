@@ -36,10 +36,20 @@ describe("integration task ownership", () => {
     m.locks
       .mockResolvedValueOnce([{ id: "project" }])
       .mockResolvedValueOnce([{ id: "task" }]);
-    const apply = vi.fn().mockResolvedValue("updated");
-    expect(await withIntegrationTask("task", integration, apply)).toBe(
-      "updated",
+    const effect = vi.fn(async () => {
+      expect(m.commit).toHaveBeenCalledOnce();
+    });
+    const result = await withIntegrationTask(
+      "task",
+      integration,
+      async (_database, afterCommit) => {
+        afterCommit(effect);
+        expect(effect).not.toHaveBeenCalled();
+        return "updated";
+      },
     );
+    expect(result).toBe("updated");
+    expect(effect).toHaveBeenCalledOnce();
     expect(m.locks.mock.calls.map(([mode]) => mode)).toEqual([
       "key share",
       "no key update",
@@ -47,14 +57,13 @@ describe("integration task ownership", () => {
     const predicates = m.predicates.mock.calls.map(([predicate]) =>
       new PgDialect().sqlToQuery(predicate),
     );
-    expect(predicates[0].params).toEqual([
-      "integration",
-      "project",
-      "workspace",
+    expect(predicates).toMatchObject([
+      { params: ["integration", "project", "workspace"] },
+      {
+        params: ["task", "project"],
+        sql: expect.stringContaining('"task"."project_id"'),
+      },
     ]);
-    expect(predicates[1].params).toEqual(["task", "project"]);
-    expect(predicates[1].sql).toContain('"task"."project_id"');
-    expect(apply).toHaveBeenCalledTimes(1);
   });
   it("ignores a project moved out of the authorized workspace", async () => {
     m.locks.mockResolvedValueOnce([]);
@@ -75,23 +84,6 @@ describe("integration task ownership", () => {
     ).toBeUndefined();
     expect(apply).not.toHaveBeenCalled();
   });
-  it("publishes effects only after committing the scoped writes", async () => {
-    m.locks
-      .mockResolvedValueOnce([{ id: "project" }])
-      .mockResolvedValueOnce([{ id: "task" }]);
-    const effect = vi.fn(async () => {
-      expect(m.commit).toHaveBeenCalledTimes(1);
-    });
-    await withIntegrationTask(
-      "task",
-      integration,
-      async (_database, afterCommit) => {
-        afterCommit(effect);
-        expect(effect).not.toHaveBeenCalled();
-      },
-    );
-    expect(effect).toHaveBeenCalledTimes(1);
-  });
   it("does not publish an event when related writes fail", async () => {
     m.locks
       .mockResolvedValueOnce([{ id: "project" }])
@@ -111,8 +103,3 @@ describe("integration task ownership", () => {
     expect(effect).not.toHaveBeenCalled();
   });
 });
-
-// Policy enforcement is covered by the PostgreSQL sync-rules integration tests.
-vi.mock("../../../../apps/api/src/plugins/sync/eligibility", () => ({
-  canSyncTask: async () => true,
-}));

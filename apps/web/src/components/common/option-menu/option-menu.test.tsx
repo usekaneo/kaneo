@@ -13,13 +13,14 @@ const options = [
   { value: "done", label: "Done", selected: true },
 ];
 
-function renderMenu() {
+function renderMenu(status?: string) {
   const onSelect = vi.fn();
   render(
     <OptionMenu
       label="Status"
       placeholder="Change status"
       options={options}
+      status={status}
       onSelect={onSelect}
     />,
   );
@@ -27,9 +28,37 @@ function renderMenu() {
 }
 
 describe("OptionMenu", () => {
+  it.each([
+    { ctrlKey: true },
+    { altKey: true },
+    { metaKey: true },
+    { isComposing: true },
+    { keyCode: 229 },
+    { repeat: true },
+  ])("leaves keyboard shortcuts and composition alone (%o)", (modifiers) => {
+    const { onSelect, input } = renderMenu();
+    fireEvent.keyDown(document.body, { key: "2", ...modifiers });
+    fireEvent.keyDown(input, { key: "2", ...modifiers });
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("does not pick an invisible option while the menu shows a status", () => {
+    const { onSelect, input } = renderMenu("Loading");
+    fireEvent.keyDown(document.body, { key: "1" });
+    fireEvent.keyDown(input, { key: "1" });
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   it("picks an option by its number", () => {
     const { onSelect, input } = renderMenu();
 
+    expect(screen.getByRole("option", { name: "Done" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    expect(screen.getByRole("option", { name: /To Do/ })).not.toHaveAttribute(
+      "aria-current",
+    );
     fireEvent.keyDown(input, { key: "2" });
 
     expect(onSelect).toHaveBeenCalledWith("done");
@@ -50,17 +79,5 @@ describe("OptionMenu", () => {
     fireEvent.keyDown(input, { key: "1" });
 
     expect(onSelect).not.toHaveBeenCalled();
-  });
-
-  it("marks the current value", () => {
-    renderMenu();
-
-    expect(screen.getByRole("option", { name: "Done" })).toHaveAttribute(
-      "aria-current",
-      "true",
-    );
-    expect(screen.getByRole("option", { name: /To Do/ })).not.toHaveAttribute(
-      "aria-current",
-    );
   });
 });

@@ -17,12 +17,14 @@ export async function loadDescriptionPages(
   while (true) {
     signal?.throwIfAborted();
     const page = await load(offset, version);
+    if (typeof page.content !== "string" || typeof page.version !== "string")
+      throw new Error("Invalid description page");
     if (version !== undefined && page.version !== version)
       throw new Error("Description changed while loading");
     version = page.version;
     chunks.push(page.content);
     if (page.nextOffset === null) break;
-    if (page.nextOffset <= offset)
+    if (!Number.isSafeInteger(page.nextOffset) || page.nextOffset <= offset)
       throw new Error("Description page did not advance");
     offset = page.nextOffset;
   }

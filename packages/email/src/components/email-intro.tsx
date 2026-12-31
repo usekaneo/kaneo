@@ -1,8 +1,5 @@
 import { Heading, Text } from "react-email";
-import React from "react";
 import { colors } from "./tokens";
-
-void React;
 
 type EmailIntroProps = {
   title: string;

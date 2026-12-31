@@ -2,7 +2,7 @@ import { initializeTaskIssue } from "../../apps/api/src/plugins/sync/initialize-
 import { syncTaskFieldLabels } from "../../apps/api/src/plugins/sync/sync-task-field-labels";
 import { addLabelsToIssue } from "../../apps/api/src/plugins/github/utils/labels";
 import { addLabelsToIssueGitea } from "../../apps/api/src/plugins/gitea/utils/labels";
-import { addLabelsToIssueGitlab } from "../../apps/api/src/plugins/gitlab/utils/labels";
+import { updateIssueLabelsGitlab } from "../../apps/api/src/plugins/gitlab/utils/labels";
 import { getVerifiedInstallationOctokit } from "../../apps/api/src/plugins/github/utils/github-app";
 import type { GiteaConfig } from "../../apps/api/src/plugins/gitea/config";
 import type { GitlabConfig } from "../../apps/api/src/plugins/gitlab/config";
@@ -26,6 +26,7 @@ import {
 } from "../../apps/api/src/plugins/gitlab/utils/sync-label-to-gitlab";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -43,7 +44,9 @@ vi.mock("../../apps/api/src/plugins/github/utils/github-app", () => ({
         get: async () => ({ data: { labels: [] } }),
         getLabel: async () => {
           await mocks.lookup();
-          throw new Error("Label does not exist");
+          throw Object.assign(new Error("Label does not exist"), {
+            status: 404,
+          });
         },
         createLabel: mocks.createLabel,
         addLabels: mocks.addLabel,
@@ -157,7 +160,6 @@ it.each(["github", "gitea", "gitlab"] as const)(
                   "repo",
                   12,
                   names,
-                  true,
                   write,
                 );
               if (provider === "gitea")
@@ -165,14 +167,12 @@ it.each(["github", "gitea", "gitlab"] as const)(
                   f.config as GiteaConfig,
                   12,
                   names,
-                  true,
                   write,
                 );
-              return addLabelsToIssueGitlab(
+              return updateIssueLabelsGitlab(
                 f.config as GitlabConfig,
                 12,
-                names,
-                true,
+                { add: names },
                 write,
               );
             },
@@ -222,34 +222,25 @@ async function fixture(provider: "github" | "gitea" | "gitlab") {
     projectPath: "team/repo",
     accessToken: "fake-test-token",
   };
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type: provider,
-      isActive: true,
-      config: JSON.stringify(config),
-    })
-    .returning();
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "Label race",
-      number: 1,
-      status: "to-do",
-    })
-    .returning();
-  const [link] = await db
-    .insert(schema.externalLinkTable)
-    .values({
-      taskId: task!.id,
-      integrationId: integration!.id,
-      resourceType: "issue",
-      externalId: "12",
-      url: "https://git.example/team/repo/issues/12",
-    })
-    .returning();
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type: provider,
+    isActive: true,
+    config: JSON.stringify(config),
+  });
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Label race",
+    number: 1,
+    status: "to-do",
+  });
+  const link = await insertFixture(schema.externalLinkTable, {
+    taskId: task!.id,
+    integrationId: integration!.id,
+    resourceType: "issue",
+    externalId: "12",
+    url: "https://git.example/team/repo/issues/12",
+  });
   return {
     project,
     config,
@@ -259,17 +250,16 @@ async function fixture(provider: "github" | "gitea" | "gitlab") {
   };
 }
 
-it.each(
-  (["github", "gitea", "gitlab"] as const).flatMap((provider) =>
+// Each add/remove adapter must honor a pause. The rule check happens in
+// dispatchIssueWrite, shared by all six adapters.
+it.each([
+  ...(["github", "gitea", "gitlab"] as const).flatMap((provider) =>
     (["add", "remove"] as const).flatMap((action) =>
-      (["unchanged", "paused", "rule_changed"] as const).map((change) => ({
-        provider,
-        action,
-        change,
-      })),
+      ["unchanged", "paused"].map((change) => ({ provider, action, change })),
     ),
   ),
-)(
+  { provider: "github", action: "add", change: "rule_changed" } as const,
+])(
   "$provider custom-label $action rechecks scope at dispatch ($change)",
   async ({ provider, action, change }) => {
     const { config, integration, task, link } = await fixture(provider);

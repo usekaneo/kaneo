@@ -6,7 +6,7 @@ export const env = {
   GH_TOKEN: "local-test-token",
 };
 export const event = { pull_request: { number: 42 } };
-export const pull = {
+const pull = {
   number: 42,
   state: "open",
   user: { login: "contributor" },
@@ -25,6 +25,7 @@ export function sourceFile(source, filename = "source.ts") {
   const lines = source.split("\n");
   return {
     filename,
+    source,
     sha,
     status: "added",
     additions: lines.length,

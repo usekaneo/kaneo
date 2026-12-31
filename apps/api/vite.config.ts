@@ -3,11 +3,18 @@ import { defineConfig } from "vite-plus";
 export default defineConfig({
   run: {
     tasks: {
+      serve: {
+        command: "vp run dev",
+        dependsOn: [
+          { task: "compile", from: ["dependencies", "devDependencies"] },
+        ],
+        cache: false,
+      },
       compile: {
         command:
-          "esbuild src/index.ts --bundle --platform=node --outdir=dist --format=esm --packages=external --external:fs --external:path --external:crypto --external:os --external:util --external:stream --external:buffer --external:events --external:url --external:querystring --external:http --external:https --external:net --external:tls --external:zlib --external:@modelcontextprotocol/sdk",
+          "esbuild src/index.ts --bundle --platform=node --outdir=dist --format=esm --packages=external",
         dependsOn: [
-          { task: "build", from: ["dependencies", "devDependencies"] },
+          { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         cache: {
           // `auto` can't see what native tools (tsc 7, esbuild) read, so list
@@ -30,9 +37,10 @@ export default defineConfig({
         },
       },
       "check:types": {
-        command: "tsc --noEmit -p tsconfig.json",
+        command:
+          "tsc --noEmit --incremental --checkers 2 --tsBuildInfoFile .cache/typecheck.tsbuildinfo -p tsconfig.json",
         dependsOn: [
-          { task: "build", from: ["dependencies", "devDependencies"] },
+          { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         // Typechecks read sources across the workspace and `auto` can't trace
         // tsc 7, so a cached result can be stale; always run them (like cli).
@@ -41,14 +49,14 @@ export default defineConfig({
       "test:run": {
         command: "vp test run --config vitest.config.ts",
         dependsOn: [
-          { task: "build", from: ["dependencies", "devDependencies"] },
+          { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         cache: false,
       },
       "test:integration:run": {
         command: "vp test run --config vitest.integration.config.ts",
         dependsOn: [
-          { task: "build", from: ["dependencies", "devDependencies"] },
+          { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         cache: false,
       },

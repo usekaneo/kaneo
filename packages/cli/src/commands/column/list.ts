@@ -9,39 +9,37 @@ import { withSpinner } from "../../output/spinner.js";
 import { projectUrl } from "../../render/links.js";
 import { Session } from "../../services/session.js";
 import { ApiLayer } from "../api-layer.js";
+import { projectFlag } from "../project-flag.js";
 import { loadProjectColumns } from "./load-columns.js";
-import { projectFlag } from "./project-flag.js";
 
-export const runColumnList = Effect.fn("command.column.list")(
-  function* (options: { readonly project: Option.Option<string> }) {
-    const session = yield* Session;
-    const { project, columns } = yield* loadProjectColumns(options.project);
-    const counts = yield* withSpinner("Counting tasks")(
-      Effect.forEach(
-        columns,
-        (column) => countColumnTasks(project.id, column.slug),
-        { concurrency: 4 },
-      ),
-    );
-    const json = columns.map((column, index) =>
-      toColumnJson(column, counts[index] ?? null),
-    );
+const runColumnList = Effect.fn("command.column.list")(function* (options: {
+  readonly project: Option.Option<string>;
+}) {
+  const session = yield* Session;
+  const { project, columns } = yield* loadProjectColumns(options.project);
+  const counts = yield* withSpinner("Counting tasks")(
+    Effect.forEach(columns, (column) => countColumnTasks(column, columns), {
+      concurrency: 4,
+    }),
+  );
+  const json = columns.map((column, index) =>
+    toColumnJson(column, counts[index] ?? null),
+  );
 
-    yield* emit(json, (ui) =>
-      renderColumnList(ui, {
-        projectName: project.name,
-        projectSlug: project.slug,
-        projectUrl: projectUrl(session.webUrl, project),
-        columns: json,
-      }),
-    );
-  },
-);
+  yield* emit(json, (ui) =>
+    renderColumnList(ui, {
+      projectName: project.name,
+      projectSlug: project.slug,
+      projectUrl: projectUrl(session.webUrl, project),
+      columns: json,
+    }),
+  );
+});
 
 export const columnList = Command.make(
   "list",
   { project: projectFlag },
-  (options) => runColumnList(options),
+  runColumnList,
 ).pipe(
   Command.withDescription("List a project's columns in board order"),
   Command.provide(ApiLayer),

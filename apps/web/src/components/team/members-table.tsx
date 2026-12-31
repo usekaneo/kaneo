@@ -28,7 +28,7 @@ import type {
   WorkspaceUser,
   WorkspaceUserInvitation,
 } from "@/types/workspace-user";
-import { useAuth } from "../providers/auth-provider/hooks/use-auth";
+import useAuth from "../providers/auth-provider/hooks/use-auth";
 import {
   AlertDialog,
   AlertDialogClose,

@@ -20,7 +20,7 @@ function splitAssignment(
   return Result.succeed([key, raw.slice(index + 1)] as const);
 }
 
-export function parseFieldValue(raw: string): unknown {
+function parseFieldValue(raw: string): unknown {
   try {
     return JSON.parse(raw);
   } catch {

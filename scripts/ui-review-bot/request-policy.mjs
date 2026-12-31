@@ -1,7 +1,7 @@
 import { MODEL as REVIEW_MODEL } from "./code-review/limits.mjs";
 import { prNumber, REPO } from "./identity.mjs";
+import { DEFAULT_MODEL } from "./vision-model.mjs";
 
-const DEFAULT_MODEL = "qwen/qwen3.8-flash";
 export const commandName = (body) => {
   if (typeof body !== "string") return null;
   const value = body.trim();

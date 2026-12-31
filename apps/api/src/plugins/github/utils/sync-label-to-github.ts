@@ -1,77 +1,14 @@
+import { isMissingLabel } from "./labels";
 import { dispatchIssueWrite } from "../../sync/dispatch-issue-write";
-import { canSyncTask } from "../../sync/eligibility";
-import { eq } from "drizzle-orm";
-import db from "../../../database";
-import { externalLinkTable } from "../../../database/schema";
+import { toHexColor } from "../../sync/label-colors";
+import { findLabelSyncIssue } from "../../sync/label-sync-issue";
 import { type GitHubConfig, hasVerifiedGitHubBinding } from "../config";
 import { getVerifiedInstallationOctokit } from "./github-app";
 
-const namedColorToHex: Record<string, string> = {
-  red: "EF4444",
-  orange: "F97316",
-  amber: "F59E0B",
-  yellow: "EAB308",
-  lime: "84CC16",
-  green: "22C55E",
-  emerald: "10B981",
-  teal: "14B8A6",
-  cyan: "0092B8",
-  sky: "00A6F4",
-  blue: "155DFC",
-  indigo: "6366F1",
-  violet: "8B5CF6",
-  purple: "A855F7",
-  fuchsia: "C800DE",
-  pink: "EC4899",
-  rose: "F43F5E",
-  gray: "6B7280",
-  slate: "64748B",
-  zinc: "71717A",
-  neutral: "737373",
-  stone: "78716C",
-};
-
-function toHexColor(color: string): string {
-  const lower = color.toLowerCase().replace(/^#/, "");
-  if (namedColorToHex[lower]) {
-    return namedColorToHex[lower];
-  }
-  if (/^[0-9a-f]{6}$/i.test(lower)) {
-    return lower;
-  }
-  if (/^[0-9a-f]{3}$/i.test(lower)) {
-    const [r, g, b] = lower.split("");
-    return `${r}${r}${g}${g}${b}${b}`;
-  }
-  return "6B7280";
-}
-
 async function getGitHubContext(taskId: string) {
-  const externalLink = await db.query.externalLinkTable.findFirst({
-    where: eq(externalLinkTable.taskId, taskId),
-    with: {
-      integration: true,
-    },
-  });
-
-  if (externalLink?.resourceType !== "issue") {
-    return null;
-  }
-
-  const integration = externalLink.integration;
-  if (integration?.type !== "github" || !integration.isActive) {
-    return null;
-  }
-
-  if (!(await canSyncTask(taskId, integration.id))) return null;
-
-  let config: GitHubConfig;
-  try {
-    config = JSON.parse(integration.config);
-  } catch {
-    return null;
-  }
-
+  const issue = await findLabelSyncIssue(taskId, "github");
+  if (!issue) return null;
+  const config = issue.config as GitHubConfig;
   if (!hasVerifiedGitHubBinding(config) || !config.installationId) {
     return null;
   }
@@ -84,12 +21,10 @@ async function getGitHubContext(taskId: string) {
   }
 
   return {
-    externalLink,
-    expectedConfig: integration.config,
+    ...issue,
     octokit,
     owner: config.repositoryOwner,
     repo: config.repositoryName,
-    issueNumber: Number.parseInt(externalLink.externalId, 10),
   };
 }
 
@@ -110,7 +45,8 @@ export async function syncLabelToGitHub(
       repo,
       name: labelName,
     });
-  } catch {
+  } catch (error) {
+    if (!isMissingLabel(error)) return;
     try {
       const created = await dispatchIssueWrite(
         ctx.externalLink,
@@ -124,11 +60,10 @@ export async function syncLabelToGitHub(
           }),
       );
       if (!created) return;
-    } catch (createError) {
-      console.error(
-        `Failed to create label "${labelName}" in GitHub:`,
-        createError,
-      );
+    } catch {
+      console.error("Failed to create a GitHub label", {
+        integrationId: ctx.externalLink.integrationId,
+      });
       return;
     }
   }
@@ -142,8 +77,10 @@ export async function syncLabelToGitHub(
         labels: [labelName],
       }),
     );
-  } catch (error) {
-    console.error(`Failed to add label "${labelName}" to GitHub issue:`, error);
+  } catch {
+    console.error("Failed to add a GitHub issue label", {
+      integrationId: ctx.externalLink.integrationId,
+    });
   }
 }
 
@@ -162,10 +99,9 @@ export async function removeLabelFromGitHub(taskId: string, labelName: string) {
         name: labelName,
       }),
     );
-  } catch (error) {
-    console.error(
-      `Failed to remove label "${labelName}" from GitHub issue:`,
-      error,
-    );
+  } catch {
+    console.error("Failed to remove a GitHub issue label", {
+      integrationId: ctx.externalLink.integrationId,
+    });
   }
 }

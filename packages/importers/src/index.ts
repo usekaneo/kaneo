@@ -1,20 +1,20 @@
-import { connectJira, type JiraCredentials } from "./jira/index.js";
-import { connectKaneo, type KaneoCredentials } from "./kaneo/index.js";
-import { connectLinear, type LinearCredentials } from "./linear/index.js";
-import { connectPlane, type PlaneCredentials } from "./plane/index.js";
-import { connectPlanka, type PlankaCredentials } from "./planka/index.js";
-import { connectTrello, type TrelloCredentials } from "./trello/index.js";
+import { connectJira, type JiraCredentials } from "./jira/source.js";
+import { connectKaneo, type KaneoCredentials } from "./kaneo/source.js";
+import { connectLinear, type LinearCredentials } from "./linear/source.js";
+import { connectPlane, type PlaneCredentials } from "./plane/source.js";
+import { connectPlanka, type PlankaCredentials } from "./planka/source.js";
+import { connectTrello, type TrelloCredentials } from "./trello/source.js";
 import type { ConnectOptions, ImportSource } from "./types.js";
 
 export { normalizeBaseUrl, SourceHttpError } from "./http.js";
-export { type JiraSite, parseJiraUrl } from "./jira/index.js";
+export { type JiraSite, parseJiraUrl } from "./jira/url.js";
 export {
   SOURCE_PROJECT_KEY_MAX,
   sanitizeProjectKey,
   toProjectKey,
   uniqueKey,
 } from "./keys.js";
-export { trelloAuthorizeUrl } from "./trello/index.js";
+export { trelloAuthorizeUrl } from "./trello/authorize.js";
 export type * from "./types.js";
 export type {
   JiraCredentials,

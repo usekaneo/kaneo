@@ -1,7 +1,7 @@
 import type { ImageInfo } from "./image-info.js";
 import type { RgbaImage } from "./rgba.js";
 
-export const MAX_DECODE_PIXELS = 40_000_000;
+const MAX_DECODE_PIXELS = 40_000_000;
 
 export const MAX_PASSTHROUGH_PIXELS = 4096 * 4096;
 

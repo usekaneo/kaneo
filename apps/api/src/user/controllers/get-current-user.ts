@@ -4,7 +4,7 @@ import db from "../../database";
 import { userTable } from "../../database/schema";
 import getManagedProfile from "./get-managed-profile";
 
-export async function getCurrentUser(userId: string) {
+export default async function getCurrentUser(userId: string) {
   const [user] = await db
     .select({
       id: userTable.id,
@@ -24,5 +24,3 @@ export async function getCurrentUser(userId: string) {
   const managed = await getManagedProfile(userId);
   return { ...user, managedProfileFields: managed?.fields ?? [] };
 }
-
-export default getCurrentUser;

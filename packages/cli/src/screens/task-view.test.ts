@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { ColorLevel } from "../render/capabilities.js";
 import { makeUi } from "../render/ui.js";
 import { stringWidth } from "../render/width.js";
-import { renderTaskView } from "../task-view/render-task-view.js";
+import { renderTaskSections } from "../task-view/render-task-sections.js";
 import { toTaskViewJson } from "../task-view/task-view-json.js";
 import {
   projectSlugsFixture,
@@ -11,6 +11,7 @@ import {
   viewNow,
   webUrl,
 } from "../task-view/test-task-view.js";
+import { renderTaskDetail } from "../tasks/render-task-detail.js";
 
 const task = toTaskViewJson({
   resolved: resolvedTask,
@@ -22,10 +23,8 @@ const task = toTaskViewJson({
 });
 
 const variants: ReadonlyArray<{ columns: number; color: ColorLevel }> = [
-  { columns: 80, color: 0 },
   { columns: 120, color: 0 },
   { columns: 80, color: 3 },
-  { columns: 120, color: 3 },
 ];
 
 describe("task view screen", () => {
@@ -38,12 +37,16 @@ describe("task view screen", () => {
         animate: false,
         columns,
       });
-      const lines = renderTaskView(ui, {
+      const view = {
         task,
         statusFinal: false,
         now: viewNow,
         commentTotal: 5,
-      });
+      };
+      const lines = [
+        ...renderTaskDetail(ui, view),
+        ...renderTaskSections(ui, view),
+      ];
       for (const line of lines) {
         expect(stringWidth(line)).toBeLessThanOrEqual(columns);
       }

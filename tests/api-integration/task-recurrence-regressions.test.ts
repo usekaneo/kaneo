@@ -7,6 +7,7 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -25,29 +26,23 @@ describe("API integration: recurrence permissions and project moves", () => {
       const { project, columns } = await createProjectFixture({
         workspaceId: member.workspace.id,
       });
-      const [task] = await db
-        .insert(schema.taskTable)
-        .values({
-          projectId: project.id,
-          columnId: columns.todo.id,
-          status: columns.todo.slug,
-          title: "Weekly report",
-        })
-        .returning();
+      const task = await insertFixture(schema.taskTable, {
+        projectId: project.id,
+        columnId: columns.todo.id,
+        status: columns.todo.slug,
+        title: "Weekly report",
+      });
       const permissions = { task: ["read", "update"], project: ["read"] };
       const headers: Record<string, string> = {
         "content-type": "application/json",
       };
       let grantCreate: () => Promise<unknown>;
       if (authentication === "custom-role") {
-        const [role] = await db
-          .insert(schema.workspaceRoleTable)
-          .values({
-            workspaceId: member.workspace.id,
-            role: "editor",
-            permission: JSON.stringify(permissions),
-          })
-          .returning();
+        const role = await insertFixture(schema.workspaceRoleTable, {
+          workspaceId: member.workspace.id,
+          role: "editor",
+          permission: JSON.stringify(permissions),
+        });
         mockAuthenticatedSession(member.user);
         grantCreate = () =>
           db
@@ -62,19 +57,16 @@ describe("API integration: recurrence permissions and project moves", () => {
       } else {
         mockAnonymousSession();
         const key = `kaneo_test_${randomUUID()}`;
-        const [storedKey] = await db
-          .insert(schema.apikeyTable)
-          .values({
-            referenceId: member.user.id,
-            userId: member.user.id,
-            key: createHash("sha256").update(key).digest("base64url"),
-            name: "update-only",
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            permissions: JSON.stringify(permissions),
-            enabled: true,
-          })
-          .returning();
+        const storedKey = await insertFixture(schema.apikeyTable, {
+          referenceId: member.user.id,
+          userId: member.user.id,
+          key: createHash("sha256").update(key).digest("base64url"),
+          name: "update-only",
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          permissions: JSON.stringify(permissions),
+          enabled: true,
+        });
         headers.Authorization = `Bearer ${key}`;
         grantCreate = () =>
           db
@@ -145,18 +137,15 @@ describe("API integration: recurrence permissions and project moves", () => {
       const destination = await createProjectFixture({
         workspaceId: member.workspace.id,
       });
-      const [task] = await db
-        .insert(schema.taskTable)
-        .values({
-          projectId: source.project.id,
-          columnId: source.columns.todo.id,
-          status: "to-do",
-          title: "Weekly report",
-          startDate: new Date("2026-03-09T00:00:00Z"),
-          dueDate: new Date("2026-03-10T00:00:00Z"),
-          recurrence: weekly,
-        })
-        .returning();
+      const task = await insertFixture(schema.taskTable, {
+        projectId: source.project.id,
+        columnId: source.columns.todo.id,
+        status: "to-do",
+        title: "Weekly report",
+        startDate: new Date("2026-03-09T00:00:00Z"),
+        dueDate: new Date("2026-03-10T00:00:00Z"),
+        recurrence: weekly,
+      });
       const created: {
         taskId: string;
         projectId: string;

@@ -1,6 +1,7 @@
 import { type Cell, renderCell, text } from "../render/cell.js";
 import { renderTable } from "../render/table.js";
 import type { Ui } from "../render/ui.js";
+import { linkColumns } from "./link-columns.js";
 import type { LinkJson } from "./link-json.js";
 
 export type LinkListView = {
@@ -10,11 +11,7 @@ export type LinkListView = {
   readonly links: ReadonlyArray<LinkJson>;
 };
 
-export const SHORT_ID = 8;
-
-function displayUrl(url: string): string {
-  return url.replace(/^https?:\/\//u, "").replace(/\/$/u, "");
-}
+const SHORT_ID = 8;
 
 export function renderLinkList(ui: Ui, view: LinkListView): string[] {
   const { theme, glyphs } = ui;
@@ -40,24 +37,7 @@ export function renderLinkList(ui: Ui, view: LinkListView): string[] {
           header: "ID",
           cell: (link): Cell => [text(link.id.slice(0, SHORT_ID), theme.muted)],
         },
-        {
-          header: "Title",
-          flex: true,
-          minWidth: 12,
-          cell: (link): Cell => [
-            text(link.title ?? displayUrl(link.url), undefined, link.url),
-          ],
-        },
-        {
-          header: "URL",
-          flex: true,
-          optional: true,
-          minWidth: 16,
-          cell: (link): Cell =>
-            link.title
-              ? [text(displayUrl(link.url), theme.info, link.url)]
-              : [],
-        },
+        ...linkColumns(ui),
         {
           header: "Source",
           optional: true,

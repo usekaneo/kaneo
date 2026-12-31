@@ -1,56 +1,30 @@
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { HttpError } from "@/lib/http-error";
+import { expect, it, vi } from "vite-plus/test";
 import { getAdminAuditLog } from "./get-admin-audit-log";
 
-const mocks = vi.hoisted(() => ({
-  get: vi.fn(),
-}));
-
+const { get } = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock("@kaneo/libs", () => ({
-  client: {
-    admin: {
-      "audit-log": {
-        $get: mocks.get,
-      },
-    },
-  },
+  client: { admin: { "audit-log": { $get: get } } },
 }));
 
-const result = { entries: [], total: 0 };
+it("filters the audit log by category and maps the zero-based page", async () => {
+  get.mockResolvedValueOnce(Response.json({ entries: [], total: 0 }));
 
-describe("getAdminAuditLog", () => {
-  beforeEach(() => {
-    mocks.get.mockReset();
-    mocks.get.mockResolvedValue({ ok: true, json: async () => result });
+  await getAdminAuditLog("workspace", 2);
+
+  expect(get).toHaveBeenLastCalledWith({
+    query: { action: "workspace", page: "3", limit: "25" },
   });
+});
 
-  it("requests the first page of every action", async () => {
-    await expect(getAdminAuditLog("", 0)).resolves.toEqual(result);
+it("omits an empty action and surfaces a forbidden first page", async () => {
+  get.mockResolvedValueOnce(
+    Response.json({ message: "Forbidden" }, { status: 403 }),
+  );
 
-    expect(mocks.get).toHaveBeenCalledWith({
-      query: { page: "1", limit: "25" },
-    });
+  await expect(getAdminAuditLog("", 0)).rejects.toMatchObject({
+    name: "HttpError",
+    status: 403,
+    message: "Forbidden",
   });
-
-  it("filters by category and maps the zero-based page", async () => {
-    await getAdminAuditLog("workspace", 2);
-
-    expect(mocks.get).toHaveBeenCalledWith({
-      query: { action: "workspace", page: "3", limit: "25" },
-    });
-  });
-
-  it("throws an HttpError when the response is not ok", async () => {
-    mocks.get.mockResolvedValue({
-      ok: false,
-      status: 403,
-      text: async () =>
-        JSON.stringify({ message: "Forbidden", code: "FORBIDDEN" }),
-    });
-
-    const error = await getAdminAuditLog("", 0).catch((caught) => caught);
-
-    expect(error).toBeInstanceOf(HttpError);
-    expect(error.status).toBe(403);
-  });
+  expect(get).toHaveBeenLastCalledWith({ query: { page: "1", limit: "25" } });
 });

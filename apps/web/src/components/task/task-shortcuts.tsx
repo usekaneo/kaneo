@@ -40,11 +40,13 @@ export function TaskShortcuts({
   const editable = { enabled: active.enabled && canUpdateTasks() };
   const assignable = { enabled: active.enabled && canAssignTasks() };
 
-  const openTask = (id: string | undefined) => {
-    if (!id) return;
+  const openTask = (
+    linked: { id: string; projectId: string } | null | undefined,
+  ) => {
+    if (!linked) return;
     navigate({
       to: "/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId",
-      params: { workspaceId, projectId, taskId: id },
+      params: { workspaceId, projectId: linked.projectId, taskId: linked.id },
     });
   };
 
@@ -117,11 +119,7 @@ export function TaskShortcuts({
     () => openRelationPicker(taskId, "related"),
     editable,
   );
-  useShortcut(
-    "setParent",
-    () => openRelationPicker(taskId, "parent"),
-    editable,
-  );
+  useShortcut("setParent", () => clickTaskAction("setParent"), editable);
 
   useShortcut(
     "openParent",
@@ -131,7 +129,7 @@ export function TaskShortcuts({
           (relation) =>
             relation.relationType === "subtask" &&
             relation.targetTaskId === taskId,
-        )?.sourceTaskId,
+        )?.sourceTask,
       ),
     active,
   );
@@ -143,7 +141,7 @@ export function TaskShortcuts({
           (relation) =>
             relation.relationType === "subtask" &&
             relation.sourceTaskId === taskId,
-        )?.targetTaskId,
+        )?.targetTask,
       ),
     active,
   );

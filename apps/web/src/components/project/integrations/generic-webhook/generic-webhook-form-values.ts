@@ -1,39 +1,23 @@
 import { z } from "zod/v4";
-import type { GenericWebhookIntegration } from "@/fetchers/generic-webhook-integration/get-generic-webhook-integration";
+import type { GenericWebhookIntegration } from "@/fetchers/generic-webhook-integration";
 import {
-  type GenericWebhookEvents,
+  genericWebhookEventsSchema,
   toGenericWebhookEvents,
 } from "./generic-webhook-events";
 
 export const MIN_LEAD_TIME_HOURS = 5 / 60;
 export const MAX_LEAD_TIME_HOURS = 720;
 
-export type GenericWebhookFormValues = {
-  webhookUrl: string;
-  secret: string;
-  events: GenericWebhookEvents;
-  dueDateReminderLeadTimeHours: number;
-};
+export type GenericWebhookFormValues = z.infer<
+  ReturnType<typeof createGenericWebhookFormSchema>
+>;
 
 export function createGenericWebhookFormSchema(leadTimeMessage: string) {
   return z
     .object({
       webhookUrl: z.string(),
       secret: z.string(),
-      events: z.object({
-        taskCreated: z.boolean(),
-        taskStatusChanged: z.boolean(),
-        taskPriorityChanged: z.boolean(),
-        taskTitleChanged: z.boolean(),
-        taskDescriptionChanged: z.boolean(),
-        taskCommentCreated: z.boolean(),
-        taskDeleted: z.boolean(),
-        taskMoved: z.boolean(),
-        taskDueDateChanged: z.boolean(),
-        taskAssigneeChanged: z.boolean(),
-        taskUnassigned: z.boolean(),
-        dueDateReminder: z.boolean(),
-      }),
+      events: genericWebhookEventsSchema,
       dueDateReminderLeadTimeHours: z.number(),
     })
     .refine(
@@ -46,7 +30,7 @@ export function createGenericWebhookFormSchema(leadTimeMessage: string) {
 }
 
 export function toGenericWebhookFormValues(
-  integration: GenericWebhookIntegration | null | undefined,
+  integration: GenericWebhookIntegration | undefined,
 ): GenericWebhookFormValues {
   return {
     webhookUrl: "",

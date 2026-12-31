@@ -60,12 +60,15 @@ describe("providerJwks", () => {
     );
   });
 
-  it("fetches the key set at most once every 30 seconds", async () => {
+  it("shares one fetch across concurrent callers and a 30-second cooldown", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const fetchMock = serveKeys();
     const { jwksFetch } = providerJwks(jwksUrl());
 
-    await expect(jwksFetch()).resolves.toEqual(KEYS);
+    await expect(Promise.all([jwksFetch(), jwksFetch()])).resolves.toEqual([
+      KEYS,
+      KEYS,
+    ]);
     vi.setSystemTime(Date.now() + 29_000);
     await expect(jwksFetch()).resolves.toEqual(KEYS);
     expect(fetchMock).toHaveBeenCalledOnce();
@@ -73,15 +76,6 @@ describe("providerJwks", () => {
     vi.setSystemTime(Date.now() + 1_000);
     await expect(jwksFetch()).resolves.toEqual(KEYS);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it("shares one fetch between concurrent calls", async () => {
-    const fetchMock = serveKeys();
-    const { jwksFetch } = providerJwks(jwksUrl());
-
-    await Promise.all([jwksFetch(), jwksFetch(), jwksFetch()]);
-
-    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it("keeps the previous key set when a later fetch fails", async () => {
@@ -122,18 +116,19 @@ describe("providerJwks", () => {
     await expect(jwksFetch()).resolves.toEqual(KEYS);
   });
 
-  it.each([{}, { keys: "rsa" }, { keys: [1] }, [KEYS]])(
-    "treats the malformed key set %j as unavailable",
-    async (document) => {
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => Response.json(document)),
-      );
-      await expect(providerJwks(jwksUrl()).jwksFetch()).rejects.toBeInstanceOf(
-        LogoutProviderUnavailable,
-      );
-    },
-  );
+  it.each([
+    ["missing keys", {}],
+    ["a string instead of a key list", { keys: "rsa" }],
+    ["a non-object key", { keys: [1] }],
+  ])("treats a key set with %s as unavailable", async (_, document) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json(document)),
+    );
+    await expect(providerJwks(jwksUrl()).jwksFetch()).rejects.toBeInstanceOf(
+      LogoutProviderUnavailable,
+    );
+  });
 
   it("fetches once for many tokens with unknown key IDs", async () => {
     const fetchMock = serveKeys();

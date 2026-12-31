@@ -12,7 +12,7 @@ const SPECIAL: Record<string, string> = {
   tab: "Tab",
 };
 
-export type FormattedBinding = string[][];
+type FormattedBinding = string[][];
 
 export function formatCombo(combo: KeyCombo, isMac: boolean) {
   const caps: string[] = [];

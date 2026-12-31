@@ -1,33 +1,21 @@
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { getAdminAccess } from "./get-admin-access";
 
-const mocks = vi.hoisted(() => ({ get: vi.fn() }));
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
-vi.mock("@kaneo/libs", () => ({
-  client: { admin: { access: { $get: mocks.get } } },
-}));
+it("distinguishes a failed access lookup from the permissions returned on retry", async () => {
+  vi.spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(
+      Response.json({ message: "Bad gateway" }, { status: 502 }),
+    )
+    .mockResolvedValueOnce(Response.json({ permissions: ["users:read"] }));
 
-describe("getAdminAccess", () => {
-  beforeEach(() => {
-    mocks.get.mockReset();
+  await expect(getAdminAccess()).rejects.toMatchObject({
+    name: "HttpError",
+    status: 502,
+    message: "Bad gateway",
   });
-
-  it("returns the server's permissions", async () => {
-    mocks.get.mockResolvedValue({
-      ok: true,
-      json: async () => ({ permissions: ["users:read"] }),
-    });
-
-    await expect(getAdminAccess()).resolves.toEqual(["users:read"]);
-  });
-
-  it("rethrows failures so a blip is not treated as having no access", async () => {
-    mocks.get.mockResolvedValue({
-      ok: false,
-      status: 502,
-      text: async () => JSON.stringify({ message: "bad gateway" }),
-    });
-
-    await expect(getAdminAccess()).rejects.toThrow("bad gateway");
-  });
+  await expect(getAdminAccess()).resolves.toEqual(["users:read"]);
 });

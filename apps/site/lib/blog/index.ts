@@ -6,9 +6,8 @@ import { parseFrontmatter } from "./frontmatter";
 import { readingTimeMinutes, renderMarkdown } from "./markdown";
 import type { BlogPost } from "./types";
 
-export { authorList, authors } from "./authors";
-export { categories, categoryList } from "./categories";
-export type { BlogAuthor, BlogCategory, BlogPost, TocEntry } from "./types";
+export { categories } from "./categories";
+export type { BlogPost } from "./types";
 export { blogCategoryPath, blogPath } from "./types";
 
 const CONTENT_DIR = path.join(process.cwd(), "content", "blog");
@@ -46,7 +45,7 @@ function readPost(file: string): BlogPost {
   const { data, content } = parseFrontmatter(raw, file);
 
   const authorId = required(data.author, "author", file);
-  const author = authors[authorId];
+  const author = authors.get(authorId);
   if (!author) {
     throw new Error(
       `Blog post ${file} references unknown author "${authorId}". Add it to lib/blog/authors.ts.`,
@@ -54,7 +53,7 @@ function readPost(file: string): BlogPost {
   }
 
   const categorySlug = required(data.category, "category", file);
-  const category = categories[categorySlug];
+  const category = categories.get(categorySlug);
   if (!category) {
     throw new Error(
       `Blog post ${file} references unknown category "${categorySlug}". Add it to lib/blog/categories.ts.`,
@@ -124,7 +123,7 @@ export function getFeaturedPost() {
 /** Categories that actually have posts, so the filter row never dead-ends. */
 export function getUsedCategories() {
   const posts = getPosts();
-  return Object.values(categories).filter((category) =>
+  return [...categories.values()].filter((category) =>
     posts.some((post) => post.category.slug === category.slug),
   );
 }

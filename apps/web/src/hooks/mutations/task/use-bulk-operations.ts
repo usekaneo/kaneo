@@ -1,54 +1,74 @@
+import { invalidateBulkTaskStatus } from "./invalidate-bulk-task-status";
+import { useBulkArchiveTasks } from "./use-bulk-archive-tasks";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { invalidateTaskRelations } from "@/lib/invalidate-task-relations";
 import { invalidateMyWork } from "@/lib/invalidate-my-work";
-import bulkOperation from "@/fetchers/task/bulk-operation";
+import bulkOperation, {
+  type ExpectedColumn,
+} from "@/fetchers/task/bulk-operation";
 import deleteTask from "@/fetchers/task/delete-task";
-import { removeTasksFromRelations } from "./remove-task-from-relations";
+import { BulkDeleteError } from "./bulk-delete-error";
+import { reconcileDeletedTasks } from "./reconcile-deleted-tasks";
+import { WORKSPACE_BOARD_KEY } from "@/lib/workspace-board/update-active-workspace-boards";
 
 export function useBulkOperations() {
   const queryClientRef = useQueryClient();
 
   const invalidateCommon = () => {
     queryClientRef.invalidateQueries({ queryKey: ["tasks"] });
+    queryClientRef.invalidateQueries({ queryKey: WORKSPACE_BOARD_KEY });
     queryClientRef.invalidateQueries({ queryKey: ["projects"] });
     invalidateMyWork(queryClientRef);
   };
 
+  const invalidateLinkedTasks = (
+    _result: unknown,
+    { taskIds }: { taskIds: string[] },
+  ) => {
+    invalidateCommon();
+    void invalidateTaskRelations(queryClientRef, new Set(taskIds));
+  };
+
   const bulkDelete = useMutation({
     mutationFn: async (taskIds: string[]) => {
-      await Promise.all(taskIds.map((id) => deleteTask(id)));
+      const results = await Promise.allSettled(taskIds.map(deleteTask));
+      const deleted = results.flatMap((item) =>
+        item.status === "fulfilled" ? [item.value] : [],
+      );
+      const failure = results.find((item) => item.status === "rejected");
+      if (failure) throw new BulkDeleteError(deleted, failure.reason);
+      return deleted;
     },
-    onSuccess: (_, taskIds) => {
-      removeTasksFromRelations(queryClientRef, taskIds);
-      invalidateCommon();
+    onSettled: (deleted, error) => {
+      const completed =
+        error instanceof BulkDeleteError ? error.deleted : deleted;
+      if (completed) reconcileDeletedTasks(queryClientRef, completed);
     },
   });
 
-  const bulkArchive = useMutation({
-    mutationFn: async (taskIds: string[]) => {
-      await bulkOperation({
-        taskIds,
-        operation: "updateStatus",
-        value: "archived",
-      });
-    },
-    onSuccess: invalidateCommon,
-  });
+  const bulkArchive = useBulkArchiveTasks();
 
   const bulkChangeStatus = useMutation({
-    mutationFn: async ({
+    // Status changes must fail offline instead of running a stale confirmation when connectivity returns.
+    networkMode: "always",
+    mutationFn: ({
       taskIds,
       status,
+      expectedColumn,
     }: {
       taskIds: string[];
       status: string;
+      expectedColumn?: ExpectedColumn;
     }) => {
-      await bulkOperation({
+      return bulkOperation({
         taskIds,
         operation: "updateStatus",
         value: status,
+        ...(expectedColumn && { expectedColumn }),
       });
     },
-    onSuccess: invalidateCommon,
+    onSuccess: (_, { taskIds, expectedColumn }) =>
+      invalidateBulkTaskStatus(queryClientRef, taskIds, expectedColumn),
   });
 
   const bulkAssign = useMutation({
@@ -65,35 +85,7 @@ export function useBulkOperations() {
         value: userId,
       });
     },
-    onSuccess: invalidateCommon,
-  });
-
-  const bulkMoveToBacklog = useMutation({
-    mutationFn: async (taskIds: string[]) => {
-      await bulkOperation({
-        taskIds,
-        operation: "updateStatus",
-        value: "planned",
-      });
-    },
-    onSuccess: invalidateCommon,
-  });
-
-  const bulkMoveToBoard = useMutation({
-    mutationFn: async ({
-      taskIds,
-      status,
-    }: {
-      taskIds: string[];
-      status: string;
-    }) => {
-      await bulkOperation({
-        taskIds,
-        operation: "updateStatus",
-        value: status,
-      });
-    },
-    onSuccess: invalidateCommon,
+    onSuccess: invalidateLinkedTasks,
   });
 
   const bulkPriority = useMutation({
@@ -110,7 +102,7 @@ export function useBulkOperations() {
         value: priority,
       });
     },
-    onSuccess: invalidateCommon,
+    onSuccess: invalidateLinkedTasks,
   });
 
   const bulkAddLabel = useMutation({
@@ -155,9 +147,11 @@ export function useBulkOperations() {
     isDeleting: bulkDelete.isPending,
     bulkArchive: bulkArchive.mutateAsync,
     bulkChangeStatus: bulkChangeStatus.mutateAsync,
+    isChangingStatus: bulkChangeStatus.isPending,
     bulkAssign: bulkAssign.mutateAsync,
-    bulkMoveToBacklog: bulkMoveToBacklog.mutateAsync,
-    bulkMoveToBoard: bulkMoveToBoard.mutateAsync,
+    bulkMoveToBacklog: (taskIds: string[]) =>
+      bulkChangeStatus.mutateAsync({ taskIds, status: "planned" }),
+    bulkMoveToBoard: bulkChangeStatus.mutateAsync,
     bulkPriority: bulkPriority.mutateAsync,
     bulkAddLabel: bulkAddLabel.mutateAsync,
     bulkDueDate: bulkDueDate.mutateAsync,

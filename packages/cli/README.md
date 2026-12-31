@@ -98,6 +98,7 @@ Credentials are resolved in this order: `--token`, then `KANEO_API_KEY`, then th
 | `kaneo member list`, `invite`, `role`, `remove` | Manage workspace members |
 | `kaneo invitation list`, `pending`, `accept`, `decline`, `cancel` | Manage invitations you sent or received |
 | `kaneo notification list`, `read` | Read your notifications (also `kaneo inbox`) |
+| `kaneo plugin list`, `add`, `check`, `purge` | List a server's plugins, add one to a self-hosted instance's config, run the plugin startup checks, and delete a removed plugin's data |
 | `kaneo search` | Search tasks, projects and comments |
 | `kaneo link`, `unlink` | Save or remove the workspace and project for a repository |
 | `kaneo context` | Show the settings in use and where each came from |
@@ -169,6 +170,14 @@ node packages/cli/dist/kaneo.mjs --help
 pnpm --filter @kaneo/cli test
 pnpm --filter @kaneo/cli typecheck
 ```
+
+`pnpm --filter @kaneo/cli dev <command>` reads `KANEO_API_URL` from the same dotenv files as the API. The search starts in `apps/api` and walks up to the nearest directory with a matching file. In development, it checks `.env.development.local`, `.env.local`, `.env.development`, then `.env` and uses the first match. If you set `NODE_ENV`, its value replaces `development` in those filenames.
+
+The development URL comes from the dotenv files. Exported variables referenced in that URL, such as `$DEV_PORT`, take precedence over their file values. The installed CLI’s endpoint, profile, credentials, config path, workspace and project overrides are ignored.
+
+The CLI uses `.env.defaults` for missing values and falls back to `http://localhost:1337` if the URL is unset. Start the API first, then sign in with `pnpm --filter @kaneo/cli dev login`.
+
+Each development server has its own login, timer and repository link under `packages/cli/.kaneo-dev/`. Source runs ignore the installed CLI profile, API key and repository link.
 
 The CLI is written with [Effect](https://effect.website) 4 (`effect/cli`, `effect/http`, `effect/schema`) and bundled into one file with no runtime dependencies, so `kaneo --version` starts in about 50 ms. Commands are `Effect.fn` functions, failures are tagged errors mapped in one place (`src/errors/describe.ts`), and the API client, config store and terminal are services that tests replace with layers.
 

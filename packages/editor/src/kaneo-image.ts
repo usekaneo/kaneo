@@ -27,13 +27,9 @@ export const KaneoImage = Image.extend({
     };
   },
 
-  renderMarkdown(
-    node: {
-      attrs?: { src?: string; alt?: string; title?: string; width?: number };
-    },
-    _helpers: unknown,
-    _context: unknown,
-  ) {
+  renderMarkdown(node: {
+    attrs?: { src?: string; alt?: string; title?: string; width?: number };
+  }) {
     const src = String(node.attrs?.src || "");
     const alt = String(node.attrs?.alt || "");
     const title = String(node.attrs?.title || "");

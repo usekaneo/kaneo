@@ -1,5 +1,5 @@
 import { Effect, Option } from "effect";
-import { Argument, Command, Flag, Prompt } from "effect/cli";
+import { Argument, Command, Flag } from "effect/cli";
 import {
   type WorkspaceJson,
   renderWorkspaceChange,
@@ -13,39 +13,13 @@ import {
   isWorkspaceSlugFree,
   listOrganizations,
 } from "../../api/workspace-admin.js";
-import { Cancelled, InvalidArgument } from "../../errors/errors.js";
+import { InvalidArgument } from "../../errors/errors.js";
 import { emit } from "../../output/emit.js";
-import { Output } from "../../output/output.js";
 import { withSpinner } from "../../output/spinner.js";
-import { promptTheme } from "../../prompts/prompt-theme.js";
+import { createName } from "../../prompts/create-name.js";
 import { ApiLayer } from "../api-layer.js";
 
 const SLUG_ATTEMPTS = 5;
-
-const resolveName = Effect.fnUntraced(function* (name: Option.Option<string>) {
-  const output = yield* Output;
-  const given = name.pipe(
-    Option.map((value) => value.trim()),
-    Option.filter((value) => value !== ""),
-  );
-  if (Option.isSome(given)) return given.value;
-  if (output.interactive) {
-    return yield* Prompt.run(
-      Prompt.String({
-        message: "Workspace name",
-        validate: (value) =>
-          value.trim() === ""
-            ? Effect.fail("Enter a name")
-            : Effect.succeed(value.trim()),
-        theme: promptTheme(output.ui),
-      }),
-    ).pipe(Effect.catchTag("QuitError", () => Effect.fail(new Cancelled())));
-  }
-  return yield* new InvalidArgument({
-    message: "A workspace name is required.",
-    hint: 'Pass it as the first argument, for example kaneo workspace create "Acme Studio".',
-  });
-});
 
 const chooseSlug = Effect.fnUntraced(function* (
   name: string,
@@ -80,12 +54,12 @@ const chooseSlug = Effect.fnUntraced(function* (
   });
 });
 
-export const runWorkspaceCreate = Effect.fn("command.workspace.create")(
+const runWorkspaceCreate = Effect.fn("command.workspace.create")(
   function* (options: {
     readonly name: Option.Option<string>;
     readonly slug: Option.Option<string>;
   }) {
-    const name = yield* resolveName(options.name);
+    const name = yield* createName("workspace", options.name);
     const slug = yield* chooseSlug(name, options.slug);
     const created = yield* withSpinner(`Creating ${name}`)(
       createOrganization({ name, slug }),
@@ -122,7 +96,7 @@ export const workspaceCreate = Command.make(
       Flag.optional,
     ),
   },
-  (options) => runWorkspaceCreate(options),
+  runWorkspaceCreate,
 ).pipe(
   Command.withDescription("Create a workspace and become its owner"),
   Command.provide(ApiLayer),

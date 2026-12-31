@@ -4,7 +4,7 @@ import { userAvatarTable } from "../../database/schema";
 import type { DbOrTx } from "../../project-access/db-or-tx";
 import { buildAvatarUrl, decodeAvatarUpload } from "../avatar";
 
-export async function saveAvatar(
+export default async function saveAvatar(
   {
     userId,
     contentType,
@@ -44,5 +44,3 @@ export async function saveAvatar(
 
   return { id: saved.id, url: buildAvatarUrl(saved.id), size: bytes.length };
 }
-
-export default saveAvatar;

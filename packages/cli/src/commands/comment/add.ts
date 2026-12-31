@@ -1,29 +1,6 @@
-import { Effect, Option } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
-import { readCommentInput } from "../../comments/read-comment-input.js";
 import { ApiLayer } from "../api-layer.js";
 import { runTaskComment } from "../task/comment.js";
-
-export const runCommentAdd = Effect.fn("command.comment.add")(
-  function* (options: {
-    readonly task: string;
-    readonly text: ReadonlyArray<string>;
-    readonly file: Option.Option<string>;
-  }) {
-    const content = yield* readCommentInput({
-      words: options.text,
-      file: options.file,
-      command: `kaneo comment add ${options.task}`,
-    });
-    yield* runTaskComment({
-      task: options.task,
-      text: Option.match(content, {
-        onNone: () => [],
-        onSome: (value) => [value],
-      }),
-    });
-  },
-);
 
 export const commentAdd = Command.make(
   "add",
@@ -43,7 +20,7 @@ export const commentAdd = Command.make(
       Flag.optional,
     ),
   },
-  (options) => runCommentAdd(options),
+  runTaskComment,
 ).pipe(
   Command.withDescription("Add a comment to a task"),
   Command.provide(ApiLayer),

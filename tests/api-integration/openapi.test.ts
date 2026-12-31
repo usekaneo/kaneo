@@ -150,19 +150,7 @@ describe("Kaneo API OpenAPI spec", () => {
     });
   });
 
-  it("documents a 401 on every operation that requires auth", () => {
-    const missing: string[] = [];
-    for (const [method, path, operation] of operations(spec)) {
-      const isPublic =
-        Array.isArray(operation.security) && operation.security.length === 0;
-      if (isPublic) continue;
-      if (!operation.responses["401"])
-        missing.push(`${method.toUpperCase()} ${path}`);
-    }
-    expect(missing).toEqual([]);
-  });
-
-  it("documents the API key rate limit on every operation that requires auth", () => {
+  it("documents 401 and the API key rate limit on every protected operation", () => {
     expect(
       Object.keys(
         spec.components.responses.ApiKeyRateLimited?.headers ?? {},
@@ -178,15 +166,16 @@ describe("Kaneo API OpenAPI spec", () => {
         schema: { $ref: "#/components/schemas/ApiError" },
       },
     });
-    const missing: string[] = [];
     for (const [method, path, operation] of operations(spec)) {
-      const isPublic =
-        Array.isArray(operation.security) && operation.security.length === 0;
-      if (isPublic) continue;
-      if (!operation.responses["429"])
-        missing.push(`${method.toUpperCase()} ${path}`);
+      if (operation.security?.length === 0) continue;
+      expect(
+        operation.responses,
+        `${method.toUpperCase()} ${path}`,
+      ).toMatchObject({
+        "401": expect.anything(),
+        "429": expect.anything(),
+      });
     }
-    expect(missing).toEqual([]);
     expect(spec.paths["/project"]?.get?.responses["429"]).toEqual({
       $ref: "#/components/responses/ApiKeyRateLimited",
     });

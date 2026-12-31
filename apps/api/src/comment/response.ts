@@ -1,6 +1,6 @@
 import { responseTimestamp, z } from "../openapi";
 
-export const commentSchema = z
+const commentSchema = z
   .object({
     id: z.string(),
     taskId: z.string(),

@@ -5,26 +5,37 @@ import {
   KaneoTaskItem,
 } from "@kaneo/editor";
 
+import { instanceAssetUrl } from "@/lib/instance-asset";
+import type { createEditorImages } from "./editor-images";
+
 function resolve(serverUrl: string, src: string): string {
   if (!src || /^(https?:|data:|blob:)/i.test(src)) return src;
   return `${serverUrl.replace(/\/+$/, "")}/${src.replace(/^\/+/, "")}`;
 }
 
-function chip(label: string): HTMLSpanElement {
-  const dom = document.createElement("span");
+function chip(label: string, href?: string | null) {
+  const dom = document.createElement(href ? "a" : "span");
+  if (href) dom.setAttribute("href", href);
   dom.className = "kaneo-chip";
   dom.contentEditable = "false";
   dom.textContent = label;
   return dom;
 }
 
-export function domNodeViews(serverUrl: string, attachmentLabel: string) {
+export function domNodeViews(
+  serverUrl: string,
+  attachmentLabel: string,
+  loadImage: (uri: string, id: string) => Promise<string | null>,
+  images: ReturnType<typeof createEditorImages>,
+) {
   return {
     attachmentCard: AttachmentCard.extend({
       addNodeView() {
-        return ({ node }) => ({
-          dom: chip(String(node.attrs.filename || attachmentLabel)),
-        });
+        return ({ node }) => {
+          const label = String(node.attrs.filename || attachmentLabel);
+          const url = resolve(serverUrl, String(node.attrs.url ?? ""));
+          return { dom: chip(label, instanceAssetUrl(url, serverUrl)) };
+        };
       },
     }),
     kaneoIssueLink: KaneoIssueLink.extend({
@@ -80,10 +91,19 @@ export function domNodeViews(serverUrl: string, attachmentLabel: string) {
       addNodeView() {
         return ({ node }) => {
           const dom = document.createElement("img");
-          dom.src = resolve(serverUrl, String(node.attrs.src ?? ""));
+          const src = resolve(serverUrl, String(node.attrs.src ?? ""));
           dom.alt = String(node.attrs.alt ?? "");
           dom.loading = "lazy";
-          return { dom };
+          if (!instanceAssetUrl(src, serverUrl)) {
+            dom.src = src;
+            return { dom };
+          }
+          return {
+            dom,
+            destroy: images.observe(dom, (id) => loadImage(src, id)),
+            // Rendering a temporary data URL must not alter the saved source.
+            ignoreMutation: (mutation) => mutation.type === "attributes",
+          };
         };
       },
     }),

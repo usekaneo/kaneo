@@ -1,4 +1,5 @@
-import { isSmtpConfigured, sendTrialReminderEmail } from "@kaneo/email";
+import { setTimeout as sleep } from "node:timers/promises";
+import { sendTrialReminderEmail } from "@kaneo/email";
 import { and, asc, eq, gt, isNotNull, isNull, lte } from "drizzle-orm";
 import { isBillingEnabled, trialDays } from "../billing/config";
 import db from "../database";
@@ -9,6 +10,7 @@ import {
   workspaceTable,
   workspaceUserTable,
 } from "../database/schema";
+import { isEmailConfigured } from "../instance-email/is-email-configured";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -24,10 +26,6 @@ function maxPerRun() {
     10,
   );
   return Number.isNaN(parsed) || parsed <= 0 ? DEFAULT_MAX_PER_RUN : parsed;
-}
-
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 type ReminderType = "trial_ending" | "trial_expired";
@@ -125,23 +123,24 @@ async function getWorkspacesNeedingReminder(
 }
 
 export async function checkTrialReminders(): Promise<{ degraded: boolean }> {
-  if (!isBillingEnabled() || !isSmtpConfigured()) {
+  if (!isBillingEnabled() || !(await isEmailConfigured())) {
     return { degraded: false };
   }
 
   const now = new Date();
   const limit = maxPerRun();
+  let attempts = 0;
   let sent = 0;
   let degraded = false;
 
   for (const reminder of REMINDERS) {
-    if (sent >= limit) break;
+    if (attempts >= limit) break;
     let rows: Awaited<ReturnType<typeof getWorkspacesNeedingReminder>>;
     try {
       rows = await getWorkspacesNeedingReminder(
         reminder.type,
         now,
-        limit - sent,
+        limit - attempts,
       );
     } catch (error) {
       console.error(`Failed to query ${reminder.type} reminders`, error);
@@ -181,22 +180,29 @@ export async function checkTrialReminders(): Promise<{ degraded: boolean }> {
         Math.ceil((row.trialEndsAt.getTime() - now.getTime()) / DAY_MS),
       );
 
-      if (sent > 0) {
+      if (attempts > 0) {
         await sleep(SEND_SPACING_MS);
       }
 
-      await sendTrialReminderEmail(
-        row.email,
-        reminder.subject(row.workspaceName),
-        {
-          workspaceName: row.workspaceName,
-          daysLeft,
-          billingUrl: `${clientUrl()}/dashboard/settings/workspace/billing`,
-          trialDays: trialDays(),
-          endsAt: row.trialEndsAt,
-        },
-      );
-      sent++;
+      attempts++;
+      try {
+        const result = await sendTrialReminderEmail(
+          row.email,
+          reminder.subject(row.workspaceName),
+          {
+            workspaceName: row.workspaceName,
+            daysLeft,
+            billingUrl: `${clientUrl()}/dashboard/settings/workspace/billing`,
+            trialDays: trialDays(),
+            endsAt: row.trialEndsAt,
+          },
+        );
+        if (result.success) sent++;
+        else degraded = true;
+      } catch {
+        // Keep the claim even if SMTP failed after accepting the message.
+        degraded = true;
+      }
     }
   }
 

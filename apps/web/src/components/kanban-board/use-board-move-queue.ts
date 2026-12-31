@@ -4,6 +4,10 @@ export type BoardMove = {
   activeId: string;
   overId: string;
   insertAfterTarget?: boolean;
+  // A vertical shortcut must never become a status change after a refresh.
+  expectedGroupId?: string;
+  // A queued card target may move or its column may be replaced during refresh.
+  expectedColumns?: { source: string; destination: string };
 };
 
 export function useBoardMoveQueue({

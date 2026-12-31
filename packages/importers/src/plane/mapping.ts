@@ -1,4 +1,5 @@
-import { toIsoDate } from "../markdown.js";
+import { toIsoDate } from "../dates.js";
+import { mapDueDate } from "../map-due-date.js";
 import type {
   ImportedColumn,
   ImportedComment,
@@ -20,7 +21,7 @@ import type {
 } from "./client.js";
 import { createHtmlToMarkdown, type HtmlToMarkdown } from "./html.js";
 
-export const STATE_GROUP_ORDER = [
+const STATE_GROUP_ORDER = [
   "triage",
   "backlog",
   "unstarted",
@@ -29,11 +30,11 @@ export const STATE_GROUP_ORDER = [
   "cancelled",
 ];
 
-export const FINAL_STATE_GROUPS = new Set(["completed", "cancelled"]);
+const FINAL_STATE_GROUPS = new Set(["completed", "cancelled"]);
 
-export const FALLBACK_LABEL_COLOR = "#6b7280";
+const FALLBACK_LABEL_COLOR = "#6b7280";
 
-export const MEMBERS_WARNING =
+const MEMBERS_WARNING =
   "Plane did not share the project member list with this token, so some assignee emails may be missing.";
 
 const PRIORITIES: Record<string, ImportedPriority> = {
@@ -53,7 +54,7 @@ export type PlaneProjectData = {
   comments: Map<string, PlaneComment[]>;
 };
 
-export function orderStates(states: PlaneState[]): PlaneState[] {
+function orderStates(states: PlaneState[]): PlaneState[] {
   return [...states].sort(
     (a, b) =>
       groupRank(a.group) - groupRank(b.group) ||
@@ -90,7 +91,7 @@ export function toHexColor(value: string | null | undefined): string {
   return FALLBACK_LABEL_COLOR;
 }
 
-export function toPlaneUser(member: PlaneMember): PlaneUser {
+function toPlaneUser(member: PlaneMember): PlaneUser {
   return member.member && typeof member.member === "object"
     ? member.member
     : member;
@@ -110,7 +111,7 @@ export function uniqueById<T extends { id: string }>(items: T[]): T[] {
   return [...new Map(items.map((item) => [item.id, item])).values()];
 }
 
-export function sortWorkItems(
+function sortWorkItems(
   items: PlaneWorkItem[],
   columns: ImportedColumn[],
 ): PlaneWorkItem[] {
@@ -159,7 +160,6 @@ export function mapPlaneProject(data: PlaneProjectData): ImportedProject {
     for (const id of labelKeys) usedLabelIds.add(id);
 
     const startDate = toIsoDate(item.start_date);
-    const dueDate = toIsoDate(item.target_date);
     const createdAt = toIsoDate(item.created_at);
 
     return {
@@ -173,7 +173,7 @@ export function mapPlaneProject(data: PlaneProjectData): ImportedProject {
       description: toMarkdown(item.description_html),
       priority: mapPriority(item.priority),
       ...(startDate ? { startDate } : {}),
-      ...(dueDate ? { dueDate } : {}),
+      ...mapDueDate(item.target_date),
       ...(createdAt ? { createdAt } : {}),
       ...(assignee ? { assignee } : {}),
       labelKeys,

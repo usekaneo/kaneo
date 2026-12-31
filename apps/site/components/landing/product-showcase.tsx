@@ -1,13 +1,7 @@
 "use client";
 
-import {
-  CalendarDays,
-  CalendarRange,
-  ListTodo,
-  Pause,
-  Play,
-  SquareKanban,
-} from "lucide-react";
+import { Pause, Play } from "lucide-react";
+import { projectViews } from "./app-preview/project-views";
 import Image from "next/image";
 import {
   type CSSProperties,
@@ -22,19 +16,7 @@ import {
   type PreviewMode,
 } from "@/components/landing/app-preview";
 import { landing } from "@/lib/landing";
-import messages from "../../../../i18n/en-US.json";
 import styles from "./product-showcase.module.css";
-
-const scenes = [
-  { mode: "board", icon: SquareKanban, label: landing.showcase.board },
-  { mode: "list", icon: ListTodo, label: landing.showcase.list },
-  {
-    mode: "calendar",
-    icon: CalendarRange,
-    label: messages.tasks.calendar.title,
-  },
-  { mode: "gantt", icon: CalendarDays, label: landing.showcase.gantt },
-] satisfies { mode: PreviewMode; icon: typeof SquareKanban; label: string }[];
 
 const tourTargets = [
   "drag-forward",
@@ -360,7 +342,7 @@ export function ProductShowcase() {
         className={styles.controls}
         aria-label={landing.showcase.controls}
       >
-        {scenes.map(({ mode, icon: Icon, label }) => (
+        {projectViews.map(({ mode, icon: Icon, label }) => (
           <button
             key={mode}
             type="button"

@@ -8,31 +8,9 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/cn";
 import { i18n } from "@/lib/i18n";
 
-const DialogCreateHandle = DialogPrimitive.createHandle;
-
 const Dialog = DialogPrimitive.Root;
 
 const DialogPortal = DialogPrimitive.Portal;
-
-function DialogTrigger({
-  asChild = false,
-  children,
-  render,
-  ...props
-}: DialogPrimitive.Trigger.Props & { asChild?: boolean }) {
-  const resolvedRender =
-    asChild && React.isValidElement(children) ? children : render;
-
-  return (
-    <DialogPrimitive.Trigger
-      data-slot="dialog-trigger"
-      render={resolvedRender}
-      {...props}
-    >
-      {asChild ? undefined : children}
-    </DialogPrimitive.Trigger>
-  );
-}
 
 function DialogClose({
   asChild = false,
@@ -235,18 +213,12 @@ function DialogPanel({
 
 export {
   Dialog,
-  DialogBackdrop,
-  DialogBackdrop as DialogOverlay,
   DialogClose,
-  DialogCreateHandle,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogPanel,
   DialogPopup,
   DialogPopup as DialogContent,
-  DialogPortal,
   DialogTitle,
-  DialogTrigger,
-  DialogViewport,
 };

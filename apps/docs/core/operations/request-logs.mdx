@@ -1,0 +1,76 @@
+---
+title: "Request logs and secrets"
+description: "Keep session tokens, API keys, and reset links out of your reverse proxy logs."
+---
+
+Request logs help you debug a deployment, but a reverse proxy can also record secrets that pass through it. Anyone who can read those logs could then use them.
+
+The bundled Kaneo image does not log successful requests. The separate web image logs paths without query strings. Your own reverse proxy follows its own settings, so check it before you turn logging on.
+
+## What can end up in a log
+
+| Where | What it contains | Risk |
+| --- | --- | --- |
+| `Set-Auth-Token` response header | The session token from a sign-in | Works as a login until the session ends |
+| `X-Api-Key` request header | A Kaneo API key | Works until you revoke the key |
+| `X-Gitlab-Token` request header | The secret of a GitLab webhook | Lets someone send forged webhooks |
+| `/api/auth/reset-password/<token>` and `?token=` | Password reset and sign-in links | Works once, until it is used or expires |
+| Query strings, `Referer`, and `Location` | Tokens and email addresses | Repeats the values above |
+
+## Caddy
+
+Caddy does not log requests unless you add a `log` directive. When you do, it hides `Cookie`, `Set-Cookie`, `Authorization`, and `Proxy-Authorization`, but not the values listed above.
+
+Use this `log` block inside your site block:
+
+```caddyfile
+log {
+	output stderr
+	format filter {
+		wrap json
+		fields {
+			resp_headers>Set-Auth-Token delete
+			resp_headers>Location delete
+			request>headers>Referer delete
+			request>headers>X-Api-Key delete
+			request>headers>X-Gitlab-Token delete
+			request>uri regexp `(/reset-password/)[^/?]+(?:\?.*)?|(\?).*` "${1}${2}REDACTED"
+		}
+	}
+}
+```
+
+## Nginx
+
+Nginx logs the full request URL and `Referer` by default. It does not log other headers unless your log format names them.
+
+Put this in the `http` context, outside the `server` blocks:
+
+```nginx
+map $request_uri $kaneo_log_path {
+    "~^(?<kaneo_reset>[^?]*/reset-password/)[^/?]+" "${kaneo_reset}REDACTED";
+    "~^(?<kaneo_path>[^?]*)" $kaneo_path;
+}
+
+log_format kaneo '$remote_addr - $remote_user [$time_local] '
+                 '"$request_method $kaneo_log_path $server_protocol" '
+                 '$status $body_bytes_sent "$http_user_agent"';
+```
+
+Then use it in the Kaneo `server` block, and in the block that redirects HTTP to HTTPS:
+
+```nginx
+access_log /var/log/nginx/kaneo.log kaneo;
+```
+
+Nginx also writes the full request line to its error log when a request fails, for example while Kaneo restarts. The log format cannot change that, so restrict who can read the error log.
+
+## Check your logs
+
+Open `https://kaneo.example.com/auth/sign-in?token=log-check`, then search the log for `log-check`. It should not appear.
+
+## If secrets were already logged
+
+1. Delete or restrict the old logs, including copies in a log service or backup.
+2. Revoke affected sessions and API keys. An administrator can do this for each user under **Settings > Administration > Users**, in **Sessions & API keys**.
+3. For an affected GitLab webhook, disconnect GitLab in the project settings and connect it again. Then copy the new webhook secret to GitLab. Saving the existing connection again keeps the old secret.

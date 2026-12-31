@@ -6,10 +6,7 @@ import useUpdateProject from "@/hooks/mutations/project/use-update-project";
 import { toast } from "@/lib/toast";
 import type { Project } from "@/types/project";
 
-export function useToggleProjectPublic(
-  project: Project | undefined,
-  workspaceId: string | undefined,
-) {
+export function useToggleProjectPublic(project: Project | undefined) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { mutateAsync: updateProject } = useUpdateProject();
@@ -28,13 +25,7 @@ export function useToggleProjectPublic(
         icon: project.icon || "Layout",
         isPublic: !project.isPublic,
       });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["projects"] }),
-        queryClient.invalidateQueries({ queryKey: ["projects", workspaceId] }),
-        queryClient.invalidateQueries({
-          queryKey: ["projects", workspaceId, project.id],
-        }),
-      ]);
+      await queryClient.invalidateQueries({ queryKey: ["projects"] });
       toast.success(t("settings:projectVisibility.toastUpdated"), {
         icon: GlobeIcon,
       });
@@ -47,5 +38,5 @@ export function useToggleProjectPublic(
     } finally {
       savingRef.current = false;
     }
-  }, [project, updateProject, queryClient, workspaceId, t]);
+  }, [project, updateProject, queryClient, t]);
 }

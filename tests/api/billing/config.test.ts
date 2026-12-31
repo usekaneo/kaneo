@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import {
   foundingCutoff,
   isBillingEnabled,
@@ -7,61 +14,42 @@ import {
   trialDays,
 } from "../../../apps/api/src/billing/config";
 
-const KEYS = [
-  "KANEO_CLOUD",
-  "CREEM_API_KEY",
-  "CREEM_WEBHOOK_SECRET",
-  "CREEM_PRODUCT_PERSONAL_MONTHLY",
-  "CREEM_PRODUCT_PERSONAL_ANNUAL",
-  "CREEM_PRODUCT_TEAM_MONTHLY",
-  "CREEM_PRODUCT_TEAM_ANNUAL",
-  "BILLING_TRIAL_DAYS",
-  "BILLING_FOUNDING_CUTOFF",
-];
-
-let saved: Record<string, string | undefined>;
-
 beforeEach(() => {
-  saved = {};
-  for (const key of KEYS) {
-    saved[key] = process.env[key];
-    delete process.env[key];
+  for (const key of [
+    "KANEO_CLOUD",
+    "CREEM_API_KEY_FILE",
+    "CREEM_WEBHOOK_SECRET_FILE",
+    "CREEM_PRODUCT_PERSONAL_MONTHLY",
+    "CREEM_PRODUCT_PERSONAL_ANNUAL",
+    "CREEM_PRODUCT_TEAM_MONTHLY",
+    "CREEM_PRODUCT_TEAM_ANNUAL",
+    "BILLING_TRIAL_DAYS",
+    "BILLING_FOUNDING_CUTOFF",
+  ]) {
+    vi.stubEnv(key, undefined);
   }
 });
 
 afterEach(() => {
-  for (const key of KEYS) {
-    if (saved[key] === undefined) {
-      delete process.env[key];
-    } else {
-      process.env[key] = saved[key];
-    }
-  }
+  vi.unstubAllEnvs();
 });
 
 describe("billing config", () => {
-  it("is disabled unless cloud + both keys are set", () => {
+  it("requires cloud mode and both billing credentials", () => {
+    vi.stubEnv("CREEM_API_KEY", "key");
+    vi.stubEnv("CREEM_WEBHOOK_SECRET", "secret");
     expect(isBillingEnabled()).toBe(false);
 
-    process.env.KANEO_CLOUD = "true";
-    expect(isBillingEnabled()).toBe(false);
-
-    process.env.CREEM_API_KEY = "key";
-    expect(isBillingEnabled()).toBe(false);
-
-    process.env.CREEM_WEBHOOK_SECRET = "secret";
+    vi.stubEnv("KANEO_CLOUD", "true");
     expect(isBillingEnabled()).toBe(true);
-  });
 
-  it("stays disabled for self-hosted even with keys present", () => {
-    process.env.CREEM_API_KEY = "key";
-    process.env.CREEM_WEBHOOK_SECRET = "secret";
+    vi.stubEnv("CREEM_WEBHOOK_SECRET", undefined);
     expect(isBillingEnabled()).toBe(false);
   });
 
   it("maps plan+interval to product id and back", () => {
-    process.env.CREEM_PRODUCT_PERSONAL_MONTHLY = "prod_pm";
-    process.env.CREEM_PRODUCT_TEAM_ANNUAL = "prod_ta";
+    vi.stubEnv("CREEM_PRODUCT_PERSONAL_MONTHLY", "prod_pm");
+    vi.stubEnv("CREEM_PRODUCT_TEAM_ANNUAL", "prod_ta");
 
     expect(productIdFor("personal", "monthly")).toBe("prod_pm");
     expect(productIdFor("team", "annual")).toBe("prod_ta");
@@ -80,17 +68,17 @@ describe("billing config", () => {
 
   it("defaults trial to 14 days and reads override", () => {
     expect(trialDays()).toBe(14);
-    process.env.BILLING_TRIAL_DAYS = "30";
+    vi.stubEnv("BILLING_TRIAL_DAYS", "30");
     expect(trialDays()).toBe(30);
-    process.env.BILLING_TRIAL_DAYS = "not-a-number";
+    vi.stubEnv("BILLING_TRIAL_DAYS", "not-a-number");
     expect(trialDays()).toBe(14);
   });
 
   it("parses the founding cutoff date, null when unset or invalid", () => {
     expect(foundingCutoff()).toBeNull();
-    process.env.BILLING_FOUNDING_CUTOFF = "2026-07-28";
+    vi.stubEnv("BILLING_FOUNDING_CUTOFF", "2026-07-28");
     expect(foundingCutoff()?.getUTCFullYear()).toBe(2026);
-    process.env.BILLING_FOUNDING_CUTOFF = "garbage";
+    vi.stubEnv("BILLING_FOUNDING_CUTOFF", "garbage");
     expect(foundingCutoff()).toBeNull();
   });
 });

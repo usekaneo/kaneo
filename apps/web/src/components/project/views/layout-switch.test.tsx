@@ -1,14 +1,24 @@
+import { defineWeb } from "@kaneo/plugin-sdk/web";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { loadedPluginsFixture } from "@/lib/plugins/runtime/loaded-plugins-fixture";
+import { PluginsContext } from "@/lib/plugins/runtime/plugins-context";
+import type { RuntimePlugin } from "@/lib/plugins/runtime/select-contributions";
 import { LayoutSwitch } from "./layout-switch";
+import type { ProjectRoute, ProjectView } from "./project-views";
 
 const m = vi.hoisted(() => ({
   navigate: vi.fn(),
   setViewMode: vi.fn(),
   setTaskLayout: vi.fn(),
+  projectWorkspaceId: "w",
+  linkedLayout: undefined as "board" | "list" | undefined,
 }));
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => m.navigate }));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => m.navigate,
+  useSearch: () => m.linkedLayout,
+}));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -16,35 +26,64 @@ vi.mock("@/store/user-preferences", () => ({
   useUserPreferencesStore: (selector: (state: typeof m) => unknown) =>
     selector(m),
 }));
+vi.mock("@/hooks/queries/project/use-get-project", () => ({
+  default: () => ({ data: { workspaceId: m.projectWorkspaceId } }),
+}));
+
+const View = () => null;
+
+const plugins = loadedPluginsFixture("w", [
+  {
+    id: "gantt",
+    definition: defineWeb({
+      projectViews: [{ id: "timeline", title: "Timeline", component: View }],
+    }),
+  },
+  {
+    id: "off",
+    enabled: false,
+    definition: defineWeb({
+      projectViews: [{ id: "chart", title: "Chart", component: View }],
+    }),
+  },
+]);
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  m.projectWorkspaceId = "w";
+  m.linkedLayout = undefined;
 });
 
-function renderSwitch() {
+function renderSwitch(
+  current: { route: ProjectRoute; view: ProjectView } = {
+    route: "board",
+    view: "board",
+  },
+  runtime: RuntimePlugin[] = [],
+) {
   render(
-    <LayoutSwitch
-      workspaceId="w"
-      projectId="p"
-      currentRoute="board"
-      currentView="board"
-    />,
+    <PluginsContext.Provider
+      value={{ workspaceId: "w", plugins: runtime, isPending: false }}
+    >
+      <LayoutSwitch
+        workspaceId="w"
+        projectId="p"
+        currentRoute={current.route}
+        currentView={current.view}
+      />
+    </PluginsContext.Provider>,
   );
 }
 
-it("marks the current layout as pressed", () => {
+it("marks the current layout, switches to list in place and navigates to calendar", () => {
   renderSwitch();
   expect(
     screen.getByRole("button", { name: "tasks:view.board" }),
   ).toHaveAttribute("aria-pressed", "true");
   expect(
-    screen.getByRole("button", { name: "tasks:view.gantt" }),
+    screen.getByRole("button", { name: "tasks:calendar.title" }),
   ).toHaveAttribute("aria-pressed", "false");
-});
-
-it("switches to list in place and navigates to other layouts", () => {
-  renderSwitch();
 
   fireEvent.click(screen.getByRole("button", { name: "tasks:view.list" }));
   expect(m.setViewMode).toHaveBeenCalledWith("list");
@@ -56,4 +95,43 @@ it("switches to list in place and navigates to other layouts", () => {
     to: "/dashboard/workspace/$workspaceId/project/$projectId/calendar",
     params: { workspaceId: "w", projectId: "p" },
   });
+});
+
+it("lists layouts from plugins enabled in the project's workspace", () => {
+  renderSwitch(undefined, plugins);
+
+  expect(screen.queryByRole("button", { name: "Chart" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
+  expect(m.setTaskLayout).toHaveBeenCalledWith("plugin:gantt:timeline");
+  expect(m.navigate).toHaveBeenCalledWith({
+    to: "/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId",
+    params: {
+      workspaceId: "w",
+      projectId: "p",
+      pluginId: "gantt",
+      viewId: "timeline",
+    },
+  });
+});
+
+it("clears the linked layout when manually switching layouts and keeps the open task", () => {
+  m.linkedLayout = "list";
+  renderSwitch({ route: "board", view: "list" });
+  fireEvent.click(screen.getByRole("button", { name: "tasks:view.board" }));
+
+  expect(m.setViewMode).toHaveBeenCalledWith("board");
+  const navigation = m.navigate.mock.lastCall?.[0];
+  expect(navigation).toMatchObject({ replace: true });
+  expect(navigation.search({ taskId: "task-1", layout: "list" })).toEqual({
+    taskId: "task-1",
+    layout: undefined,
+  });
+});
+
+it("hides plugin layouts for a project from another workspace", () => {
+  m.projectWorkspaceId = "other";
+  renderSwitch(undefined, plugins);
+
+  expect(screen.queryByRole("button", { name: "Timeline" })).toBeNull();
 });

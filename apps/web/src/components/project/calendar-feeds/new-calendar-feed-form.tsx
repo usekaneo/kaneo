@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { createCalendarFeed } from "@/fetchers/calendar-feed";
-import useGetLabelsByWorkspace from "@/hooks/queries/label/use-get-labels-by-workspace";
+import { useCalendarLabels } from "./use-calendar-labels";
 import { toast } from "@/lib/toast";
 
 const MAX_FEED_LABELS = 100;
@@ -36,7 +36,7 @@ export function NewCalendarFeedForm({
 }: NewCalendarFeedFormProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const labelsQuery = useGetLabelsByWorkspace(workspaceId);
+  const labelsQuery = useCalendarLabels(projectId, workspaceId);
   const options = getCalendarLabelOptions(labelsQuery.data ?? []);
   const [selected, setSelected] = useState<CalendarLabelOption[]>([]);
   const pickerId = useId();
@@ -52,9 +52,6 @@ export function NewCalendarFeedForm({
       ),
     onSuccess: async () => {
       setSelected([]);
-      await queryClient.invalidateQueries({
-        queryKey: ["labels", workspaceId],
-      });
       await queryClient.invalidateQueries({
         queryKey: calendarFeedsQueryKey(projectId),
       });

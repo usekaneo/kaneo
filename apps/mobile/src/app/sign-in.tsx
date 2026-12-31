@@ -14,7 +14,7 @@ import {
   RotateCcwClock,
   Server,
 } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   KeyboardAvoidingView,
@@ -40,6 +40,7 @@ import type { DeviceCodeResponse, InstanceConfig } from "@/lib/api/types";
 import * as auth from "@/lib/auth";
 import { SelfHostedUnlock } from "@/features/sign-in/self-hosted-unlock";
 import { reachableDeviceLink } from "@/lib/device-link";
+import { isSecureServerUrl } from "@/lib/secure-server-url";
 import { i18n } from "@/lib/i18n";
 import { hasSelfHostedUnlock } from "@/lib/purchases";
 import { usePrefs } from "@/lib/session";
@@ -115,11 +116,11 @@ export default function SignInScreen() {
       setConfig(cfg);
     });
 
-  const probeCloud = () => {
+  const probeCloud = useCallback(() => {
     const apply = (cfg: InstanceConfig) =>
       modeRef.current === "cloud" && setConfig(cfg);
     void auth.probe(CLOUD_URL).then(apply, () => apply({ isCloud: true }));
-  };
+  }, []);
   const changeMode = (next: "cloud" | "self") => {
     modeRef.current = next;
     probeRef.current++;
@@ -132,11 +133,8 @@ export default function SignInScreen() {
   // Kaneo Cloud needs no address; check its sign-in options right away.
   const [initialMode] = useState(mode);
   useEffect(() => {
-    if (initialMode !== "cloud") return;
-    const apply = (cfg: InstanceConfig) =>
-      modeRef.current === "cloud" && setConfig(cfg);
-    void auth.probe(CLOUD_URL).then(apply, () => apply({ isCloud: true }));
-  }, [initialMode]);
+    if (initialMode === "cloud") probeCloud();
+  }, [initialMode, probeCloud]);
 
   const back = () => {
     setError(null);
@@ -217,7 +215,6 @@ export default function SignInScreen() {
           ) : null}
           {step === "otp" && serverUrl ? (
             <OtpStep
-              serverUrl={serverUrl}
               email={otpEmail}
               loading={loading}
               error={error}
@@ -577,7 +574,6 @@ function OtpStep({
   onSend,
   onResend,
 }: {
-  serverUrl: string;
   email: string;
   loading: boolean;
   error: string | null;
@@ -753,6 +749,10 @@ function DeviceStep({
     : undefined;
 
   const openBrowser = async (link: string) => {
+    if (!isSecureServerUrl(link)) {
+      toast.show(t("mobile:errors.httpsRequired"), "error");
+      return;
+    }
     // Tells the approval page to send the user back here when they're done.
     const url = `${link}${link.includes("?") ? "&" : "?"}from=app`;
     try {

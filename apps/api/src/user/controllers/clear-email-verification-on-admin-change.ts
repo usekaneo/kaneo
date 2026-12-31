@@ -6,7 +6,7 @@ type UpdateHookContext = {
   body?: { userId?: unknown };
 };
 
-export async function clearEmailVerificationOnAdminChange(
+export default async function clearEmailVerificationOnAdminChange(
   data: Record<string, unknown>,
   ctx: UpdateHookContext | null | undefined,
 ) {
@@ -33,5 +33,3 @@ export async function clearEmailVerificationOnAdminChange(
   }
   return { data: { ...data, emailVerified: false } };
 }
-
-export default clearEmailVerificationOnAdminChange;

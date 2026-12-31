@@ -9,7 +9,7 @@ import { renderTimeEntries } from "../../time/render-time-entries.js";
 import { toTimeEntryJson } from "../../time/time-entry-json.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runTimeList = Effect.fn("command.time.list")(function* (options: {
+const runTimeList = Effect.fn("command.time.list")(function* (options: {
   readonly task: Option.Option<string>;
 }) {
   const reference = yield* askTask(options.task, "kaneo time list KAN-12");
@@ -46,7 +46,7 @@ export const timeList = Command.make(
       Argument.optional,
     ),
   },
-  (options) => runTimeList(options),
+  runTimeList,
 ).pipe(
   Command.withDescription("List the time logged on a task, with a total"),
   Command.provide(ApiLayer),

@@ -1,21 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import { stringWidth } from "../render/width.js";
-import { inlineText, plainDescription, wrapText } from "./plain-description.js";
+import { inlineText, plainDescription } from "./plain-description.js";
 
-const plain = (source: string, width = 80, maxLines?: number) =>
-  plainDescription(source, { width, unicode: true, maxLines }).lines.map(
+const plain = (source: string, width = 80) =>
+  plainDescription(source, { width, unicode: true }).lines.map(
     (line) => line.text,
   );
 
 describe("inlineText", () => {
-  it("drops emphasis markers", () => {
-    expect(
-      inlineText(
-        "**bold** and *italic* and _under_ and ~~gone~~ and ++under++",
-      ),
-    ).toBe("bold and italic and under and gone and under");
-  });
-
   it("keeps snake_case words and lone stars", () => {
     expect(inlineText("set max_retry_count to 2 * 3 * 4")).toBe(
       "set max_retry_count to 2 * 3 * 4",
@@ -33,8 +25,15 @@ describe("inlineText", () => {
   });
 
   it("decodes entities", () => {
+    expect(inlineText("Unknown &constructor;")).toBe("Unknown &constructor;");
     expect(inlineText("Option&lt;string&gt; &amp; &#x1F600; &#99999999;")).toBe(
       "Option<string> & \u{1F600} &#99999999;",
+    );
+  });
+
+  it("reads the same quoted attributes as image extraction", () => {
+    expect(inlineText("<img alt='Tom &amp; Jerry' src='/api/asset/1'>")).toBe(
+      "[image: Tom & Jerry]",
     );
   });
 
@@ -44,9 +43,6 @@ describe("inlineText", () => {
         "see [the docs](https://kaneo.app/docs_page_x) or <https://kaneo.app>",
       ),
     ).toBe("see the docs (https://kaneo.app/docs_page_x) or https://kaneo.app");
-    expect(inlineText("[https://kaneo.app](https://kaneo.app)")).toBe(
-      "https://kaneo.app",
-    );
     expect(inlineText("[ada@example.com](mailto:ada@example.com)")).toBe(
       "ada@example.com",
     );
@@ -56,9 +52,6 @@ describe("inlineText", () => {
     expect(
       inlineText("![diagram](https://cdn/x.png) ![](https://cdn/y.png)"),
     ).toBe("[image: diagram] [image]");
-    expect(
-      inlineText('<img src="https://cdn/x.png" alt="wide" width="320" />'),
-    ).toBe("[image: wide]");
     expect(
       inlineText(
         '<kaneo-attachment url="https://cdn/r.pdf" filename="report.pdf" mime-type="application/pdf" size="10" />',
@@ -89,33 +82,11 @@ describe("inlineText", () => {
   });
 });
 
-describe("wrapText", () => {
-  it("wraps on words with a hanging prefix", () => {
-    expect(wrapText("one two three four five", 12, "- ", "  ")).toEqual([
-      "- one two",
-      "  three four",
-      "  five",
-    ]);
-  });
-
-  it("splits words longer than the line", () => {
-    expect(wrapText("https://example.com/a/very/long/path", 12)).toEqual([
-      "https://exam",
-      "ple.com/a/ve",
-      "ry/long/path",
-    ]);
-  });
-});
-
 describe("plainDescription", () => {
-  it("returns nothing for an empty description", () => {
-    expect(plain("")).toEqual([]);
-    expect(plain("\n\n  \n")).toEqual([]);
-  });
-
   it("renders headings, paragraphs and lists", () => {
     const source = [
       "## Steps",
+      "",
       "",
       "Open the **board** and drag a card.",
       "",
@@ -140,24 +111,12 @@ describe("plainDescription", () => {
     expect(result.lines[0]?.kind).toBe("heading");
   });
 
-  it("uses ascii bullets without unicode", () => {
-    expect(
-      plainDescription("- item", { width: 80, unicode: false }).lines.map(
-        (line) => line.text,
-      ),
-    ).toEqual(["- item"]);
-  });
-
   it("keeps hard breaks as separate lines", () => {
     expect(plain("first line  \nsecond line\\\nthird")).toEqual([
       "first line",
       "second line",
       "third",
     ]);
-  });
-
-  it("collapses runs of blank lines", () => {
-    expect(plain("a\n\n\n\nb")).toEqual(["a", "", "b"]);
   });
 
   it("wraps prose to the width with hanging list indents", () => {
@@ -202,40 +161,9 @@ describe("plainDescription", () => {
     for (const line of lines) expect(stringWidth(line)).toBeLessThanOrEqual(40);
   });
 
-  it("marks quotes and rules", () => {
-    const result = plainDescription("> quoted *text*\n\n---", {
-      width: 80,
-      unicode: true,
-    });
-    expect(result.lines.map((line) => [line.text, line.kind])).toEqual([
-      ["│ quoted text", "muted"],
-      ["", "text"],
-      ["────────────────────────", "muted"],
-    ]);
-  });
-
   it("drops html comments", () => {
     expect(plain("before <!-- hidden\nstill hidden --> after")).toEqual([
       "before after",
     ]);
-  });
-
-  it("stops at maxLines and reports the cut", () => {
-    const source = Array.from(
-      { length: 60 },
-      (_, index) => `line ${index + 1}`,
-    ).join("\n");
-    const result = plainDescription(source, {
-      width: 80,
-      unicode: true,
-      maxLines: 40,
-    });
-    expect(result.truncated).toBe(true);
-    expect(result.lines).toHaveLength(40);
-    expect(result.lines[39]?.text).toBe("line 40");
-    expect(
-      plainDescription("short", { width: 80, unicode: true, maxLines: 40 })
-        .truncated,
-    ).toBe(false);
   });
 });

@@ -153,8 +153,19 @@
 					"orchid": "Ορχιδέα",
 					"sky": "Ουρανός"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "Η επιλεγμένη κατάσταση δεν είναι διαθέσιμη ή έχει αλλάξει. Επιλέξτε ξανά μια κατάσταση.",
+				"retryChangeTitle": "Νέα προσπάθεια για τη δευτερεύουσα εργασία;",
+				"retryChangeDescription": "Η προηγούμενη εργασία μπορεί να έχει ήδη δημιουργηθεί ή να βρίσκεται ακόμη υπό επεξεργασία. Μια νέα προσπάθεια μπορεί να δημιουργήσει διπλότυπο. Ελέγξτε πρώτα τον πίνακα.",
+				"retryChangeConfirm": "???????? ????????????"
 			}
+		},
+		"plugins": {
+			"commandFailed": "Η εντολή του πρόσθετου απέτυχε",
+			"failedToLoad": "Δεν ήταν δυνατή η φόρτωση αυτού του πρόσθετου",
+			"openTaskFailed": "Δεν ήταν δυνατό το άνοιγμα της εργασίας",
+			"unavailable": "Αυτή η προβολή του πρόσθετου δεν είναι διαθέσιμη",
+			"layoutPageTitle": "{{name}} / {{view}}"
 		},
 		"editor": {
 			"link": {
@@ -207,7 +218,9 @@
 				"opening": "Άνοιγμα {{provider}}…",
 				"stuck": "Δεν προχωράει;",
 				"continue": "Συνέχεια στο {{provider}}"
-			}
+			},
+			"useCode": "Email me a code instead",
+			"usePassword": "Use a password instead"
 		},
 		"providers": {
 			"google": "Google",
@@ -671,7 +684,7 @@
 			"toastRuleSavedGeneric": "Ο κανόνας ειδοποιήσεων χώρου εργασίας αποθηκεύτηκε",
 			"toastRuleRemovedGeneric": "Ο κανόνας ειδοποιήσεων χώρου εργασίας αφαιρέθηκε",
 			"eventPreferencesTitle": "Να ειδοποιούμαι για",
-			"eventPreferencesDescription": "Τα δικά σας σχόλια, οι αναφορές και οι αλλαγές κατάστασης δεν σας ειδοποιούν ποτέ.",
+			"eventPreferencesDescription": "Δεν θα λαμβάνετε ειδοποιήσεις για αναθέσεις, σχόλια, αναφορές ή αλλαγές κατάστασης που κάνετε εσείς.",
 			"eventTaskAssignments": "Αναθέσεις",
 			"eventComments": "Σχόλια και αναφορές",
 			"eventCommentsHint": "Νέα σχόλια στις εργασίες σας και όποτε κάποιος σας αναφέρει με @.",
@@ -682,7 +695,7 @@
 			"saveEventPreferences": "Αποθήκευση τύπων ειδοποιήσεων",
 			"channelNotConnected": "Μη συνδεδεμένο",
 			"channelOff": "Ανενεργό",
-			"channelsDescription": "Οι ειδοποιήσεις εμφανίζονται πάντα στο Kaneo. Συνδέστε ένα κανάλι για να τις λαμβάνετε και αλλού.",
+			"channelsDescription": "Για να λαμβάνετε ειδοποιήσεις εκτός Kaneo, συνδέστε ένα κανάλι και ρυθμίστε τους χώρους εργασίας σας παρακάτω.",
 			"channelsTitle": "Κανάλια",
 			"configure": "Ρύθμιση",
 			"configureChannel": "Ρύθμιση {{channel}}",
@@ -726,7 +739,7 @@
 			"stopSending": "Διακοπή αποστολής",
 			"stopSendingDescription": "Οι ειδοποιήσεις από αυτόν τον χώρο εργασίας θα εμφανίζονται μόνο στο Kaneo.",
 			"stopSendingTitle": "Διακοπή αποστολής από το {{workspaceName}};",
-			"workspacesDescription": "Επιλέξτε ποιοι χώροι εργασίας και ποια έργα μπορούν να χρησιμοποιούν τα κανάλια σας.",
+			"workspacesDescription": "Για να λαμβάνετε ειδοποιήσεις εκτός Kaneo, επιλέξτε κανάλια και αποθηκεύστε έναν κανόνα για κάθε χώρο εργασίας.",
 			"workspacesTitle": "Χώροι εργασίας"
 		},
 		"preferencesPage": {
@@ -751,7 +764,6 @@
 			"selectViewMode": "Επιλέξτε τρόπο προβολής",
 			"board": "Πίνακας",
 			"list": "Λίστα",
-			"gantt": "Gantt",
 			"priorityIcons": "Εικονίδια προτεραιότητας",
 			"priorityIconsDescription": "Πώς εμφανίζεται η προτεραιότητα εργασιών σε κάρτες, γραμμές και μενού.",
 			"priorityIconsMarks": "Σήματα",
@@ -925,14 +937,14 @@
 			"moveTargetLabel": "Χώρος εργασίας",
 			"moving": "Γίνεται μετακίνηση...",
 			"tasksTitle": "Εργασίες",
-			"archiveModalConfirm": "Archive project",
-			"archiveModalDescription": "{{name}} disappears from the project list. Its tasks are kept.",
-			"archiveModalTitle": "Archive project?",
-			"archiveProject": "Archive project",
-			"archiveProjectDescription": "Hides {{name}} from the project list. Its tasks are kept.",
-			"archiving": "Archiving...",
-			"toastArchived": "Project archived",
-			"toastArchiveError": "Failed to archive project"
+			"archiveModalConfirm": "Αρχειοθέτηση έργου",
+			"archiveModalDescription": "“{{name}}” — Θα εξαφανιστεί από τη λίστα έργων. Μπορείτε να το επαναφέρετε αργότερα.",
+			"archiveModalTitle": "Αρχειοθέτηση έργου;",
+			"archiveProject": "Αρχειοθέτηση έργου",
+			"archiveProjectDescription": "“{{name}}” — Θα εξαφανιστεί από τη λίστα έργων. Μπορείτε να το επαναφέρετε αργότερα.",
+			"archiving": "Αρχειοθέτηση…",
+			"toastArchived": "Το έργο αρχειοθετήθηκε",
+			"toastArchiveError": "Η αρχειοθέτηση του έργου απέτυχε"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Ενσωματώσεις",
@@ -961,7 +973,10 @@
 			"connect": "Σύνδεση",
 			"configure": "Ρύθμιση",
 			"done": "Τέλος",
-			"turnedOffByAdmin": "Turned off by an administrator"
+			"turnedOffByAdmin": "Turned off by an administrator",
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "Δεν ήταν δυνατή η φόρτωση αυτής της ενσωμάτωσης.",
+			"retry": "Επανάληψη"
 		},
 		"projectVisibility": {
 			"pageTitle": "Ορατότητα έργου",
@@ -1172,7 +1187,9 @@
 			"validation": {
 				"botTokenInvalid": "Εισαγάγετε έγκυρο token bot Telegram",
 				"chatIdRequired": "Το αναγνωριστικό συνομιλίας είναι υποχρεωτικό",
-				"threadIdInvalid": "Εισαγάγετε έγκυρο αναγνωριστικό θέματος"
+				"threadIdInvalid": "Εισαγάγετε έγκυρο αναγνωριστικό θέματος",
+				"botTokenRequiredForServer": "Enter the bot token again to use a different server",
+				"serverUrlInvalid": "Enter a valid server URL, for example https://tg.example.com"
 			},
 			"toast": {
 				"saved": "Η ενσωμάτωση Telegram αποθηκεύτηκε με επιτυχία",
@@ -1187,12 +1204,17 @@
 			"botTokenPlaceholder": "123456789:AAExampleBotToken",
 			"botTokenHint": "Δημιουργήστε bot με το BotFather και επικολλήστε εδώ το token του.",
 			"botTokenHintConfigured": "Τρέχον token: {{token}}",
+			"serverUrlHint": "Optional. Set this if you run your own Bot API server. Leave empty to use api.telegram.org.",
+			"serverUrlLabel": "Bot API server URL",
+			"serverUrlPlaceholder": "https://api.telegram.org",
 			"chatIdLabel": "Αναγνωριστικό συνομιλίας",
 			"chatIdPlaceholder": "-1001234567890 ή @team_updates",
 			"threadIdLabel": "Αναγνωριστικό θέματος",
 			"threadIdPlaceholder": "Για θέματα φόρουμ",
 			"chatLabelLabel": "Όνομα συνομιλίας",
 			"chatLabelPlaceholder": "Ενημερώσεις ομάδας μηχανικών",
+			"disableLinkPreviewLabel": "Απόκρυψη προεπισκόπησης συνδέσμου",
+			"disableLinkPreviewHint": "Οι ειδοποιήσεις Telegram δεν θα εμφανίζουν προεπισκόπηση της σελίδας Kaneo.",
 			"connect": "Σύνδεση Telegram",
 			"botTokenSavedPlaceholder": "Αποθηκεύτηκε. Επικολλήστε νέο token για να το αντικαταστήσετε.",
 			"loadError": "Δεν ήταν δυνατή η φόρτωση των ρυθμίσεων Telegram."
@@ -1246,7 +1268,8 @@
 				"pr_opened": "Άνοιγμα pull request",
 				"pr_merged": "Συγχώνευση pull request",
 				"issue_opened": "Άνοιγμα issue",
-				"issue_closed": "Κλείσιμο issue"
+				"issue_closed": "Κλείσιμο issue",
+				"issue_reopened": "Εκ νέου άνοιγμα issue"
 			},
 			"connectMore": "Συνδέστε {{providers}} στις <link>Ενσωματώσεις</link> για να τα αυτοματοποιήσετε κι αυτά.",
 			"dontMove": "Χωρίς μετακίνηση",
@@ -1463,7 +1486,9 @@
 			"validation": {
 				"nameRequired": "Το όνομα ρόλου είναι υποχρεωτικό",
 				"nameExists": "Υπάρχει ήδη ρόλος με αυτό το όνομα",
-				"permissionRequired": "Πρέπει να επιλεγεί τουλάχιστον ένα δικαίωμα"
+				"permissionRequired": "Πρέπει να επιλεγεί τουλάχιστον ένα δικαίωμα",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "Ο ρόλος δημιουργήθηκε",
@@ -1513,7 +1538,12 @@
 			"rowActions": "Ενέργειες για {{name}}",
 			"sectionDescription": "Η μετονομασία μιας ετικέτας ή η αλλαγή του χρώματός της ενημερώνει κάθε εργασία που τη χρησιμοποιεί.",
 			"sectionTitle": "Ετικέτες χώρου εργασίας",
-			"subtitleWithWorkspace": "Οι ετικέτες είναι κοινές για όλα τα έργα του {{workspaceName}}."
+			"subtitleWithWorkspace": "Οι ετικέτες είναι κοινές για όλα τα έργα του {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"mattermostIntegration": {
 			"connect": "Connect Mattermost",
@@ -1697,7 +1727,7 @@
 				"createdForSso": "User created for single sign-on.",
 				"createdLinkFailed": "User created. Password email failed; retry “Send password reset link”.",
 				"createdLinkSent": "User created. Password link sent to {{email}}.",
-				"createdNoSmtp": "User created. Set SMTP_HOST to send a password link.",
+				"createdNoSmtp": "User created. Set up email to send a password link.",
 				"createError": "Failed to create user",
 				"emailError": "The email could not be sent",
 				"emailVerified": "Email marked as verified",
@@ -1711,7 +1741,7 @@
 				"submit": "Create user",
 				"title": "Create user",
 				"nameRequired": "Enter a name",
-				"hintNoEmail": "Set SMTP_HOST to send password links."
+				"hintNoEmail": "Set up email to send password links."
 			},
 			"details": {
 				"emailStatus": "Email",
@@ -1880,7 +1910,8 @@
 			"revokeConfirm": "Ανάκληση ροής",
 			"revokeConfirmDescription": "Οι εφαρμογές ημερολογίου που χρησιμοποιούν αυτόν τον σύνδεσμο σταματούν να λαμβάνουν ενημερώσεις. Αυτή η ενέργεια δεν μπορεί να αναιρεθεί.",
 			"revokeConfirmTitle": "Ανάκληση αυτής της ροής;",
-			"revoking": "Γίνεται ανάκληση…"
+			"revoking": "Γίνεται ανάκληση…",
+			"projectLabel": "{{name}} (μόνο σε αυτό το έργο)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -1983,6 +2014,43 @@
 				"title": "Ευχαριστούμε για τη συνδρομή σας",
 				"description": "Η πληρωμή ελήφθη. Το πρόγραμμα παρακάτω θα ενημερωθεί μόλις επιβεβαιωθεί."
 			}
+		},
+		"workspacePlugins": {
+			"empty": {
+				"description": "Τα πρόσθετα προστίθενται από τον διαχειριστή της εγκατάστασης στο kaneo.config.ts. Μόλις εγκατασταθεί ένα πρόσθετο, εμφανίζεται εδώ για να το ενεργοποιήσουν οι διαχειριστές του χώρου εργασίας.",
+				"link": "Μάθετε για τα πρόσθετα",
+				"title": "Δεν υπάρχουν εγκατεστημένα πρόσθετα"
+			},
+			"enable": "Ενεργοποίηση {{name}}",
+			"form": {
+				"none": "Κανένα",
+				"save": "Αποθήκευση ρυθμίσεων",
+				"secretCancel": "Ακύρωση",
+				"secretClear": "Εκκαθάριση",
+				"secretConfigured": "Ρυθμισμένο",
+				"secretPlaceholder": "Εισαγάγετε νέα τιμή",
+				"secretReplace": "Αντικατάσταση",
+				"secretUndo": "Αναίρεση",
+				"secretWillClear": "Θα διαγραφεί κατά την αποθήκευση",
+				"selectPlaceholder": "Επιλέξτε τιμή"
+			},
+			"loadError": "Δεν ήταν δυνατή η φόρτωση των πρόσθετων. Ανανεώστε τη σελίδα για να δοκιμάσετε ξανά.",
+			"pageTitle": "Ρυθμίσεις πρόσθετων",
+			"status": {
+				"failed": "Αποτυχία φόρτωσης",
+				"loaded": "Ενεργό",
+				"loading": "Φόρτωση"
+			},
+			"subtitle": "Επιλέξτε ποια εγκατεστημένα πρόσθετα χρησιμοποιεί αυτός ο χώρος εργασίας και ρυθμίστε τα.",
+			"title": "Πρόσθετα",
+			"toast": {
+				"disabled": "Το {{name}} απενεργοποιήθηκε",
+				"enabled": "Το {{name}} ενεργοποιήθηκε",
+				"invalid": "Ορισμένες ρυθμίσεις χρειάζονται προσοχή",
+				"saved": "Οι ρυθμίσεις του πρόσθετου αποθηκεύτηκαν",
+				"updateError": "Δεν ήταν δυνατή η ενημέρωση του πρόσθετου"
+			},
+			"builtIn": "Ενσωματωμένο"
 		},
 		"syncRules": {
 			"addLabel": "Add label",
@@ -2441,7 +2509,6 @@
 			},
 			"optional": "Προαιρετικό",
 			"postWhen": "Δημοσίευση όταν",
-			"retry": "Επανάληψη",
 			"saveChanges": "Αποθήκευση αλλαγών",
 			"savedUrlPlaceholder": "Αποθηκεύτηκε. Επικολλήστε νέο URL για να το αντικαταστήσετε.",
 			"webhookUrlLabel": "URL webhook"
@@ -2469,14 +2536,12 @@
 			"importTitle": "Εισαγωγή ανοιχτών issues",
 			"issuesSection": "Issues",
 			"lastImport": "Τελευταία εισαγωγή: {{imported}} δημιουργήθηκαν, {{updated}} ενημερώθηκαν, {{skipped}} παραλείφθηκαν.",
-			"loadError": "Δεν ήταν δυνατή η φόρτωση αυτής της ενσωμάτωσης.",
 			"pausedHint": "Ο συγχρονισμός είναι σε παύση. Συνδέστε ξανά για να συνεχιστεί.",
 			"projectSection": "Έργο",
 			"reconnect": "Επανασύνδεση",
 			"repositoryPathInvalid": "Εισαγάγετε το αποθετήριο ως owner/name.",
 			"repositoryPathLabel": "Αποθετήριο",
 			"repositorySection": "Αποθετήριο",
-			"retry": "Επανάληψη",
 			"saveToken": "Αποθήκευση token",
 			"showSecret": "Εμφάνιση μυστικού",
 			"signInDescription": "Χρησιμοποιήστε ένα token που μπορεί να διαβάζει το έργο και τα issues του.",
@@ -2529,10 +2594,14 @@
 				"roleDeleted": "Role deleted",
 				"roleUpdated": "Role updated",
 				"instanceSettingsUpdated": "Updated instance settings",
+				"pluginDataPurged": "Διαγράφηκαν τα δεδομένα πρόσθετου",
 				"webhookCreated": "Created webhook",
 				"webhookDeleted": "Deleted webhook",
 				"webhookSecretRotated": "Rotated webhook secret",
-				"webhookUpdated": "Updated webhook"
+				"webhookUpdated": "Updated webhook",
+				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
+				"instanceEmailRemoved": "Removed email settings",
+				"instanceEmailUpdated": "Updated email settings"
 			},
 			"categories": {
 				"all": "All actions",
@@ -2611,7 +2680,7 @@
 			"checkedAt": "Checked {{time}}",
 			"email": {
 				"down": "Can't connect to the mail server ({{code}})",
-				"notConfigured": "Set SMTP_HOST and SMTP_FROM to turn on email.",
+				"notConfigured": "Set up a mail server in Settings to turn on email.",
 				"ok": "Connected to the mail server",
 				"send": "Send test email",
 				"sending": "Sending…",
@@ -2720,8 +2789,8 @@
 			"warnings": {
 				"noSecondAdmin": "Only one administrator has access. Assign a second admin in User management.",
 				"redisUnreachable": "Redis is unavailable. Check the connection.",
-				"registrationWithoutEmail": "Registration is open without email. Configure SMTP or set DISABLE_REGISTRATION=true.",
-				"smtpNotConfigured": "Email is not configured. Set SMTP_HOST and SMTP_FROM.",
+				"registrationWithoutEmail": "Registration is open without email. Set up a mail server or close registration in Settings.",
+				"smtpNotConfigured": "Email is not set up. Add a mail server in Settings.",
 				"smtpUnreachable": "Email is unavailable. Check SMTP settings.",
 				"storageIncomplete": "Storage setup is incomplete. Check S3 settings.",
 				"storageUnreachable": "Storage needs attention. Check S3 access."
@@ -2794,7 +2863,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "Απαιτείται SMTP",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -2845,6 +2914,73 @@
 			"title": "Webhooks",
 			"url": "URL",
 			"save": "Save"
+		},
+		"tangledIntegration": {
+			"active": "Enable this connection",
+			"baseUrl": "Tangled read API origin",
+			"branchPattern": "Branch naming pattern",
+			"connect": "Connect Tangled",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"loadError": "Could not load the Tangled connection.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomes": {
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"taskNotFound": "No task matches the branch name.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+			},
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"repositoryDid": "Repository DID",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"retry": "Retry",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"webhookUrl": "Webhook URL",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
+		"adminEmail": {
+			"codeSignIn": "Sign in with email codes",
+			"codeSignInDescription": "Sends a code by email. People with a password can still use it.",
+			"codeSignInNeedsTest": "Send a test email first",
+			"confirmAction": "It arrived, turn on",
+			"confirmDescription": "People will be asked for a code from their inbox. Anyone without a password can only sign in while email works.",
+			"confirmTitle": "Did the test email arrive?",
+			"edit": "Edit",
+			"fields": {
+				"from": "Sender address",
+				"host": "Host",
+				"password": "Password",
+				"port": "Port",
+				"security": "Security",
+				"username": "Username"
+			},
+			"loadError": "Couldn't load email settings.",
+			"verificationLock": "Απενεργοποιήστε την υποχρεωτική επαλήθευση email πριν αλλάξετε τον διακομιστή αλληλογραφίας.",
+			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
+			"notTested": "Not tested with these settings",
+			"passwordKept": "Saved. Leave empty to keep it",
+			"remove": "Remove",
+			"removeDescription": "Kaneo stops sending email and deletes the saved password. People who never set a password can't sign in until email works again.",
+			"removeTitle": "Remove the mail server?",
+			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
+			"server": "Mail server",
+			"setUp": "Set up",
+			"tested": "Last accepted {{date}}",
+			"title": "Email"
 		}
 	},
 	"navigation": {
@@ -2867,7 +3003,8 @@
 				"navigate": "Πλοήγηση",
 				"open": "Άνοιγμα",
 				"close": "Κλείσιμο"
-			}
+			},
+			"plugins": "Πρόσθετα"
 		},
 		"sidebar": {
 			"projects": "Έργα",
@@ -2878,7 +3015,8 @@
 			"home": "Home",
 			"inbox": "Inbox",
 			"invitePeople": "Invite people",
-			"myTasks": "My tasks"
+			"myTasks": "My tasks",
+			"tasks": "Tasks"
 		},
 		"projectList": {
 			"viewProject": "Προβολή έργου",
@@ -3036,7 +3174,8 @@
 				"editorNumberedList": "Αριθμημένη λίστα",
 				"editorCodeBlock": "Μπλοκ κώδικα",
 				"editorUndo": "Αναίρεση",
-				"editorRedo": "Επανάληψη"
+				"editorRedo": "Επανάληψη",
+				"goToWorkspaceTasks": "Go to workspace tasks"
 			},
 			"title": "Συντομεύσεις πληκτρολογίου",
 			"searchPlaceholder": "Αναζήτηση με ενέργεια ή πλήκτρο",
@@ -3088,7 +3227,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Η εργασία λήγει σύντομα",
-				"content": "Η εργασία {{taskTitle}} λήγει σε {{leadTime}}"
+				"content": "Η εργασία {{taskTitle}} λήγει σε {{leadTime}}",
+				"contentSoon": "Η προθεσμία για την εργασία «{{taskTitle}}» πλησιάζει"
 			},
 			"task_overdue": {
 				"title": "Εκπρόθεσμη εργασία",
@@ -3135,6 +3275,10 @@
 		"clearedDueDate": "αφαίρεσε την ημερομηνία λήξης",
 		"setDueDate": "όρισε ως ημερομηνία λήξης την {{date}}",
 		"changedDueDate": "άλλαξε την ημερομηνία λήξης από {{from}} σε {{to}}",
+		"setCustomField": "όρισε το πεδίο «{{field}}» σε «{{to}}»",
+		"changedCustomField": "άλλαξε το πεδίο «{{field}}» από «{{from}}» σε «{{to}}»",
+		"clearedCustomField": "καθάρισε το πεδίο «{{field}}» (πριν ήταν «{{from}}»)",
+		"updatedCustomField": "ενημέρωσε ένα προσαρμοσμένο πεδίο",
 		"changedTitle": "άλλαξε τον τίτλο από \"{{from}}\" σε \"{{to}}\"",
 		"created": "δημιούργησε αυτή την εργασία",
 		"moved": "μετακίνησε την εργασία από \"{{from}}\" σε \"{{to}}\"",
@@ -3236,7 +3380,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "σχολίασε στο {{forge}}"
+			"commentedOnForge": "σχολίασε στο {{forge}}",
+			"deleted": "Το σχόλιο διαγράφηκε",
+			"deleteDescription": "Αυτό το σχόλιο θα διαγραφεί οριστικά.",
+			"deleteTitle": "Διαγραφή σχολίου;",
+			"failedToDelete": "Αποτυχία διαγραφής σχολίου"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
@@ -3403,7 +3551,12 @@
 				"saved": "Saved",
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
-				"retrySave": "Retry"
+				"retrySave": "Retry",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
+			},
+			"description": {
+				"collapse": "Σύμπτυξη",
+				"showMore": "Περισσότερα"
 			}
 		},
 		"entity": {
@@ -3442,7 +3595,20 @@
 			"deleteAction": "Διαγραφή εργασίας",
 			"completeAria": "Επισήμανση υποεργασίας ως ολοκληρωμένης",
 			"progress": "Ολοκληρώθηκαν {{completed}} από {{total}} υποεργασίες",
-			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask."
+			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
+			"removeChild": "Αποσύνδεση δευτερεύουσας εργασίας {{title}}",
+			"removeParent": "Αποσύνδεση κύριας εργασίας {{title}}",
+			"unlink": "Αποσύνδεση",
+			"unlinkError": "Αποτυχία αποσύνδεσης εργασίας",
+			"addExisting": "Σύνδεση υπάρχουσας δευτερεύουσας εργασίας",
+			"chooseParent": "Σύνδεση κύριας εργασίας",
+			"create": "Δημιουργία δευτερεύουσας εργασίας",
+			"linkError": "Αποτυχία σύνδεσης εργασίας",
+			"loading": "Φόρτωση εργασιών...",
+			"searchError": "Αποτυχία φόρτωσης εργασιών",
+			"searchPlaceholder": "Αναζήτηση εργασιών...",
+			"searchPrompt": "Πληκτρολογήστε για αναζήτηση εργασιών",
+			"parentIndicator": "Δευτερεύουσα εργασία της {{title}}"
 		},
 		"properties": {
 			"title": "Ιδιότητες",
@@ -3544,10 +3710,7 @@
 		"backlog": {
 			"pageTitle": "Backlog του {{name}}",
 			"noTasksToMove": "Δεν υπάρχουν προγραμματισμένες εργασίες για μετακίνηση",
-			"moveAllConfirm": "Να μετακινηθούν και οι {{count}} προγραμματισμένες εργασίες στο Προς υλοποίηση;",
-			"moveAllSuccess": "Μετακινήθηκαν {{count}} εργασίες στο Προς υλοποίηση",
 			"plan": "Προγραμματισμός",
-			"moveAllTooltip": "Μετακίνηση όλων των προγραμματισμένων στο Προς υλοποίηση",
 			"moveAll": "Μετακίνηση όλων",
 			"addTask": "Προσθήκη εργασίας",
 			"sections": {
@@ -3559,7 +3722,12 @@
 				"dueThisWeek": "Λήγει αυτή την εβδομάδα",
 				"dueNextWeek": "Λήγει την επόμενη εβδομάδα",
 				"noDueDate": "Χωρίς ημερομηνία λήξης"
-			}
+			},
+			"moveAllToColumnConfirm": "Να μετακινηθούν όλες οι προγραμματισμένες εργασίες ({{count}}) στη στήλη «{{column}}»;",
+			"moveAllToColumnSuccess": "Οι εργασίες ({{count}}) μετακινήθηκαν στη στήλη «{{column}}»",
+			"moveAllToBoardTooltip": "Μετακίνηση όλων των προγραμματισμένων εργασιών στον πίνακα",
+			"noOpenColumn": "Πριν μετακινήσετε εργασίες, προσθέστε στον πίνακα μια ανοιχτή στήλη με μοναδική κατάσταση.",
+			"moveAllChanged": "Το backlog ή η στήλη προορισμού άλλαξε. Ελέγξτε το backlog και δοκιμάστε ξανά."
 		},
 		"sort": {
 			"direction": "Κατεύθυνση",
@@ -3581,7 +3749,8 @@
 				"priority": "Προτεραιότητα",
 				"assignee": "Ανατεθειμένος",
 				"dueDate": "Ημερομηνία λήξης",
-				"labels": "Ετικέτες"
+				"labels": "Ετικέτες",
+				"project": "Project"
 			},
 			"operators": {
 				"isAnyOf": "είναι ένα από",
@@ -3594,7 +3763,11 @@
 			},
 			"allCustomFieldValues": "All values",
 			"noCustomFieldValues": "No custom field values",
-			"noValuesUsedYet": "No values used yet"
+			"noValuesUsedYet": "No values used yet",
+			"moreMembers_one": "{{count}} more person",
+			"moreMembers_other": "{{count}} more people",
+			"quickFilterLabel": "Filter by assignee",
+			"unassigned": "Unassigned"
 		},
 		"gantt": {
 			"searchPlaceholder": "Αναζήτηση προγραμματισμένων αιτημάτων...",
@@ -3735,6 +3908,8 @@
 			}
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"dayTasksAriaLabel": "Εμφάνιση όλων των εργασιών για {{date}}",
 			"moreTasks": "+{{count}} ακόμη",
 			"nextMonth": "Επόμενος μήνας",
@@ -3887,6 +4062,8 @@
 		},
 		"pageTitle": "Προσκλήσεις",
 		"pendingInvitations": "Εκκρεμείς προσκλήσεις",
+		"accept": "Αποδοχή",
+		"decline": "Απόρριψη",
 		"acceptSubtitle": "Αποδεχτείτε προσκλήσεις για να συμμετάσχετε σε χώρους εργασίας",
 		"noPendingTitle": "Δεν υπάρχουν εκκρεμείς προσκλήσεις",
 		"noPendingDescription": "Δεν έχετε καμία εκκρεμή πρόσκληση για χώρο εργασίας αυτή τη στιγμή.",
@@ -3930,7 +4107,13 @@
 				"noAccessTitle": "You don't have access to this project",
 				"notFoundDescription": "This project doesn't exist or has been deleted.",
 				"notFoundTitle": "Project not found"
-			}
+			},
+			"active": "Ενεργά",
+			"archived": "Αρχειοθετημένα",
+			"noArchived": "Δεν υπάρχουν αρχειοθετημένα έργα",
+			"retry": "Δοκιμή ξανά",
+			"restore": "Επαναφορά έργου",
+			"restored": "Το έργο επαναφέρθηκε"
 		},
 		"search": {
 			"pageTitle": "Αναζήτηση",
@@ -4026,6 +4209,19 @@
 			"manage": "Manage workspaces",
 			"otherWorkspaces": "Go to workspaces",
 			"title": "Workspace archived"
+		},
+		"tasks": {
+			"empty": "No open tasks",
+			"emptyDescription": "Tasks from every project you can see in this workspace show up here.",
+			"emptyFiltered": "No tasks match the current filters.",
+			"loadError": "Tasks couldn't be loaded.",
+			"moveFailed": "The task could not be moved.",
+			"moveNotAvailable": "{{project}} has no \"{{column}}\" column. Open the task to change its status.",
+			"pageTitle": "Tasks",
+			"retry": "Retry",
+			"showCompleted": "Show completed tasks",
+			"allWorkspaces": "All workspaces",
+			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
 		}
 	},
 	"team": {
@@ -4374,6 +4570,7 @@
 		"errors": {
 			"notSignedIn": "Δεν έχετε συνδεθεί",
 			"unreachable": "Δεν είναι δυνατή η σύνδεση με τον διακομιστή. Ελέγξτε τη σύνδεσή σας και τη διεύθυνση του διακομιστή.",
+			"httpsRequired": "Χρησιμοποίησε διεύθυνση HTTPS για ασφαλή σύνδεση.",
 			"sessionExpired": "Η συνεδρία σας έληξε. Συνδεθείτε ξανά.",
 			"forbidden": "Δεν έχετε δικαίωμα για αυτή την ενέργεια.",
 			"notFound": "Δεν βρέθηκε.",
@@ -4386,6 +4583,7 @@
 			"deviceFailed": "Η σύνδεση συσκευής απέτυχε (HTTP {{status}}).",
 			"apiKeyRejected": "Το κλειδί API απορρίφθηκε.",
 			"signInRejected": "Ο διακομιστής δεν αποδέχτηκε τη σύνδεση.",
+			"unsupportedImage": "Αυτή η μορφή εικόνας δεν υποστηρίζεται. Επιλέξτε άλλη εικόνα.",
 			"uploadFailed": "Η μεταφόρτωση απέτυχε ({{status}})"
 		},
 		"signIn": {
@@ -4395,7 +4593,7 @@
 			"captcha": "Αυτός ο διακομιστής απαιτεί έλεγχο μέσω προγράμματος περιήγησης για αυτό το βήμα. Χρησιμοποιήστε το «Συνέχεια στο πρόγραμμα περιήγησης».",
 			"invalidClient": "Αυτός ο διακομιστής δεν επιτρέπει σύνδεση συσκευής. Ζητήστε από τον διαχειριστή να προσθέσει το «kaneo-cli» στο DEVICE_AUTH_CLIENT_IDS ή συνδεθείτε με κωδικό πρόσβασης ή κλειδί API.",
 			"serverAddress": "Διεύθυνση διακομιστή",
-			"serverAddressHint": "Η διεύθυνση όπου ανοίγετε το Kaneo. Χρησιμοποιήστε http:// για διακομιστές χωρίς TLS. Αν το API τρέχει σε άλλο host, εισαγάγετε τη διεύθυνση του API.",
+			"serverAddressHint": "Πληκτρολόγησε τη διεύθυνση HTTPS του Kaneo. Αν το API βρίσκεται σε άλλον διακομιστή, χρησιμοποίησε τη διεύθυνση HTTPS του API.",
 			"connect": "Σύνδεση",
 			"recent": "Πρόσφατα",
 			"change": "Αλλαγή",
@@ -4882,6 +5080,10 @@
 				"unassigned": "αφαίρεσε τον ανατεθειμένο",
 				"dueDateSet": "όρισε την ημερομηνία λήξης σε {{date}}",
 				"dueDateRemoved": "αφαίρεσε την ημερομηνία λήξης",
+				"customFieldSet": "όρισε το πεδίο «{{field}}» σε «{{to}}»",
+				"customFieldChanged": "άλλαξε το πεδίο «{{field}}» από «{{from}}» σε «{{to}}»",
+				"customFieldCleared": "καθάρισε το πεδίο «{{field}}» (πριν ήταν «{{from}}»)",
+				"customFieldUpdated": "ενημέρωσε ένα προσαρμοσμένο πεδίο",
 				"renamed": "τη μετονόμασε σε «{{title}}»",
 				"titleChanged": "άλλαξε τον τίτλο",
 				"descriptionChanged": "ενημέρωσε την περιγραφή",

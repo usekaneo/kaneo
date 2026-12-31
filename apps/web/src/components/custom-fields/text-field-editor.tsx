@@ -1,3 +1,4 @@
+import { isComposing } from "@/lib/is-composing";
 import { useTranslation } from "react-i18next";
 import type { CustomFieldDefinition } from "@/components/project/custom-fields/types";
 import { Kbd } from "@/components/ui/kbd";
@@ -29,6 +30,7 @@ export function TextFieldEditor({
         placeholder={field.defaultValue || field.name}
         onChange={(event) => onDraftChange(event.target.value)}
         onKeyDown={(event) => {
+          if (isComposing(event.nativeEvent)) return;
           if (event.key !== "Enter") return;
           event.preventDefault();
           onSubmit();

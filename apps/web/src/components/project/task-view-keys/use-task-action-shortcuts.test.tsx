@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, renderHook } from "@testing-library/react";
 import {
   afterEach,
   beforeEach,
@@ -11,20 +11,21 @@ import { useBulkRequestStore } from "@/components/bulk-selection/bulk-request-st
 import { shortcutRegistry } from "@/lib/shortcuts/registry";
 import { ShortcutTestWrapper } from "@/lib/shortcuts/shortcut-test-wrapper";
 import useBulkSelectionStore from "@/store/bulk-selection";
-import useProjectStore from "@/store/project";
 import type { ProjectWithTasks } from "@/types/project";
 import { useTaskActionShortcuts } from "./use-task-action-shortcuts";
 
 const mocks = vi.hoisted(() => ({
+  project: undefined as ProjectWithTasks | undefined,
   bulkAssign: vi.fn(),
   bulkDueDate: vi.fn(),
   writeText: vi.fn(),
-  message: vi.fn(),
-  error: vi.fn(),
-  canUpdateTasks: vi.fn(),
-  canAssignTasks: vi.fn(),
+  canUpdateTasks: true,
+  canAssignTasks: true,
 }));
 
+vi.mock("@/hooks/queries/task/use-cached-project", () => ({
+  useCachedProject: () => mocks.project,
+}));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -45,14 +46,14 @@ vi.mock("@/hooks/mutations/task/use-bulk-operations", () => ({
 }));
 vi.mock("@/hooks/use-workspace-permission", () => ({
   useWorkspacePermission: () => ({
-    canUpdateTasks: mocks.canUpdateTasks,
-    canAssignTasks: mocks.canAssignTasks,
+    canUpdateTasks: () => mocks.canUpdateTasks,
+    canAssignTasks: () => mocks.canAssignTasks,
     canDeleteTasks: () => true,
     canUpdateLabels: () => true,
   }),
 }));
 vi.mock("@/lib/toast", () => ({
-  toast: { message: mocks.message, error: mocks.error },
+  toast: { message: vi.fn(), error: vi.fn() },
 }));
 
 const task = (id: string, number: number) => ({
@@ -62,18 +63,14 @@ const task = (id: string, number: number) => ({
   projectId: "project-1",
 });
 
-function Harness() {
-  useTaskActionShortcuts(useBulkSelectionStore);
-  return null;
-}
-
 const press = (init: KeyboardEventInit) =>
   fireEvent.keyDown(document.body, init);
 const selection = () => useBulkSelectionStore.getState();
 
+let rerender: () => void;
 beforeEach(() => {
-  mocks.canUpdateTasks.mockReturnValue(true);
-  mocks.canAssignTasks.mockReturnValue(true);
+  mocks.canUpdateTasks = true;
+  mocks.canAssignTasks = true;
   mocks.bulkAssign.mockResolvedValue(undefined);
   mocks.bulkDueDate.mockResolvedValue(undefined);
   mocks.writeText.mockResolvedValue(undefined);
@@ -81,19 +78,17 @@ beforeEach(() => {
     configurable: true,
     value: { writeText: mocks.writeText },
   });
-  useProjectStore.getState().setProject({
+  mocks.project = {
     id: "project-1",
     slug: "KAN",
     workspaceId: "workspace-1",
     columns: [{ id: "todo", tasks: [task("a", 1), task("b", 2)] }],
     plannedTasks: [task("c", 3)],
     archivedTasks: [],
-  } as unknown as ProjectWithTasks);
-  render(
-    <ShortcutTestWrapper>
-      <Harness />
-    </ShortcutTestWrapper>,
-  );
+  } as unknown as ProjectWithTasks;
+  rerender = renderHook(() => useTaskActionShortcuts(useBulkSelectionStore), {
+    wrapper: ShortcutTestWrapper,
+  }).rerender;
 });
 
 afterEach(() => {
@@ -106,7 +101,10 @@ afterEach(() => {
 });
 
 describe("useTaskActionShortcuts", () => {
-  it("opens the status picker for the focused task as a temporary selection", () => {
+  it("only opens a temporary status picker once a task has focus", () => {
+    press({ key: "s", code: "KeyS" });
+    expect(useBulkRequestStore.getState().request).toBeNull();
+
     act(() => selection().setFocusedTask("a"));
 
     press({ key: "s", code: "KeyS" });
@@ -133,12 +131,6 @@ describe("useTaskActionShortcuts", () => {
     });
   });
 
-  it("does nothing without a focused or selected task", () => {
-    press({ key: "s", code: "KeyS" });
-
-    expect(useBulkRequestStore.getState().request).toBeNull();
-  });
-
   it("assigns the selection to the current user and clears it", async () => {
     act(() => selection().selectTasks(["a", "b"]));
 
@@ -150,6 +142,30 @@ describe("useTaskActionShortcuts", () => {
       userId: "user-1",
     });
     expect(selection().selectedTaskIds.size).toBe(0);
+  });
+
+  it("keeps later selections when a due date change finishes", async () => {
+    act(() => selection().selectTasks(["a", "b"]));
+    press({ key: "D", code: "KeyD", ctrlKey: true, shiftKey: true });
+    act(() => selection().selectTask("c"));
+    await act(async () => {});
+
+    expect(mocks.bulkDueDate).toHaveBeenCalledOnce();
+    expect(selection().selectedTaskIds).toEqual(new Set(["c"]));
+  });
+
+  it("preserves tasks selected again during a keyboard assignment", async () => {
+    act(() => selection().selectTasks(["a", "b"]));
+    press({ key: "i", code: "KeyI" });
+    act(() => {
+      selection().clearSelection();
+      selection().selectTask("a");
+    });
+    await act(async () => {});
+
+    expect(mocks.bulkAssign).toHaveBeenCalledOnce();
+    expect(selection().selectedTaskIds).toEqual(new Set(["a"]));
+    expect(selection().selectionAnchorId).toBe("a");
   });
 
   it("removes the due date of the focused task without selecting it", async () => {
@@ -166,14 +182,9 @@ describe("useTaskActionShortcuts", () => {
   });
 
   it("respects edit and assign permissions", () => {
-    cleanup();
-    mocks.canUpdateTasks.mockReturnValue(false);
-    mocks.canAssignTasks.mockReturnValue(false);
-    render(
-      <ShortcutTestWrapper>
-        <Harness />
-      </ShortcutTestWrapper>,
-    );
+    mocks.canUpdateTasks = false;
+    mocks.canAssignTasks = false;
+    rerender();
     act(() => selection().setFocusedTask("a"));
 
     press({ key: "s", code: "KeyS" });

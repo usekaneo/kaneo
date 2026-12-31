@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vite-plus/test";
+import { routeHostsTaskSheet } from "./route-hosts-task-sheet";
+
+const project =
+  "/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId";
+
+describe("routeHostsTaskSheet", () => {
+  it.each(["board", "backlog", "calendar", "plugin/$pluginId/$viewId"])(
+    "opens tasks in the sheet on the %s view",
+    (view) => {
+      expect(routeHostsTaskSheet(`${project}/${view}`)).toBe(true);
+    },
+  );
+
+  it.each([
+    `${project}/task/$taskId_`,
+    "/_layout/_authenticated/dashboard/workspace/$workspaceId/plugin/$pluginId/$pageId",
+  ])("navigates to the task page from %s", (routeId) => {
+    expect(routeHostsTaskSheet(routeId)).toBe(false);
+  });
+});

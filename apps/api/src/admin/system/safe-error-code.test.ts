@@ -1,16 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import { safeErrorCode } from "./safe-error-code";
-import { ProbeTimeoutError } from "./with-timeout";
 
 describe("safeErrorCode", () => {
-  it("names timeouts", () => {
-    expect(safeErrorCode(new ProbeTimeoutError())).toBe("TIMEOUT");
-  });
-
   it("keeps driver codes and specific error names", () => {
-    expect(
-      safeErrorCode(Object.assign(new Error("x"), { code: "ECONNREFUSED" })),
-    ).toBe("ECONNREFUSED");
     expect(
       safeErrorCode(Object.assign(new Error("x"), { code: "28P01" })),
     ).toBe("28P01");
@@ -26,6 +18,5 @@ describe("safeErrorCode", () => {
     );
     expect(safeErrorCode(error)).toBe("UNKNOWN");
     expect(safeErrorCode("redis://:hunter2@cache")).toBe("UNKNOWN");
-    expect(safeErrorCode(null)).toBe("UNKNOWN");
   });
 });

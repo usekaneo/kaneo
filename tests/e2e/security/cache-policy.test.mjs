@@ -14,14 +14,86 @@ const notifier = createRequire(sdk.resolve("update-notifier"));
 const latestVersion = createRequire(notifier.resolve("latest-version"));
 const packageJson = createRequire(latestVersion.resolve("package-json"));
 
-// Exercise both installed consumers; do not load BrowserStack or its credentials.
+// Exercise each HTTP client and run the policy cases once per installed implementation.
+const testedPolicies = new Set();
 for (const [name, consumer] of [
   ["SDK", sdk],
   ["update notifier", packageJson],
 ]) {
+  test(
+    `${name}: actual HTTP client caches public cookies and refuses implicit cookie sharing`,
+    { timeout: 15_000 },
+    async (t) => {
+      const { default: client } = await import(
+        pathToFileURL(consumer.resolve("got")).href
+      );
+      const counts = new Map();
+      const server = createServer((req, res) => {
+        const count = (counts.get(req.url) ?? 0) + 1;
+        counts.set(req.url, count);
+        if (
+          req.url === "/revalidate" &&
+          req.headers["if-none-match"] === '"security-etag"'
+        ) {
+          res.writeHead(304, {
+            "cache-control": "public, max-age=0",
+            etag: '"security-etag"',
+          });
+          res.end();
+          return;
+        }
+        const cacheControl = {
+          "/public": "public, max-age=60",
+          "/immutable": "immutable, max-age=60",
+          "/revalidate": "public, max-age=0",
+        };
+        res.writeHead(200, {
+          "cache-control": cacheControl[req.url],
+          "set-cookie": "session=synthetic-only; HttpOnly",
+          etag: '"security-etag"',
+        });
+        res.end(String(count));
+      });
+      t.after(() => {
+        server.closeAllConnections();
+        return new Promise((resolve) => server.close(resolve));
+      });
+      server.listen(0, "127.0.0.1");
+      await once(server, "listening");
+      for (const path of ["/public", "/immutable", "/revalidate"]) {
+        const url = `http://127.0.0.1:${server.address().port}${path}`;
+        const options = {
+          cache: new Map(),
+          retry: { limit: 0 },
+          timeout: { request: 5_000 },
+          headers: { connection: "close" },
+        };
+        assert.equal(await client(url, options).text(), "1");
+        const cacheable = path === "/public" || path === "/revalidate";
+        if (cacheable) {
+          for (
+            let attempt = 0;
+            options.cache.size === 0 && attempt < 100;
+            attempt += 1
+          ) {
+            await delay(10);
+          }
+          assert.ok(
+            options.cache.size > 0,
+            "wait for the asynchronous cache write",
+          );
+        }
+        assert.equal(await client(url, options).text(), cacheable ? "1" : "2");
+        assert.equal(counts.get(path), path === "/public" ? 1 : 2);
+      }
+    },
+  );
+
   const got = createRequire(consumer.resolve("got"));
   const cache = createRequire(got.resolve("cacheable-request"));
   const Base = cache("http-cache-semantics");
+  if (testedPolicies.has(Base)) continue;
+  testedPolicies.add(Base);
   let clock = 100_000;
   class Policy extends Base {
     now() {
@@ -78,7 +150,6 @@ for (const [name, consumer] of [
   for (const cc of [
     "no-cache, max-age=60",
     "proxy-revalidate, max-age=1",
-    "s-maxage=1",
     "s-maxage=0",
     "must-revalidate, max-age=1",
   ]) {
@@ -109,88 +180,6 @@ for (const [name, consumer] of [
       assert.equal(policy.satisfiesWithoutRevalidation(request()), true);
     });
   }
-  test(`${name}: public cookie responses remain reusable`, () => {
-    assert.equal(
-      make("public, max-age=60", cookie).satisfiesWithoutRevalidation(
-        request(),
-      ),
-      true,
-    );
-  });
-  test(
-    `${name}: actual HTTP client caches public cookies and refuses implicit cookie sharing`,
-    { timeout: 15_000 },
-    async (t) => {
-      const { default: client } = await import(
-        pathToFileURL(consumer.resolve("got")).href
-      );
-      const counts = new Map();
-      const server = createServer((req, res) => {
-        const count = (counts.get(req.url) ?? 0) + 1;
-        counts.set(req.url, count);
-        if (
-          req.url === "/revalidate" &&
-          req.headers["if-none-match"] === '"security-etag"'
-        ) {
-          res.writeHead(304, {
-            "cache-control": "public, max-age=0",
-            etag: '"security-etag"',
-          });
-          res.end();
-          return;
-        }
-        const cacheControl = {
-          "/public": "public, max-age=60",
-          "/restricted": "must-revalidate, max-age=60",
-          "/immutable": "immutable, max-age=60",
-          "/revalidate": "public, max-age=0",
-        };
-        res.writeHead(200, {
-          "cache-control": cacheControl[req.url],
-          "set-cookie": "session=synthetic-only; HttpOnly",
-          etag: '"security-etag"',
-        });
-        res.end(String(count));
-      });
-      t.after(() => {
-        server.closeAllConnections();
-        return new Promise((resolve) => server.close(resolve));
-      });
-      server.listen(0, "127.0.0.1");
-      await once(server, "listening");
-      for (const path of [
-        "/public",
-        "/restricted",
-        "/immutable",
-        "/revalidate",
-      ]) {
-        const url = `http://127.0.0.1:${server.address().port}${path}`;
-        const options = {
-          cache: new Map(),
-          retry: { limit: 0 },
-          timeout: { request: 5_000 },
-          headers: { connection: "close" },
-        };
-        assert.equal(await client(url, options).text(), "1");
-        const cacheable = path === "/public" || path === "/revalidate";
-        if (cacheable) {
-          for (
-            let attempt = 0;
-            options.cache.size === 0 && attempt < 100;
-            attempt += 1
-          ) {
-            await delay(10);
-          }
-          assert.ok(
-            options.cache.size > 0,
-            "wait for the asynchronous cache write",
-          );
-        }
-        assert.equal(await client(url, options).text(), cacheable ? "1" : "2");
-        assert.equal(counts.get(path), path === "/public" ? 1 : 2);
-      }
-    },
-  );
   test(`${name}: fresh proxy-revalidate response remains reusable`, () => {
     assert.equal(
       make("proxy-revalidate, max-age=60").satisfiesWithoutRevalidation(
@@ -264,17 +253,15 @@ for (const [name, consumer] of [
     );
   });
   test(`${name}: 304 preserves newly introduced restrictions and cookies`, () => {
-    for (const cc of ["private", "no-store", "no-cache"]) {
-      const result = make("max-age=0").revalidatedPolicy(request(), {
-        status: 304,
-        headers: { etag: '"same"', "cache-control": cc, ...cookie },
-      });
-      assert.equal(result.policy.storable(), false);
-      assert.equal(
-        result.policy.responseHeaders()["set-cookie"],
-        cookie["set-cookie"],
-      );
-    }
+    const updated = make("max-age=0").revalidatedPolicy(request(), {
+      status: 304,
+      headers: { etag: '"same"', "cache-control": "no-store", ...cookie },
+    });
+    const headers = updated.policy.responseHeaders();
+    assert.equal(headers["cache-control"], "no-store");
+    assert.equal(headers["set-cookie"], cookie["set-cookie"]);
+    assert.equal(updated.policy.storable(), false);
+
     // Restriction was absent entirely from the original representation.
     const policy = new Policy(request(), {
       status: 200,

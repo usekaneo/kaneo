@@ -1,14 +1,6 @@
-export type ProjectBroadcastMessage = {
-  type: string;
-  projectId: string;
-  workspaceId?: string;
-  taskId?: string;
-  tasks?: Array<{ id: string; position: number; status?: string }>;
-  sourceTaskId?: string;
-  targetTaskId?: string;
-  linksChanged?: boolean;
-  taskTitleChanged?: boolean;
-};
+import type { ProjectBroadcastMessage } from "./project-message-schema";
+
+export type { ProjectBroadcastMessage } from "./project-message-schema";
 
 export type BroadcastMessage = {
   projectId: string;
@@ -29,6 +21,9 @@ export type UserBroadcast = {
 };
 
 export type BroadcastAdapter = {
+  /** Latest Redis resubscription and access checks, if the transport restarted. */
+  readonly recovery?: Promise<void>;
+
   /** Publish a message to all instances watching this project */
   publish(msg: BroadcastMessage): Promise<void>;
 

@@ -26,7 +26,7 @@ export type Glyphs = {
   readonly spinner: ReadonlyArray<string>;
 };
 
-export const unicodeGlyphs: Glyphs = {
+const unicodeGlyphs: Glyphs = {
   tick: "✓",
   cross: "✗",
   dot: "●",
@@ -54,7 +54,7 @@ export const unicodeGlyphs: Glyphs = {
   spinner: ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"],
 };
 
-export const asciiGlyphs: Glyphs = {
+const asciiGlyphs: Glyphs = {
   tick: "+",
   cross: "x",
   dot: "*",

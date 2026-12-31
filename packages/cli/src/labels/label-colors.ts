@@ -23,7 +23,7 @@ export const LABEL_PALETTE: ReadonlyArray<PaletteColor> = [
   { key: "fuchsia", name: "Orchid", hex: "#c800de" },
 ];
 
-export const FALLBACK_LABEL_HEX = "#a1a1a1";
+const FALLBACK_LABEL_HEX = "#a1a1a1";
 
 const HEX = /^#?([\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i;
 

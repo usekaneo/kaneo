@@ -13,7 +13,7 @@ export type TimeEntriesView = {
   readonly now: Date;
 };
 
-export function totalSeconds(entries: ReadonlyArray<TimeEntryJson>): number {
+function totalSeconds(entries: ReadonlyArray<TimeEntryJson>): number {
   return entries.reduce((sum, entry) => sum + entry.durationSeconds, 0);
 }
 

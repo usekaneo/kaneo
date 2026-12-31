@@ -1,4 +1,3 @@
-import React from "react";
 import { Badge } from "../components/badge";
 import { DetailRows } from "../components/detail-rows";
 import { EmailFooter } from "../components/email-footer";
@@ -11,8 +10,6 @@ import { Frame } from "../components/frame";
 import { InvitationCard } from "../components/invitation-card";
 import { Spacer } from "../components/spacer";
 import { resolveEmailLocale } from "./resolve-locale";
-
-void React;
 
 export type WorkspaceInvitationEmailProps = {
   workspaceName: string;

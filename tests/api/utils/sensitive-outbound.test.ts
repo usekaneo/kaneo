@@ -10,17 +10,14 @@ import {
 } from "../../../apps/api/src/utils/sensitive-outbound";
 
 it("isolates sensitive delivery context from concurrent ordinary requests", async () => {
-  let release!: () => void;
-  const wait = new Promise<void>((done) => {
-    release = done;
-  });
+  const wait = Promise.withResolvers<void>();
   const sensitive = withoutOutboundTelemetry(async () => {
     expect(isSensitiveOutboundRequest()).toBe(true);
-    await wait;
+    await wait.promise;
     expect(isSensitiveOutboundRequest()).toBe(true);
   });
   expect(isSensitiveOutboundRequest()).toBe(false);
-  release();
+  wait.resolve();
   await sensitive;
   expect(isSensitiveOutboundRequest()).toBe(false);
 });

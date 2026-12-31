@@ -1,5 +1,4 @@
 import { useParams } from "@tanstack/react-router";
-import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import PageTitle from "@/components/page-title";
 import { AutosaveNote } from "@/components/settings/autosave-note";
@@ -8,33 +7,31 @@ import { ProjectDetailsSection } from "@/components/settings/project-general/pro
 import { ProjectTasksSection } from "@/components/settings/project-general/project-tasks-section";
 import { useProjectAutosave } from "@/components/settings/project-general/use-project-autosave";
 import { SettingsPage } from "@/components/settings/settings-page";
+import useGetProjects from "@/hooks/queries/project/use-get-projects";
 import { useGetTasks } from "@/hooks/queries/task/use-get-tasks";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
-import useProjectStore from "@/store/project";
 
 export function ProjectGeneralPage() {
   const { t } = useTranslation();
   const { data: workspace } = useActiveWorkspace();
   const { projectId: rawProjectId } = useParams({ strict: false });
   const projectId = rawProjectId ?? "";
-  const { data: fetchedProject } = useGetTasks(projectId);
-  const { project, setProject } = useProjectStore();
+  const { data: project } = useGetTasks(projectId);
   const isCurrentProject = project?.id === projectId;
   const { canUpdateProjects, canDeleteProjects } = useWorkspacePermission();
-  const canEdit = canUpdateProjects();
+  const canEdit = isCurrentProject && canUpdateProjects();
+  const { data: activeProjects } = useGetProjects({
+    workspaceId: workspace?.id ?? "",
+  });
+  const canArchive =
+    canEdit && !!activeProjects?.some(({ id }) => id === projectId);
   const canDelete = canDeleteProjects();
   const { form, flushPendingSave } = useProjectAutosave({
     project,
     workspaceId: workspace?.id,
     canEdit,
   });
-
-  useEffect(() => {
-    if (fetchedProject) {
-      setProject(fetchedProject);
-    }
-  }, [fetchedProject, setProject]);
 
   return (
     <>
@@ -60,12 +57,13 @@ export function ProjectGeneralPage() {
             flushPendingSave={flushPendingSave}
           />
         ) : null}
-        {canEdit || canDelete ? (
+        {canArchive || canDelete ? (
           <ProjectDangerZone
             project={project}
             isCurrentProject={isCurrentProject}
             workspaceId={workspace?.id}
-            canArchive={canEdit}
+            canArchive={canArchive}
+            flushPendingSave={flushPendingSave}
             canDelete={canDelete}
           />
         ) : null}

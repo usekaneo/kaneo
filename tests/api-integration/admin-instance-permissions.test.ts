@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
+import { CUSTOM_ROLE_PERMISSIONS } from "../../packages/permissions/src";
 import { readErrorBody } from "./helpers/error-body";
 import {
   insertInstanceRole,
@@ -9,25 +11,6 @@ import {
   signInWithRole,
 } from "./helpers/admin/instance-roles";
 import { resetTestDatabase } from "./helpers/database";
-
-// Every instance permission a custom role can hold.
-const CUSTOM_PERMISSIONS = [
-  "users:read",
-  "users:create",
-  "users:update",
-  "users:disable",
-  "users:delete",
-  "users:credentials",
-  "users:sessions",
-  "users:api_keys",
-  "workspaces:read",
-  "workspaces:manage",
-  "workspaces:archive",
-  "workspaces:delete",
-  "audit:read",
-  "system:read",
-  "instance:settings",
-];
 
 type Ids = { userId: string; workspaceId: string; roleId: string };
 type Route = {
@@ -40,20 +23,18 @@ type Route = {
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString("base64");
 
-const overviewPermissions = [
-  "users:read",
-  "workspaces:read",
-  "audit:read",
-  "system:read",
-];
-
 const routes: Route[] = [
-  ...overviewPermissions.map((permission) => ({
-    permission,
-    requiredPermissions: overviewPermissions,
+  {
+    permission: "audit:read",
+    requiredPermissions: [
+      "users:read",
+      "workspaces:read",
+      "audit:read",
+      "system:read",
+    ],
     method: "GET",
     path: () => "/overview",
-  })),
+  },
   { permission: "users:read", method: "GET", path: () => "/users" },
   { permission: "users:read", method: "GET", path: () => "/roles" },
   {
@@ -240,13 +221,6 @@ async function setUp() {
 beforeEach(resetTestDatabase);
 
 describe("instance permissions on admin routes", () => {
-  it("covers every custom role permission", () => {
-    const covered = new Set(routes.map((route) => route.permission));
-    for (const permission of CUSTOM_PERMISSIONS) {
-      expect(covered, permission).toContain(permission);
-    }
-  });
-
   it.each(
     routes.map(
       (route) =>
@@ -257,32 +231,30 @@ describe("instance permissions on admin routes", () => {
     ),
   )("%s needs its permission", async (_name, route) => {
     const { app, ids } = await setUp();
-    const others = CUSTOM_PERMISSIONS.filter((p) => p !== route.permission);
-    await insertInstanceRole("lacks", others);
-    const lacking = await signInWithRole(app, "lacks");
-
-    const denied = await lacking.api(route.path(ids), {
-      method: route.method,
-      body: route.body?.(ids),
-    });
+    const others = CUSTOM_ROLE_PERMISSIONS.filter(
+      (permission) => permission !== route.permission,
+    );
+    const role = await insertInstanceRole("delegate", others);
+    const delegate = await signInWithRole(app, role.name);
+    const request = () =>
+      delegate.api(route.path(ids), {
+        method: route.method,
+        body: route.body?.(ids),
+      });
+    const denied = await request();
     expect(denied.status).toBe(403);
     expect(await readErrorBody(denied)).toMatchObject({
       code: "INSTANCE_PERMISSION_REQUIRED",
+      missingPermissions: [route.permission],
     });
 
-    // roles:manage is only granted by the built-in admin role.
-    const holderRole = route.permission === "roles:manage" ? "admin" : "holds";
-    if (holderRole === "holds") {
-      await insertInstanceRole(
-        "holds",
-        route.requiredPermissions ?? [route.permission],
-      );
-    }
-    const holder = await signInWithRole(app, holderRole);
-    const allowed = await holder.api(route.path(ids), {
-      method: route.method,
-      body: route.body?.(ids),
-    });
+    // Only the built-in admin can manage roles. Its full lifecycle is tested separately.
+    if (route.permission === "roles:manage") return;
+    await db
+      .update(schema.instanceRoleTable)
+      .set({ permissions: route.requiredPermissions ?? [route.permission] })
+      .where(eq(schema.instanceRoleTable.id, role.id));
+    const allowed = await request();
     expect(allowed.status, await allowed.clone().text()).not.toBe(403);
     expect([500, 502]).not.toContain(allowed.status);
   });

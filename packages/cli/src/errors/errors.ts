@@ -24,6 +24,7 @@ export class PermissionDenied extends Data.TaggedError("PermissionDenied")<{
 }> {}
 
 export class NotFound extends Data.TaggedError("NotFound")<{
+  readonly code?: string | null;
   readonly message: string;
 }> {}
 
@@ -32,6 +33,7 @@ export class Conflict extends Data.TaggedError("Conflict")<{
 }> {}
 
 export class InvalidRequest extends Data.TaggedError("InvalidRequest")<{
+  readonly code?: string | null;
   readonly message: string;
 }> {}
 

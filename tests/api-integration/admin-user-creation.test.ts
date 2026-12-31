@@ -10,7 +10,9 @@ import {
   vi,
 } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
-import { adminWithTarget } from "./helpers/admin/admin-users-api";
+import { createApp } from "../../apps/api/src/index";
+import { adminUsersApi } from "./helpers/admin/admin-users-api";
+import { signInWithRole } from "./helpers/admin/instance-roles";
 import { readAuditLog } from "./helpers/admin/read-audit-log";
 import { resetTestDatabase } from "./helpers/database";
 import { readErrorBody } from "./helpers/error-body";
@@ -30,11 +32,13 @@ type Created = {
 
 const newUser = { name: "Nora New", email: "Nora@Example.com", role: "admin" };
 
-let setup: Awaited<ReturnType<typeof adminWithTarget>>;
+let app: ReturnType<typeof createApp>["app"];
+let admin: Awaited<ReturnType<typeof signInWithRole>>;
 
 beforeEach(async () => {
   await resetTestDatabase();
-  setup = await adminWithTarget();
+  ({ app } = createApp());
+  admin = await signInWithRole(app, "admin");
   vi.spyOn(email, "isSmtpConfigured").mockReturnValue(true);
   vi.spyOn(email, "sendAccountPasswordEmail").mockResolvedValue({
     success: true,
@@ -43,14 +47,15 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllEnvs());
 
 const create = (body: unknown = newUser) =>
-  setup.asAdmin("", { method: "POST", body });
+  adminUsersApi(app, { cookie: admin.cookies })("", { method: "POST", body });
 
 async function createdRows() {
   return (await readAuditLog()).filter((row) => row.action === "user.created");
 }
 
 describe("POST /api/admin/users", () => {
-  it("creates the account without a password and emails a link to set one", async () => {
+  it("creates a passwordless account and emails a setup link despite closed registration", async () => {
+    vi.stubEnv("DISABLE_REGISTRATION", "true");
     const response = await create();
     const text = await response.text();
     expect(response.status, text).toBe(201);
@@ -95,7 +100,7 @@ describe("POST /api/admin/users", () => {
     const audit = await createdRows();
     expect(audit).toHaveLength(1);
     expect(audit[0]).toMatchObject({
-      actorUserId: setup.admin.userId,
+      actorUserId: admin.userId,
       targetType: "user",
       targetId: user.id,
       targetLabel: "nora@example.com",
@@ -105,7 +110,7 @@ describe("POST /api/admin/users", () => {
     expect(JSON.stringify(audit)).not.toContain(token);
 
     // The emailed link goes through the regular reset flow.
-    const callback = await setup.app.request(data.passwordLink);
+    const callback = await app.request(data.passwordLink);
     expect(callback.status).toBe(302);
     const redirect = new URL(callback.headers.get("location") as string);
     expect(`${redirect.origin}${redirect.pathname}`).toBe(
@@ -114,7 +119,7 @@ describe("POST /api/admin/users", () => {
     expect(redirect.searchParams.get("token")).toBe(token);
     expect(redirect.searchParams.has("error")).toBe(false);
     const post = (path: string, body: unknown) =>
-      setup.app.request(`/api/auth${path}`, {
+      app.request(`/api/auth${path}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
@@ -132,7 +137,7 @@ describe("POST /api/admin/users", () => {
   it("rejects a duplicate email regardless of case", async () => {
     const response = await create({
       ...newUser,
-      email: "TARGET@example.com",
+      email: admin.email.toUpperCase(),
     });
     expect(response.status).toBe(409);
     expect((await readErrorBody(response)).code).toBe("USER_ALREADY_EXISTS");
@@ -186,11 +191,6 @@ describe("POST /api/admin/users", () => {
     expect((await createdRows())[0]?.metadata).toMatchObject({
       signIn: "single_sign_on",
     });
-  });
-
-  it("is not blocked by closed registration", async () => {
-    vi.stubEnv("DISABLE_REGISTRATION", "true");
-    expect((await create()).status).toBe(201);
   });
 
   it("rejects disposable addresses on Kaneo Cloud", async () => {

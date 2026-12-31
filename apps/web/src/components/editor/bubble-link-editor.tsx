@@ -1,3 +1,4 @@
+import { isComposing } from "@/lib/is-composing";
 import type { Editor } from "@tiptap/react";
 import { Check, Link2, Unlink } from "lucide-react";
 import { useState } from "react";
@@ -42,6 +43,7 @@ export function BubbleLinkEditor({
         placeholder={t("common:editor.link.placeholder")}
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={(event) => {
+          if (isComposing(event.nativeEvent)) return;
           if (event.key === "Enter") {
             event.preventDefault();
             finish(normalizeLinkHref(value));

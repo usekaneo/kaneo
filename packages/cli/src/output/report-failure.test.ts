@@ -1,15 +1,10 @@
 import { Cause, Effect } from "effect";
 import { CliError } from "effect/cli";
 import { describe, expect, it } from "vite-plus/test";
-import { NotSignedIn } from "../errors/errors.js";
-import { makeUi } from "../render/ui.js";
+import { NotSignedIn, PermissionDenied } from "../errors/errors.js";
 import { captureOutput } from "../testing/test-layers.js";
 import { Output } from "./output.js";
-import {
-  classifyFailure,
-  renderFailure,
-  reportOutcome,
-} from "./report-failure.js";
+import { classifyFailure, reportOutcome } from "./report-failure.js";
 
 describe("classifyFailure", () => {
   it("shows requested help as normal output", () => {
@@ -50,7 +45,8 @@ describe("classifyFailure", () => {
     expect(signedOut.kind === "failure" && signedOut.failure.message).toBe(
       "You are not signed in to x.test.",
     );
-    const defect = classifyFailure(Cause.die(new Error("boom")), "");
+    const error = Object.assign(new Error("boom"), { _tag: "Other" });
+    const defect = classifyFailure(Cause.die(error), "");
     expect(defect.kind === "failure" && defect.failure.message).toBe(
       "Unexpected error: boom",
     );
@@ -64,33 +60,26 @@ describe("classifyFailure", () => {
 describe("reportOutcome", () => {
   it("prints exactly the JSON error contract on stdout", async () => {
     const output = captureOutput("json");
-    await Effect.runPromise(
-      Effect.gen(function* () {
-        const shape = yield* Output;
-        yield* reportOutcome(shape, {
-          kind: "failure",
-          failure: { message: "Nope", hint: "Try x" },
-        });
-      }).pipe(Effect.provide(output.layer)),
-    );
-    expect(output.stdout.join("")).toBe('{"error":"Nope"}\n');
-    expect(output.stderr).toEqual([]);
-    expect(process.exitCode).toBe(1);
-    process.exitCode = 0;
-  });
-});
-
-describe("renderFailure", () => {
-  it("styles the message and hint", () => {
-    const ui = makeUi({
-      color: 0,
-      unicode: true,
-      hyperlinks: false,
-      animate: false,
-      columns: 80,
+    const error = new PermissionDenied({
+      message: "Insufficient permissions",
+      missingPermissions: ["task:delete"],
     });
-    expect(
-      renderFailure(ui, { message: "Nope", hint: "Run kaneo login" }),
-    ).toEqual(["✗ Nope", "  → Run kaneo login"]);
+    const outcome = classifyFailure(Cause.fail(error), "");
+    const previous = process.exitCode;
+    try {
+      await Effect.runPromise(
+        Effect.gen(function* () {
+          const shape = yield* Output;
+          yield* reportOutcome(shape, outcome);
+        }).pipe(Effect.provide(output.layer)),
+      );
+      expect(output.stdout.join("")).toBe(
+        '{"error":"Insufficient permissions (missing task:delete)"}\n',
+      );
+      expect(output.stderr).toEqual([]);
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = previous;
+    }
   });
 });

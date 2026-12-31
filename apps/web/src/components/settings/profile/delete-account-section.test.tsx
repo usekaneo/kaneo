@@ -19,7 +19,6 @@ const m = vi.hoisted(() => ({
   deleteAccount: vi.fn(),
   navigate: vi.fn(),
   clear: vi.fn(),
-  success: vi.fn(),
   error: vi.fn(),
 }));
 
@@ -37,21 +36,23 @@ vi.mock("@/hooks/mutations/use-delete-account", () => ({
   default: () => ({ mutateAsync: m.deleteAccount, isPending: false }),
 }));
 vi.mock("@/lib/toast", () => ({
-  toast: { success: m.success, error: m.error },
+  toast: { success: vi.fn(), error: m.error },
 }));
 
-function openDialog() {
+async function openDialog(email: string | undefined) {
+  const { rerender } = render(<DeleteAccountSection email={email} />);
   fireEvent.click(
     screen.getByRole("button", {
       name: "settings:informationPage.deleteAccount.title",
     }),
   );
-}
-
-function confirmButton() {
-  return screen.findByRole("button", {
+  const confirm = await screen.findByRole("button", {
     name: "settings:informationPage.deleteAccount.confirm",
   });
+  const input = screen.getByLabelText(
+    "settings:informationPage.deleteAccount.confirmLabel",
+  );
+  return { confirm, input, rerender };
 }
 
 describe("DeleteAccountSection", () => {
@@ -66,21 +67,23 @@ describe("DeleteAccountSection", () => {
     });
   });
 
-  it("keeps the confirm disabled until the email is typed", async () => {
-    render(<DeleteAccountSection email="jo@example.com" />);
-    openDialog();
+  it("blocks deletion without an account email", async () => {
+    const { confirm, rerender } = await openDialog(undefined);
+    expect(confirm).toBeDisabled();
 
-    expect(await confirmButton()).toBeDisabled();
+    rerender(<DeleteAccountSection email="" />);
+    expect(confirm).toBeDisabled();
+  });
 
-    fireEvent.change(
-      screen.getByLabelText(
-        "settings:informationPage.deleteAccount.confirmLabel",
-      ),
-      { target: { value: "JO@example.com" } },
-    );
+  it("requires the whole email and ignores case and outer spaces", async () => {
+    const { confirm, input } = await openDialog("jo@example.com");
+    expect(confirm).toBeDisabled();
+    fireEvent.change(input, { target: { value: "jo@example" } });
+    expect(confirm).toBeDisabled();
 
-    expect(await confirmButton()).toBeEnabled();
-    fireEvent.click(await confirmButton());
+    fireEvent.change(input, { target: { value: "  JO@example.com " } });
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
 
     await waitFor(() => expect(m.deleteAccount).toHaveBeenCalled());
     expect(m.clear).toHaveBeenCalled();
@@ -89,22 +92,16 @@ describe("DeleteAccountSection", () => {
 
   it("explains a session that is too old to delete the account", async () => {
     m.deleteAccount.mockRejectedValue(new Error("SESSION_TOO_OLD"));
-    render(<DeleteAccountSection email="jo@example.com" />);
-    openDialog();
-
-    fireEvent.change(
-      screen.getByLabelText(
-        "settings:informationPage.deleteAccount.confirmLabel",
-      ),
-      { target: { value: "jo@example.com" } },
-    );
-    fireEvent.click(await confirmButton());
+    const { input, confirm } = await openDialog("jo@example.com");
+    fireEvent.change(input, { target: { value: "jo@example.com" } });
+    fireEvent.click(confirm);
 
     await waitFor(() =>
       expect(m.error).toHaveBeenCalledWith(
         "settings:informationPage.deleteAccount.sessionTooOld",
       ),
     );
+    expect(m.clear).not.toHaveBeenCalled();
     expect(m.navigate).not.toHaveBeenCalled();
   });
 });

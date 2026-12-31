@@ -77,6 +77,4 @@ const toast = Object.assign(message, {
   loading,
   dismiss,
 });
-
-export type { ToastOptions };
 export { toast };

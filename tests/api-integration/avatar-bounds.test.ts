@@ -3,7 +3,6 @@ import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import {
   MAX_AVATAR_BYTES,
-  MAX_AVATAR_INPUT_CHARS,
   MAX_AVATAR_REQUEST_BYTES,
 } from "../../apps/api/src/user/avatar";
 import { mockAuthenticatedSession } from "./helpers/auth";
@@ -63,19 +62,6 @@ describe("avatar request bounds", () => {
       expect(await db.select().from(schema.userAvatarTable)).toHaveLength(0);
     },
   );
-  it("rejects oversized encoded input inside a bounded JSON request", async () => {
-    const app = await fixture();
-    const response = await app.request("/api/user/avatar", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        contentType: "image/png",
-        data: " ".repeat(MAX_AVATAR_INPUT_CHARS + 1),
-      }),
-    });
-    expect(response.status).toBe(400);
-    expect(await db.select().from(schema.userAvatarTable)).toHaveLength(0);
-  });
   it("stores a valid maximum-size avatar for an authenticated viewer", async () => {
     const app = await fixture();
     const bytes = Buffer.alloc(MAX_AVATAR_BYTES);

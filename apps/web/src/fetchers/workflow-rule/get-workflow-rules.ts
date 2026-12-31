@@ -1,5 +1,5 @@
 import { client } from "@kaneo/libs";
-
+import { requireRecordList } from "@/fetchers/require-record-list";
 import { HttpError } from "@/lib/http-error";
 
 async function getWorkflowRules(projectId: string) {
@@ -11,7 +11,7 @@ async function getWorkflowRules(projectId: string) {
     throw await HttpError.fromResponse(response);
   }
 
-  return response.json();
+  return requireRecordList(await response.json());
 }
 
 export default getWorkflowRules;

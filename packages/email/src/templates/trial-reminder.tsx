@@ -1,4 +1,3 @@
-import React from "react";
 import { EmailButton } from "../components/email-button";
 import { EmailFooter } from "../components/email-footer";
 import { EmailIntro } from "../components/email-intro";
@@ -9,8 +8,6 @@ import { type DateInput, formatShortDate } from "../components/format-date";
 import { Frame } from "../components/frame";
 import { Progress } from "../components/progress";
 import { Spacer } from "../components/spacer";
-
-void React;
 
 export type TrialReminderEmailProps = {
   workspaceName: string;

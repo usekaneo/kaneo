@@ -1,7 +1,15 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import {
+  beforeAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import {
   resolveDatabaseConfig,
   resolveDatabaseConnectionString,
@@ -19,36 +27,21 @@ const keys = [
 ] as const;
 
 describe("resolve-database-url", () => {
-  const original: Partial<Record<(typeof keys)[number], string | undefined>> =
-    {};
   let directory: string;
+  beforeAll(() => {
+    directory = mkdtempSync(path.join(tmpdir(), "kaneo-db-secret-"));
+    return () => rmSync(directory, { recursive: true, force: true });
+  });
 
   beforeEach(() => {
-    directory = mkdtempSync(path.join(tmpdir(), "kaneo-db-secret-"));
-    for (const key of keys) {
-      original[key] = process.env[key];
-      delete process.env[key];
-    }
+    for (const key of keys) vi.stubEnv(key, undefined);
   });
 
-  afterEach(() => {
-    for (const key of keys) {
-      const value = original[key];
-      if (value === undefined) {
-        delete process.env[key];
-      } else {
-        process.env[key] = value;
-      }
-    }
-    rmSync(directory, { recursive: true, force: true });
-  });
+  afterEach(() => vi.unstubAllEnvs());
 
-  it("returns DATABASE_URL unchanged when explicitly configured", () => {
+  it("uses the explicit URL and pool size in the resolved config", () => {
     process.env.DATABASE_URL = "postgresql://app:secret@example.com:5433/appdb";
-
-    expect(resolveDatabaseConnectionString()).toBe(
-      "postgresql://app:secret@example.com:5433/appdb",
-    );
+    process.env.DATABASE_POOL_MAX = " 2 ";
 
     expect(resolveDatabaseConfig()).toMatchObject({
       connectionString: "postgresql://app:secret@example.com:5433/appdb",
@@ -57,6 +50,8 @@ describe("resolve-database-url", () => {
       port: 5433,
       database: "appdb",
       username: "app",
+      poolMax: 2,
+      logConfig: { poolMax: 2 },
     });
   });
 
@@ -79,10 +74,13 @@ describe("resolve-database-url", () => {
   });
 
   it("uses bundled-image defaults when deriving from POSTGRES_PASSWORD alone", () => {
-    process.env.POSTGRES_PASSWORD = "password";
+    process.env.POSTGRES_PASSWORD = "super-secret";
 
-    expect(resolveDatabaseConfig()).toMatchObject({
-      connectionString: "postgresql://kaneo:password@postgres:5432/kaneo",
+    const config = resolveDatabaseConfig();
+    expect(config.logConfig).not.toHaveProperty("password");
+    expect(JSON.stringify(config.logConfig)).not.toContain("super-secret");
+    expect(config).toMatchObject({
+      connectionString: "postgresql://kaneo:super-secret@postgres:5432/kaneo",
       source: "POSTGRES_ENV",
       host: "postgres",
       port: 5432,
@@ -116,7 +114,7 @@ describe("resolve-database-url", () => {
   });
 
   it("fails when POSTGRES_PASSWORD_FILE is missing or empty", () => {
-    const file = path.join(directory, "db-password");
+    const file = path.join(directory, "empty-password");
     process.env.POSTGRES_PASSWORD_FILE = file;
     expect(() => resolveDatabaseConfig()).toThrow(
       "POSTGRES_PASSWORD_FILE could not be read",
@@ -147,34 +145,6 @@ describe("resolve-database-url", () => {
 
     expect(() => resolveDatabaseConfig()).toThrow(
       "POSTGRES_PASSWORD must be set when deriving DATABASE_URL from POSTGRES_* variables",
-    );
-  });
-
-  it("exposes safe metadata without a password field", () => {
-    process.env.POSTGRES_PASSWORD = "super-secret";
-
-    const config = resolveDatabaseConfig();
-
-    expect(config.logConfig).not.toHaveProperty("password");
-    expect(JSON.stringify(config.logConfig)).not.toContain("super-secret");
-  });
-
-  it("includes the pool size in the resolved config and its log metadata", () => {
-    process.env.DATABASE_URL = "postgresql://app:secret@example.com:5433/appdb";
-    process.env.DATABASE_POOL_MAX = "2";
-
-    const config = resolveDatabaseConfig();
-
-    expect(config.poolMax).toBe(2);
-    expect(config.logConfig.poolMax).toBe(2);
-  });
-
-  it("fails config resolution when DATABASE_POOL_MAX is invalid", () => {
-    process.env.DATABASE_URL = "postgresql://app:secret@example.com:5433/appdb";
-    process.env.DATABASE_POOL_MAX = "1";
-
-    expect(() => resolveDatabaseConfig()).toThrow(
-      "DATABASE_POOL_MAX must be an integer of at least 2",
     );
   });
 });

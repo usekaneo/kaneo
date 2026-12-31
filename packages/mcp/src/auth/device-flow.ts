@@ -43,10 +43,9 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
 async function fetchWithTimeout(
   input: string,
   init: RequestInit,
-  timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<Response> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     return await fetch(input, { ...init, signal: controller.signal });
   } finally {
@@ -184,7 +183,6 @@ export async function pollDeviceAccessToken(
   options?: { maxWaitMs?: number; log?: (msg: string) => void },
 ): Promise<string> {
   const maxWait = options?.maxWaitMs ?? 30 * 60 * 1000;
-  const log = options?.log ?? (() => {});
   const started = Date.now();
   let intervalMs = Math.max(1000, initialIntervalSec * 1000);
 
@@ -201,7 +199,7 @@ export async function pollDeviceAccessToken(
       poll = await pollDeviceTokenOnce(baseUrl, clientId, deviceCode);
     } catch (err) {
       if (isAbortError(err)) {
-        log("Device token poll request timed out; retrying.");
+        options?.log?.("Device token poll request timed out; retrying.");
         continue;
       }
       throw err;
@@ -215,12 +213,14 @@ export async function pollDeviceAccessToken(
       return poll.accessToken;
     }
     if (poll.status === "pending") {
-      log("Waiting for device approval…");
+      options?.log?.("Waiting for device approval…");
       continue;
     }
     if (poll.status === "slow_down") {
       intervalMs += 5000;
-      log(`Rate limited (slow_down); polling every ${intervalMs / 1000}s`);
+      options?.log?.(
+        `Rate limited (slow_down); polling every ${intervalMs / 1000}s`,
+      );
       continue;
     }
     if (poll.status === "denied") {

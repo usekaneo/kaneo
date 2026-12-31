@@ -15,6 +15,7 @@ import {
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -31,22 +32,19 @@ it.each(["gitea", "gitlab"] as const)(
     const { project } = await createProjectFixture({
       workspaceId: member.workspace.id,
     });
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type,
-        isActive: true,
-        config: JSON.stringify({
-          baseUrl: "https://git.example",
-          accessToken: "test-only",
-          repositoryOwner: "team",
-          repositoryName: "repo",
-          projectPath: "team/repo",
-          syncRules: defaultSyncRules,
-        }),
-      })
-      .returning();
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type,
+      isActive: true,
+      config: JSON.stringify({
+        baseUrl: "https://git.example",
+        accessToken: "test-only",
+        repositoryOwner: "team",
+        repositoryName: "repo",
+        projectPath: "team/repo",
+        syncRules: defaultSyncRules,
+      }),
+    });
     mockAuthenticatedSession(member.user);
     const { app } = createApp();
     const property =

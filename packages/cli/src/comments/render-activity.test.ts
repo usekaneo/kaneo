@@ -1,17 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
+import { plainCapabilities } from "../render/capabilities.js";
 import { makeUi } from "../render/ui.js";
 import { stringWidth } from "../render/width.js";
 import type { ActivityEntry } from "./describe-activity.js";
 import { renderActivity } from "./render-activity.js";
 
-const ui = (columns: number) =>
-  makeUi({
-    color: 0,
-    unicode: true,
-    hyperlinks: false,
-    animate: false,
-    columns,
-  });
+const ui = makeUi(plainCapabilities);
 
 const now = new Date(2026, 9, 8, 15, 0);
 
@@ -37,16 +31,10 @@ const view = {
 describe("renderActivity", () => {
   it("lists events with relative times and actors", () => {
     expect(
-      renderActivity(ui(80), {
+      renderActivity(ui, {
         ...view,
         entries: [
-          entry({}),
-          entry({
-            id: "a2",
-            type: "status_changed",
-            summary: "changed status from To Do to In Progress",
-            createdAt: new Date(2026, 9, 7, 9, 0).toISOString(),
-          }),
+          entry({ actor: null }),
           entry({
             id: "a3",
             type: "comment",
@@ -55,24 +43,18 @@ describe("renderActivity", () => {
             detail: "Looks good",
             createdAt: new Date(2026, 9, 8, 12, 0).toISOString(),
           }),
-          entry({ id: "a4", actor: null, summary: "removed the assignee" }),
         ],
-      }),
+      }).slice(3, -1),
     ).toEqual([
-      "",
-      "  KAN-3 Fix login redirect · Activity",
-      "",
-      "  3d ago     Ada Lovelace created the task",
-      "  Yesterday  Ada Lovelace changed status from To Do to In Progress",
-      "  3h ago     Grace Hopper commented: Looks good",
-      "  3d ago     Someone removed the assignee",
-      "",
+      "  3d ago  Someone created the task",
+      "  3h ago  Grace Hopper commented: Looks good",
     ]);
   });
 
   it("truncates long events to the terminal width", () => {
-    const lines = renderActivity(ui(80), {
+    const lines = renderActivity(ui, {
       ...view,
+      more: true,
       entries: [
         entry({
           type: "comment",
@@ -82,22 +64,7 @@ describe("renderActivity", () => {
       ],
     });
     for (const line of lines) expect(stringWidth(line)).toBeLessThanOrEqual(80);
-    expect(lines[3]?.endsWith("…")).toBe(true);
-  });
-
-  it("says when older events are hidden", () => {
-    expect(
-      renderActivity(ui(80), { ...view, more: true, entries: [entry({})] })[3],
-    ).toBe("  Showing the latest event. Pass --limit to see more.");
-  });
-
-  it("handles a task without activity", () => {
-    expect(renderActivity(ui(80), { ...view, entries: [] })).toEqual([
-      "",
-      "  KAN-3 Fix login redirect · Activity",
-      "",
-      "  No activity yet.",
-      "",
-    ]);
+    expect(lines[3]).toContain("--limit");
+    expect(lines[5]?.endsWith("…")).toBe(true);
   });
 });

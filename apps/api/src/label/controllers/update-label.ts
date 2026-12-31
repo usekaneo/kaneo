@@ -1,18 +1,29 @@
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import db from "../../database";
 import { labelTable, projectTable, taskTable } from "../../database/schema";
 
 import { publishEvent } from "../../events";
 import { notifySyncWorkspaceLabelChanged } from "../../plugins/sync/workspace-label-changed";
+import { withLabelTransaction } from "../with-label-transaction";
 
-async function updateLabel(id: string, name: string, color: string) {
-  const result = await db.transaction(async (tx) => {
-    const label = await tx.query.labelTable.findFirst({
-      where: (label, { eq }) => eq(label.id, id),
-    });
+async function updateLabel(
+  id: string,
+  name: string,
+  color: string,
+  authorizedWorkspaceId?: string,
+) {
+  const result = await withLabelTransaction(async (tx) => {
+    const [label] = await tx
+      .select()
+      .from(labelTable)
+      .where(eq(labelTable.id, id))
+      .for("update");
 
-    if (!label) {
+    if (
+      !label ||
+      (authorizedWorkspaceId !== undefined &&
+        label.workspaceId !== authorizedWorkspaceId)
+    ) {
       throw new HTTPException(404, {
         message: "Label not found",
       });
@@ -25,7 +36,14 @@ async function updateLabel(id: string, name: string, color: string) {
 
     const [updatedLabel] = await tx
       .update(labelTable)
-      .set({ name, color })
+      .set({
+        name,
+        color,
+        // A task-specific rename no longer represents this workspace label.
+        ...(label.taskId && label.name !== name
+          ? { workspaceLabelId: null }
+          : {}),
+      })
       .where(and(eq(labelTable.id, id), isNull(labelTable.deletionStartedAt)))
       .returning();
 
@@ -41,7 +59,7 @@ async function updateLabel(id: string, name: string, color: string) {
         .where(
           and(
             eq(labelTable.workspaceId, label.workspaceId),
-            eq(labelTable.name, label.name),
+            eq(labelTable.workspaceLabelId, id),
             isNotNull(labelTable.taskId),
           ),
         );
@@ -76,6 +94,10 @@ async function updateLabel(id: string, name: string, color: string) {
   for (const { projectId } of result.projects) {
     await publishEvent("project.updated", { projectId });
   }
+  if (!result.original.taskId && result.original.workspaceId)
+    await publishEvent("workspace.labels_updated", {
+      workspaceId: result.original.workspaceId,
+    });
   if (result.original.name !== name) {
     if (!result.original.taskId && result.original.workspaceId)
       await notifySyncWorkspaceLabelChanged(result.original.workspaceId, id, {

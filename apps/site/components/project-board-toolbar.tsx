@@ -13,22 +13,18 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/menu";
-import labelColors from "@/constants/label-colors";
-import type { BoardFilters } from "@/hooks/use-task-filters";
+import type { BoardFilters } from "@/hooks/filter-tasks";
 import { getColumnIcon } from "@/lib/column";
 import { getPriorityIcon } from "@/lib/priority";
 import type { ProjectWithTasks } from "@/types/project";
-
-type WorkspaceLabel = {
-  id: string;
-  name: string;
-  color: string;
-};
+import type Task from "@/types/task";
+import messages from "../../../i18n/en-US.json";
+import { fillMessage } from "./landing/app-preview/fill-message";
 
 type ActiveUsers = {
-  members?: Array<{
+  members: Array<{
     userId: string;
-    user?: {
+    user: {
       image?: string | null;
       name?: string | null;
     } | null;
@@ -36,17 +32,16 @@ type ActiveUsers = {
 };
 
 type BoardToolbarProps = {
-  project?: ProjectWithTasks | null;
+  project: ProjectWithTasks;
   filters: BoardFilters;
   updateFilter: (
     key: keyof BoardFilters,
     value: BoardFilters[keyof BoardFilters],
   ) => void;
-  updateLabelFilter: (labelId: string) => void;
   clearFilters: () => void;
   hasActiveFilters: boolean;
-  users?: ActiveUsers;
-  workspaceLabels: WorkspaceLabel[];
+  users: ActiveUsers;
+  workspaceLabels: Task["labels"];
   viewMode: "board" | "list";
   setViewMode: (mode: "board" | "list") => void;
 };
@@ -88,6 +83,9 @@ function ActiveFilterChip({
       <span className="h-full w-px bg-border" />
       <button
         className="inline-flex h-full w-7 items-center justify-center rounded-r-md text-foreground/70 hover:bg-accent/70 hover:text-foreground"
+        aria-label={fillMessage(messages.tasks.filterBar.removeFilter, {
+          name: subject,
+        })}
         onClick={onClear}
         type="button"
       >
@@ -124,7 +122,6 @@ export default function BoardToolbar({
   project,
   filters,
   updateFilter,
-  updateLabelFilter,
   clearFilters,
   hasActiveFilters,
   users,
@@ -135,18 +132,15 @@ export default function BoardToolbar({
   const selectedStatusIds = filters.status ?? [];
   const selectedPriorityIds = filters.priority ?? [];
   const selectedAssigneeIds = filters.assignee ?? [];
+  const selectedLabels = filters.labels ?? [];
   const selectedDueDateFilters = filters.dueDate ?? [];
 
   const getStatusDisplayName = (statusId: string) => {
-    const column = project?.columns?.find(
-      (col: { id: string; isFinal?: boolean }) => col.id === statusId,
-    );
+    const column = project.columns.find((column) => column.id === statusId);
     return column?.name || statusId;
   };
   const getStatusIcon = (statusId: string) => {
-    const column = project?.columns?.find(
-      (col: { id: string; isFinal?: boolean }) => col.id === statusId,
-    );
+    const column = project.columns.find((column) => column.id === statusId);
     return getColumnIcon(statusId, column?.isFinal);
   };
 
@@ -154,11 +148,11 @@ export default function BoardToolbar({
     priority.charAt(0).toUpperCase() + priority.slice(1);
 
   const getAssigneeDisplayName = (userId: string) => {
-    const member = users?.members?.find((m) => m.userId === userId);
+    const member = users.members.find((m) => m.userId === userId);
     return member?.user?.name || "Unknown";
   };
   const getAssigneeAvatar = (userId: string) => {
-    const member = users?.members?.find((m) => m.userId === userId);
+    const member = users.members.find((m) => m.userId === userId);
     return (
       <Avatar className="h-4 w-4">
         <AvatarImage
@@ -172,75 +166,13 @@ export default function BoardToolbar({
     );
   };
 
-  const uniqueLabels = workspaceLabels.reduce(
-    (acc: WorkspaceLabel[], label: WorkspaceLabel) => {
-      const existing = acc.find(
-        (l) => l.name === label.name && l.color === label.color,
-      );
-      if (!existing) acc.push(label);
-      return acc;
-    },
-    [],
-  );
-
-  const isLabelGroupSelected = (label: { name: string; color: string }) => {
-    return workspaceLabels
-      .filter((l) => l.name === label.name && l.color === label.color)
-      .some((l) => filters.labels?.includes(l.id));
-  };
-
-  const toggleStatusFilter = (statusId: string) => {
-    const exists = selectedStatusIds.includes(statusId);
-    const next = exists
-      ? selectedStatusIds.filter((id) => id !== statusId)
-      : [...selectedStatusIds, statusId];
-    updateFilter("status", next.length > 0 ? next : null);
-  };
-
-  const togglePriorityFilter = (priority: string) => {
-    const exists = selectedPriorityIds.includes(priority);
-    const next = exists
-      ? selectedPriorityIds.filter((id) => id !== priority)
-      : [...selectedPriorityIds, priority];
-    updateFilter("priority", next.length > 0 ? next : null);
-  };
-
-  const toggleAssigneeFilter = (userId: string) => {
-    const exists = selectedAssigneeIds.includes(userId);
-    const next = exists
-      ? selectedAssigneeIds.filter((id) => id !== userId)
-      : [...selectedAssigneeIds, userId];
-    updateFilter("assignee", next.length > 0 ? next : null);
-  };
-
-  const toggleDueDateFilter = (dueDate: string) => {
-    const exists = selectedDueDateFilters.includes(dueDate);
-    const next = exists
-      ? selectedDueDateFilters.filter((id) => id !== dueDate)
-      : [...selectedDueDateFilters, dueDate];
-    updateFilter("dueDate", next.length > 0 ? next : null);
-  };
-
-  const toggleLabelGroup = (label: { name: string; color: string }) => {
-    const matching = workspaceLabels.filter(
-      (l) => l.name === label.name && l.color === label.color,
-    );
-    const anySelected = matching.some((l) => filters.labels?.includes(l.id));
-
-    for (const l of matching) {
-      if (
-        (anySelected && filters.labels?.includes(l.id)) ||
-        (!anySelected && !filters.labels?.includes(l.id))
-      ) {
-        updateLabelFilter(l.id);
-      }
-    }
-  };
-
-  const clearLabelFilters = () => {
-    if (!filters.labels || filters.labels.length === 0) return;
-    for (const labelId of filters.labels) updateLabelFilter(labelId);
-  };
+  function toggleFilter(key: keyof BoardFilters, value: string) {
+    const current = filters[key] ?? [];
+    const next = current.includes(value)
+      ? current.filter((entry) => entry !== value)
+      : [...current, value];
+    updateFilter(key, next.length ? next : null);
+  }
 
   return (
     <div className="border-border/80 border-b bg-card/80 backdrop-blur supports-[backdrop-filter]:bg-card/70">
@@ -285,32 +217,26 @@ export default function BoardToolbar({
                         <CheckSlot checked={selectedStatusIds.length === 0} />
                         All statuses
                       </button>
-                      {project?.columns?.map(
-                        (column: {
-                          id: string;
-                          name: string;
-                          isFinal?: boolean;
-                        }) => (
-                          <button
-                            key={column.id}
-                            className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-left text-xs ${
-                              selectedStatusIds.includes(column.id)
-                                ? "bg-accent text-accent-foreground"
-                                : "text-foreground/90 hover:bg-accent/60 hover:text-foreground"
-                            }`}
-                            onClick={() => toggleStatusFilter(column.id)}
-                            type="button"
-                          >
-                            <CheckSlot
-                              checked={selectedStatusIds.includes(column.id)}
-                            />
-                            <span className="inline-flex h-4 w-4 items-center justify-center">
-                              {getStatusIcon(column.id)}
-                            </span>
-                            <span className="truncate">{column.name}</span>
-                          </button>
-                        ),
-                      )}
+                      {project.columns.map((column) => (
+                        <button
+                          key={column.id}
+                          className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-left text-xs ${
+                            selectedStatusIds.includes(column.id)
+                              ? "bg-accent text-accent-foreground"
+                              : "text-foreground/90 hover:bg-accent/60 hover:text-foreground"
+                          }`}
+                          onClick={() => toggleFilter("status", column.id)}
+                          type="button"
+                        >
+                          <CheckSlot
+                            checked={selectedStatusIds.includes(column.id)}
+                          />
+                          <span className="inline-flex h-4 w-4 items-center justify-center">
+                            {getStatusIcon(column.id)}
+                          </span>
+                          <span className="truncate">{column.name}</span>
+                        </button>
+                      ))}
                     </div>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
@@ -341,7 +267,7 @@ export default function BoardToolbar({
                               ? "bg-accent text-accent-foreground"
                               : "text-foreground/90 hover:bg-accent/60 hover:text-foreground"
                           }`}
-                          onClick={() => togglePriorityFilter(priority)}
+                          onClick={() => toggleFilter("priority", priority)}
                           type="button"
                         >
                           <CheckSlot
@@ -377,7 +303,7 @@ export default function BoardToolbar({
                         <CheckSlot checked={selectedAssigneeIds.length === 0} />
                         All assignees
                       </button>
-                      {users?.members?.map((member) => (
+                      {users.members.map((member) => (
                         <button
                           key={member.userId}
                           className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-left text-xs ${
@@ -385,7 +311,9 @@ export default function BoardToolbar({
                               ? "bg-accent text-accent-foreground"
                               : "text-foreground/90 hover:bg-accent/60 hover:text-foreground"
                           }`}
-                          onClick={() => toggleAssigneeFilter(member.userId)}
+                          onClick={() =>
+                            toggleFilter("assignee", member.userId)
+                          }
                           type="button"
                         >
                           <CheckSlot
@@ -440,7 +368,7 @@ export default function BoardToolbar({
                                 ? "bg-accent text-accent-foreground"
                                 : "text-foreground/90 hover:bg-accent/60 hover:text-foreground"
                             }`}
-                            onClick={() => toggleDueDateFilter(dueDate)}
+                            onClick={() => toggleFilter("dueDate", dueDate)}
                             type="button"
                           >
                             <CheckSlot
@@ -460,29 +388,27 @@ export default function BoardToolbar({
                   </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent className="w-64">
                     <DropdownMenuItem
-                      onClick={clearLabelFilters}
+                      onClick={() => updateFilter("labels", null)}
                       className="h-8 rounded-md text-sm"
                     >
-                      <CheckSlot
-                        checked={!filters.labels || filters.labels.length === 0}
-                      />
+                      <CheckSlot checked={selectedLabels.length === 0} />
                       All labels
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    {uniqueLabels.length > 0 ? (
-                      uniqueLabels.map((label) => (
+                    {workspaceLabels.length > 0 ? (
+                      workspaceLabels.map((label) => (
                         <DropdownMenuItem
                           key={label.id}
-                          onClick={() => toggleLabelGroup(label)}
+                          onClick={() => toggleFilter("labels", label.id)}
                           className="h-8 rounded-md text-sm"
                         >
-                          <CheckSlot checked={isLabelGroupSelected(label)} />
+                          <CheckSlot
+                            checked={selectedLabels.includes(label.id)}
+                          />
                           <span
                             className="h-2.5 w-2.5 shrink-0 rounded-full"
                             style={{
-                              backgroundColor:
-                                labelColors.find((c) => c.value === label.color)
-                                  ?.color || "var(--color-neutral-400)",
+                              backgroundColor: label.color,
                             }}
                           />
                           <span className="max-w-20 truncate">
@@ -598,12 +524,12 @@ export default function BoardToolbar({
               />
             )}
 
-            {filters.labels && filters.labels.length > 0 && (
+            {selectedLabels.length > 0 && (
               <ActiveFilterChip
                 subject="Labels"
                 operator="include any of"
-                value={`${filters.labels.length} selected`}
-                onClear={clearLabelFilters}
+                value={`${selectedLabels.length} selected`}
+                onClear={() => updateFilter("labels", null)}
               />
             )}
           </div>

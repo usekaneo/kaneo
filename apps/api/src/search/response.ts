@@ -1,6 +1,6 @@
 import { responseTimestamp, z } from "../openapi";
 
-export const searchResultSchema = z
+const searchResultSchema = z
   .object({
     id: z.string(),
     type: z.enum(["task", "project", "workspace", "comment", "activity"]),

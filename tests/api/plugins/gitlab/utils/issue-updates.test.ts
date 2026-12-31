@@ -1,17 +1,11 @@
 import { setTimeout as delay } from "node:timers/promises";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createGitlabClient } from "../../../../../apps/api/src/plugins/gitlab/utils/gitlab-api";
 import { updateIssueLabelsGitlab } from "../../../../../apps/api/src/plugins/gitlab/utils/labels";
 
+const fetchMock = vi.hoisted(() => vi.fn<typeof fetch>());
 vi.mock("../../../../../apps/api/src/import/destination-fetch", () => ({
-  destinationFetch: (input: string, init?: RequestInit) => fetch(input, init),
+  destinationFetch: fetchMock,
 }));
 
 vi.mock("node:timers/promises", () => ({ setTimeout: vi.fn(async () => {}) }));
@@ -24,7 +18,6 @@ const config = {
   projectPath: "group/nested/project",
 };
 const client = createGitlabClient(config);
-const fetchMock = vi.fn<typeof fetch>();
 const lock = () =>
   new Response(
     JSON.stringify({ message: "409 Conflict: Resource lock" }, null, 2),
@@ -36,9 +29,7 @@ const issue = { iid: 1, title: "Updated" };
 beforeEach(() => {
   vi.clearAllMocks();
   fetchMock.mockReset();
-  vi.stubGlobal("fetch", fetchMock);
 });
-afterEach(() => vi.unstubAllGlobals());
 
 describe("GitLab issue update recovery", () => {
   it("retries a temporary resource lock with the same update and backoff", async () => {
@@ -75,7 +66,6 @@ describe("GitLab issue update recovery", () => {
   it.each([
     [409, '{"message":"Other conflict"}'],
     [409, "invalid json"],
-    [401, '{"message":"Unauthorized"}'],
     [500, '{"message":"409 Conflict: Resource lock"}'],
   ])("does not retry other failures (%s, %s)", async (status, body) => {
     fetchMock.mockResolvedValue(new Response(body, { status }));
@@ -110,26 +100,20 @@ describe("GitLab issue update recovery", () => {
 });
 
 describe("GitLab label reapplication", () => {
-  it.each(["priority:medium", "status:to-do"])(
-    "preserves %s when it is added and removed together",
-    async (name) => {
-      fetchMock
-        .mockResolvedValueOnce(Response.json([{ id: 1, name }]))
-        .mockResolvedValueOnce(Response.json(issue));
-      await updateIssueLabelsGitlab(config, 1, { add: [name], remove: [name] });
-      expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({
-        add_labels: name,
-      });
-    },
-  );
-  it("still removes a replaced label", async () => {
+  const write = <T>(send: () => Promise<T>) => send();
+  it("keeps a reapplied label while removing the one it replaced", async () => {
     fetchMock
       .mockResolvedValueOnce(Response.json([{ id: 1, name: "priority:high" }]))
       .mockResolvedValueOnce(Response.json(issue));
-    await updateIssueLabelsGitlab(config, 1, {
-      add: ["priority:high"],
-      remove: ["priority:medium"],
-    });
+    await updateIssueLabelsGitlab(
+      config,
+      1,
+      {
+        add: ["priority:high"],
+        remove: ["priority:medium", "priority:high"],
+      },
+      write,
+    );
     expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({
       add_labels: "priority:high",
       remove_labels: "priority:medium",

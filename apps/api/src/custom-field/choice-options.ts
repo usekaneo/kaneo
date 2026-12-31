@@ -5,8 +5,16 @@ export function isChoiceType(type: string): type is ChoiceType {
 }
 
 export function readOptions(options: unknown): string[] {
-  if (!Array.isArray(options)) return [];
-  return options.filter(
+  let decoded = options;
+  if (typeof options === "string") {
+    try {
+      decoded = JSON.parse(options);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(decoded)) return [];
+  return decoded.filter(
     (option): option is string => typeof option === "string",
   );
 }
@@ -80,4 +88,17 @@ export function findNewHiddenPicks(
   return parseChoiceValue(next, type).filter(
     (option) => hidden.includes(option) && !kept.has(option),
   );
+}
+
+export function omitHiddenChoices(
+  value: string,
+  type: ChoiceType,
+  hidden: string[],
+): string {
+  if (hidden.length === 0) return value;
+  const choices = parseChoiceValue(value, type);
+  const visible = choices.filter((choice) => !hidden.includes(choice));
+  if (visible.length === choices.length) return value;
+  if (type === "dropdown") return visible[0] ?? "";
+  return visible.length > 0 ? JSON.stringify(visible) : "";
 }

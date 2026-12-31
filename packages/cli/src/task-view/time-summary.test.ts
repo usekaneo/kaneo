@@ -25,8 +25,8 @@ describe("summarizeTime", () => {
           entry({ id: "e1" }),
           entry({
             id: "e2",
-            userId: "u2",
-            userName: "Grace Hopper",
+            userId: null,
+            userName: null,
             startTime: "2026-10-07T11:30:00.000Z",
             endTime: null,
             duration: null,
@@ -48,23 +48,10 @@ describe("summarizeTime", () => {
           startedAt: "2026-10-07T11:00:00.000Z",
         },
         {
-          user: { id: "u2", name: "Grace Hopper" },
+          user: null,
           startedAt: "2026-10-07T11:30:00.000Z",
         },
       ],
     });
-  });
-
-  it("reports nothing tracked for a task without entries", () => {
-    expect(summarizeTime([], now)).toEqual({ totalSeconds: 0, running: [] });
-  });
-
-  it("keeps a running timer without a user", () => {
-    expect(
-      summarizeTime(
-        [entry({ id: "e1", userId: null, endTime: null, duration: null })],
-        now,
-      ).running,
-    ).toEqual([{ user: null, startedAt: "2026-10-07T08:00:00.000Z" }]);
   });
 });

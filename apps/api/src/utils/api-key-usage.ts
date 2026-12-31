@@ -9,6 +9,7 @@ export type ApiKeyUsageRow = Pick<
   | "rateLimitEnabled"
   | "rateLimitMax"
   | "rateLimitTimeWindow"
+  | "rateLimitWindowStart"
   | "refillAmount"
   | "refillInterval"
   | "remaining"
@@ -19,6 +20,7 @@ export type ApiKeyAllowance = {
   status: "valid";
   remaining: number | null;
   lastRefillAt: Date | null;
+  rateLimitWindowStart: Date | null;
   requestCount: number;
   rateLimit: ApiKeyRateLimit | null;
 };
@@ -33,7 +35,7 @@ type RateWindow = {
 function currentWindow(apiKey: ApiKeyUsageRow, now: Date): RateWindow {
   const limit = apiKey.rateLimitMax ?? 100;
   const length = apiKey.rateLimitTimeWindow ?? 60_000;
-  const anchor = apiKey.lastRequest;
+  const anchor = apiKey.rateLimitWindowStart ?? apiKey.lastRequest;
   if (!anchor || now.getTime() - anchor.getTime() >= length)
     return { limit, length, count: 0, anchor: now };
   return { limit, length, count: apiKey.requestCount ?? 0, anchor };
@@ -88,13 +90,12 @@ export function evaluateApiKeyUsage(
     };
 
   const used =
-    window && consume
-      ? { ...window, count: window.count + 1, anchor: now }
-      : window;
+    window && consume ? { ...window, count: window.count + 1 } : window;
   return {
     status: "valid",
     remaining: consume && remaining !== null ? remaining - 1 : remaining,
     lastRefillAt,
+    rateLimitWindowStart: used?.anchor ?? null,
     requestCount: used ? used.count : (apiKey.requestCount ?? 0),
     rateLimit: used && windowRateLimit(used),
   };

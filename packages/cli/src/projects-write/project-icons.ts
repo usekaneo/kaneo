@@ -3,7 +3,7 @@ import { InvalidArgument } from "../errors/errors.js";
 
 export const DEFAULT_PROJECT_ICON = "Layout";
 
-export const PROJECT_ICONS = [
+const PROJECT_ICONS = [
   "Layout",
   "Briefcase",
   "FolderKanban",

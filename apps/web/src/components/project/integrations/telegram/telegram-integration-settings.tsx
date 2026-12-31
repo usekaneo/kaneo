@@ -1,3 +1,6 @@
+import { useDeliveryActions } from "@/hooks/mutations/use-delivery-actions";
+import { useResetDeliveryForm } from "@/components/project/integrations/delivery-panel/use-reset-delivery-form";
+import { saveTelegramIntegration } from "@/fetchers/telegram-integration";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { UnplugIcon, PlugIcon } from "lucide-react";
 import React from "react";
@@ -11,21 +14,19 @@ import { EventChecklist } from "@/components/project/integrations/event-checklis
 import { IntegrationPanel } from "@/components/project/integrations/panel/integration-panel";
 import { IntegrationPanelSection } from "@/components/project/integrations/panel/integration-panel-section";
 import { Form, FormField } from "@/components/ui/form";
-import {
-  useCreateTelegramIntegration,
-  useDeleteTelegramIntegration,
-  useUpdateTelegramIntegration,
-} from "@/hooks/mutations/telegram-integration/use-telegram-integration";
 import useGetTelegramIntegration from "@/hooks/queries/telegram-integration/use-get-telegram-integration";
 import { toast } from "@/lib/toast";
-import { buildTelegramRequest } from "./build-telegram-request";
+import {
+  buildTelegramRequest,
+  normalizeServerUrl,
+} from "./build-telegram-request";
 import { TelegramFields } from "./telegram-fields";
 import {
   type TelegramFormValues,
   telegramFormSchema,
   toTelegramFormValues,
 } from "./telegram-form-values";
-import { TelegramLoadError } from "./telegram-load-error";
+import { IntegrationLoadError } from "@/components/project/integrations/panel/integration-load-error";
 
 const PROVIDER_NAME = "Telegram";
 
@@ -42,12 +43,8 @@ export function TelegramIntegrationSettings({
     refetch,
     isRefetching,
   } = useGetTelegramIntegration(projectId);
-  const { mutateAsync: createIntegration, isPending: isCreating } =
-    useCreateTelegramIntegration();
-  const { mutateAsync: updateIntegration, isPending: isUpdating } =
-    useUpdateTelegramIntegration();
-  const { mutateAsync: deleteIntegration, isPending: isDeleting } =
-    useDeleteTelegramIntegration();
+  const { saveIntegration, deleteIntegration, isBusy, isDeleting } =
+    useDeliveryActions("telegram", projectId, saveTelegramIntegration);
   const normalizedValues = React.useMemo(
     () => toTelegramFormValues(integration),
     [integration],
@@ -57,24 +54,18 @@ export function TelegramIntegrationSettings({
     resolver: standardSchemaResolver(telegramFormSchema),
     defaultValues: toTelegramFormValues(null),
   });
-  const { reset } = form;
-  const lastResetKeyRef = React.useRef<string | null>(null);
-  const resetKey = `${projectId}:${integration?.id ?? "none"}`;
-
-  React.useEffect(() => {
-    if (form.formState.isDirty && lastResetKeyRef.current === resetKey) {
-      return;
-    }
-
-    reset(normalizedValues);
-    lastResetKeyRef.current = resetKey;
-  }, [form.formState.isDirty, normalizedValues, reset, resetKey]);
+  // Compare a token change with the server the user saw when editing began.
+  const { defaultValues } = form.formState;
+  useResetDeliveryForm(form, projectId, integration?.id, normalizedValues);
 
   const isConnected = Boolean(integration?.botTokenConfigured);
-  const isBusy = isCreating || isUpdating || isDeleting;
 
   const onSubmit = async (values: TelegramFormValues) => {
-    const request = buildTelegramRequest(values, isConnected);
+    const request = buildTelegramRequest(
+      values,
+      isConnected,
+      defaultValues?.serverUrl || null,
+    );
 
     if (request.kind === "invalid") {
       form.setError(request.field, { message: t(request.messageKey) });
@@ -82,15 +73,11 @@ export function TelegramIntegrationSettings({
     }
 
     try {
-      if (request.kind === "create") {
-        await createIntegration({ projectId, data: request.data });
-      } else {
-        await updateIntegration({ projectId, json: request.json });
-      }
-
+      await saveIntegration(request);
       form.reset({
         ...values,
         botToken: "",
+        serverUrl: normalizeServerUrl(values.serverUrl),
         chatId: values.chatId.trim(),
         threadId: values.threadId.trim(),
       });
@@ -106,7 +93,7 @@ export function TelegramIntegrationSettings({
 
   const handleToggleActive = async (checked: boolean) => {
     try {
-      await updateIntegration({ projectId, json: { isActive: checked } });
+      await saveIntegration({ kind: "update", json: { isActive: checked } });
       toast.success(
         checked
           ? t("settings:telegramIntegration.toast.enabled")
@@ -146,7 +133,8 @@ export function TelegramIntegrationSettings({
 
   if (error) {
     return (
-      <TelegramLoadError
+      <IntegrationLoadError
+        message={t("settings:telegramIntegration.loadError")}
         onRetry={() => void refetch()}
         retrying={isRefetching}
       />

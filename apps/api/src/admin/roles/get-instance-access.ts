@@ -18,7 +18,7 @@ export type InstanceAccess = {
 const NO_ACCESS: InstanceAccess = { isAdmin: false, permissions: [] };
 
 /** The built-in admin role grants everything; custom roles what they list. */
-export async function getRoleAccess(
+async function getRoleAccess(
   role: string | null | undefined,
   database: DbOrTx = db,
 ): Promise<InstanceAccess> {

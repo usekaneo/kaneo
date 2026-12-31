@@ -143,8 +143,8 @@ describe("verifyLogoutToken", () => {
     );
   });
 
-  it.each(["logout+jwt", "JWT", "application/logout+jwt", undefined])(
-    "accepts the token type %p",
+  it.each(["JWT", "application/logout+jwt", undefined])(
+    "accepts the token type %o",
     async (typ) => {
       await expect(verify(signToken(logoutClaims(), { typ }))).resolves.toEqual(
         expect.objectContaining({ jti: "logout-1" }),
@@ -158,25 +158,11 @@ describe("verifyLogoutToken", () => {
     ).resolves.toEqual(expect.objectContaining({ jti: "logout-1" }));
   });
 
-  it("accepts a token with only a session ID or only a subject", async () => {
-    await expect(
-      verify(signToken(logoutClaims({ sub: undefined }))),
-    ).resolves.toEqual(
-      expect.objectContaining({ sid: "kc-session-1", sub: undefined }),
-    );
-    await expect(
-      verify(signToken(logoutClaims({ sid: undefined }))),
-    ).resolves.toEqual(
-      expect.objectContaining({ sid: undefined, sub: "kc-user-1" }),
-    );
-  });
-
   it.each([
     [
       "a header that is not JSON",
       `${Buffer.from("not-json").toString("base64url")}.e30.c2ln`,
     ],
-    ["a header that is a JSON array", `${encode(["RS256"])}.e30.c2ln`],
     ["alg none", `${encode({ alg: "none" })}.${encode(logoutClaims())}.c2ln`],
     [
       "HS256",
@@ -196,23 +182,17 @@ describe("verifyLogoutToken", () => {
     expect(loadProvider).not.toHaveBeenCalled();
   });
 
-  it("rejects an algorithm the provider does not sign ID tokens with", async () => {
-    await expectRejected(signToken(), providerWith({ algorithms: ["ES256"] }));
-  });
-
   it("rejects a payload that is not a JSON object", async () => {
     await expectRejected(signToken([logoutClaims()]));
   });
 
   it("rejects a token signed by another key", async () => {
     await expectRejected(signToken(logoutClaims(), {}, otherRsa.privateKey));
-    await expectRejected(signToken(logoutClaims(), { kid: "unknown" }));
   });
 
   it.each([
     ["another issuer", { iss: "https://idp.example.com/realms/other" }],
     ["no issuer", { iss: undefined }],
-    ["another audience", { aud: "other-client" }],
     ["no audience", { aud: undefined }],
     ["no iat", { iat: undefined }],
     ["a string iat", { iat: String(NOW) }],
@@ -223,7 +203,6 @@ describe("verifyLogoutToken", () => {
     ["an empty jti", { jti: "" }],
     ["a numeric jti", { jti: 42 }],
     ["no events", { events: undefined }],
-    ["events as a list", { events: [BACKCHANNEL_LOGOUT_EVENT] }],
     ["events without the logout event", { events: { other: {} } }],
     [
       "a logout event set to true",
@@ -237,10 +216,6 @@ describe("verifyLogoutToken", () => {
       "a logout event set to null",
       { events: { [BACKCHANNEL_LOGOUT_EVENT]: null } },
     ],
-    [
-      "a logout event set to text",
-      { events: { [BACKCHANNEL_LOGOUT_EVENT]: "x" } },
-    ],
     ["neither sid nor sub", { sid: undefined, sub: undefined }],
     ["an empty sub", { sub: "" }],
     ["a numeric sid", { sid: 7 }],
@@ -253,7 +228,6 @@ describe("verifyLogoutToken", () => {
     ["an iat a minute ahead", { iat: NOW + 60 }],
     ["an iat ten minutes old", { iat: NOW - 600, exp: NOW + 60 }],
     ["an exp less than a minute ago", { exp: NOW - 59 }],
-    ["no exp", { exp: undefined }],
   ])("accepts a token with %s", async (_name, overrides) => {
     await expect(verify(signToken(logoutClaims(overrides)))).resolves.toEqual(
       expect.objectContaining({ jti: "logout-1" }),

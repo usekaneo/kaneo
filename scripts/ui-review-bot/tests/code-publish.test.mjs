@@ -98,10 +98,8 @@ test("partial reviews are visible and model prose cannot inject HTML or mentions
     ],
   });
   assert.ok(body.includes("Review incomplete"));
-  assert.ok(body.includes("<summary>Findings (Beta)</summary>"));
-  assert.ok(body.includes("<summary>Run info</summary>"));
   assert.ok(!body.includes("<script>"));
   assert.ok(!body.includes("@everyone"));
   assert.ok(body.includes(`/blob/${report.head}/apps/api/src/index.ts#L5`));
-  assert.ok(body.includes("$0.00100"));
+  assert.ok(body.includes("$0.001"));
 });

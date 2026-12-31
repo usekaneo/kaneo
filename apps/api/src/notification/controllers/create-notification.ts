@@ -2,6 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import db from "../../database";
 import { notificationTable } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { trackEventWork } from "../../events/pending";
 import { deliverNotification } from "../../notification-preferences/delivery";
 
 import { safeOutboundError } from "../../utils/outbound-request";
@@ -84,7 +85,7 @@ export async function dispatchNotification(
     notificationId: notification.id,
     userId: notification.userId,
   });
-  void deliverNotification(notification.id).catch((error) => {
+  void trackEventWork(deliverNotification(notification.id)).catch((error) => {
     console.error("Failed to deliver notification", {
       notificationId: notification.id,
       error: safeOutboundError(error),

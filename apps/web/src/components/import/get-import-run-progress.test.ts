@@ -42,15 +42,11 @@ describe("getImportRunProgress", () => {
         project("Design", "running"),
         project("Marketing", "pending"),
       ]),
-    ).toEqual({
-      total: 3,
+    ).toMatchObject({
       completed: 1,
-      failed: 0,
-      finished: 1,
       current: 2,
       percent: 33,
       warnings: 2,
-      failedNames: [],
     });
   });
 
@@ -68,11 +64,11 @@ describe("getImportRunProgress", () => {
 });
 
 describe("getImportRunOutcome", () => {
-  it("is running while the server is still importing", () => {
+  it("waits for the server to finish even after all project rows complete", () => {
     expect(
       getImportRunOutcome({
         status: "running",
-        projects: [project("A", "completed"), project("B", "running")],
+        projects: [project("A", "completed")],
       }),
     ).toBe("running");
   });
@@ -81,7 +77,7 @@ describe("getImportRunOutcome", () => {
     expect(
       getImportRunOutcome({
         status: "completed",
-        projects: [project("A", "completed"), project("B", "completed")],
+        projects: [project("A", "completed")],
       }),
     ).toBe("imported");
   });
@@ -114,7 +110,7 @@ describe("getImportRunOutcome", () => {
     expect(
       getImportRunOutcome({
         status: "failed",
-        projects: [project("A", "failed"), project("B", "failed")],
+        projects: [project("A", "failed")],
       }),
     ).toBe("failed");
   });

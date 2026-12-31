@@ -14,6 +14,7 @@ import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { signUpWithSession } from "./helpers/auth-session";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -46,10 +47,11 @@ async function seed() {
     role: "owner",
   });
   const { project } = await createProjectFixture({ workspaceId: workspace.id });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({ projectId: project.id, title: "Task", number: 1 })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Task",
+    number: 1,
+  });
   await db
     .update(schema.projectTable)
     .set({ lastTaskNumber: 1 })
@@ -116,14 +118,14 @@ describe("an archived workspace over HTTP", () => {
       body: { userId: member.id, name: "Archive test" },
     });
     const { app } = createApp();
-    const request = (headers: Record<string, string>) =>
+    const request = (headers: HeadersInit) =>
       app.request(`/api/task/${task.id}`, { headers });
 
     expect((await request({ "x-api-key": key })).status).toBe(200);
     await setArchived(workspace.id, true);
     for (const headers of [
-      { "x-api-key": key },
-      { authorization: `Bearer ${key}` },
+      new Headers({ "x-api-key": key }),
+      new Headers({ authorization: `Bearer ${key}` }),
     ]) {
       const response = await request(headers);
       expect(response.status).toBe(403);
@@ -160,7 +162,7 @@ describe("an archived workspace over HTTP", () => {
     mockAuthenticatedSession(member);
     const { app } = createApp();
     const path = `/api/task/by-ticket-id/${project.slug}-1`;
-    const headers = [
+    const headers: HeadersInit[] = [
       {},
       { "x-api-key": key },
       { authorization: `Bearer ${key}` },
@@ -195,30 +197,23 @@ describe("an archived workspace's public links", () => {
       .update(schema.projectTable)
       .set({ isPublic: true })
       .where(eq(schema.projectTable.id, project.id));
-    const [asset] = await db
-      .insert(schema.assetTable)
-      .values({
-        workspaceId: workspace.id,
-        projectId: project.id,
-        taskId: task.id,
-        objectKey: randomUUID(),
-        filename: "image.png",
-        mimeType: "image/png",
-        size: 3,
-        surface: "description",
-        createdBy: member.id,
-      })
-      .returning();
-    const [feed] = await db
-      .insert(schema.calendarFeedTable)
-      .values({
-        projectId: project.id,
-        userId: member.id,
-        token: randomBytes(32).toString("hex"),
-        labelIds: [],
-        timeZone: "UTC",
-      })
-      .returning();
+    const asset = await insertFixture(schema.assetTable, {
+      workspaceId: workspace.id,
+      projectId: project.id,
+      taskId: task.id,
+      objectKey: randomUUID(),
+      filename: "image.png",
+      mimeType: "image/png",
+      size: 3,
+      surface: "description",
+      createdBy: member.id,
+    });
+    const feed = await insertFixture(schema.calendarFeedTable, {
+      projectId: project.id,
+      token: randomBytes(32).toString("hex"),
+      labelIds: [],
+      timeZone: "UTC",
+    });
     const paths = [
       `/public-project/${project.id}`,
       `/public-project/${project.id}/description?offset=0`,
@@ -245,30 +240,24 @@ describe("an archived workspace's public links", () => {
 describe("an archived workspace's integrations", () => {
   it("pauses deferred jobs without discarding their pending work", async () => {
     const { workspace, project, task } = await seed();
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type: "gitea",
-        isActive: true,
-        config: "{}",
-      })
-      .returning();
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: "gitea",
+      isActive: true,
+      config: "{}",
+    });
     const metadata = JSON.stringify({
       deferredIssueEdit: { id: "pending" },
       syncLabelFieldsDeferred: "pending",
     });
-    const [link] = await db
-      .insert(schema.externalLinkTable)
-      .values({
-        taskId: task.id,
-        integrationId: integration.id,
-        resourceType: "issue",
-        externalId: "1",
-        url: "https://gitea.example.com/acme/app/issues/1",
-        metadata,
-      })
-      .returning();
+    const link = await insertFixture(schema.externalLinkTable, {
+      taskId: task.id,
+      integrationId: integration.id,
+      resourceType: "issue",
+      externalId: "1",
+      url: "https://gitea.example.com/acme/app/issues/1",
+      metadata,
+    });
     await setArchived(workspace.id, true);
     expect(await replayDeferredIssueEdits()).toMatchObject({ degraded: false });
     expect(await replayDeferredLabelFields()).toMatchObject({
@@ -278,7 +267,7 @@ describe("an archived workspace's integrations", () => {
       .select()
       .from(schema.externalLinkTable)
       .where(eq(schema.externalLinkTable.id, link.id));
-    expect(stored.metadata).toBe(metadata);
+    expect(stored?.metadata).toBe(metadata);
   });
 
   it("continues a completed recurring task after its workspace is archived", async () => {
@@ -323,11 +312,11 @@ describe("an archived workspace's integrations", () => {
       }),
     });
     const lookup = () =>
-      findAllIntegrationsByGiteaRepo(
-        "https://gitea.example.com",
-        "acme",
-        "app",
-      );
+      findAllIntegrationsByGiteaRepo({
+        html_url: "https://gitea.example.com/acme/app",
+        owner: { login: "acme" },
+        name: "app",
+      });
 
     expect(await lookup()).toHaveLength(1);
     const syncedBefore = await getSyncIntegrations(project.id);
@@ -364,31 +353,25 @@ describe("an archived workspace through Better Auth organization endpoints", () 
       .update(schema.userTable)
       .set({ emailVerified: true })
       .where(eq(schema.userTable.id, invitee.userId));
-    const [workspace] = await db
-      .insert(schema.workspaceTable)
-      .values({
-        name: "Archived org",
-        slug: `archived-${randomUUID()}`,
-        createdAt: new Date(),
-      })
-      .returning();
+    const workspace = await insertFixture(schema.workspaceTable, {
+      name: "Archived org",
+      slug: `archived-${randomUUID()}`,
+      createdAt: new Date(),
+    });
     await db.insert(schema.workspaceUserTable).values({
       workspaceId: workspace.id,
       userId: member.userId,
       role: "owner",
       joinedAt: new Date(),
     });
-    const [invitation] = await db
-      .insert(schema.invitationTable)
-      .values({
-        workspaceId: workspace.id,
-        inviterId: member.userId,
-        email: "invitee@example.com",
-        role: "member",
-        status: "pending",
-        expiresAt: new Date(Date.now() + 86_400_000),
-      })
-      .returning();
+    const invitation = await insertFixture(schema.invitationTable, {
+      workspaceId: workspace.id,
+      inviterId: member.userId,
+      email: "invitee@example.com",
+      role: "member",
+      status: "pending",
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
     const call = (
       cookies: string,
       path: string,
@@ -540,21 +523,19 @@ describe("an archived workspace through Better Auth organization endpoints", () 
   it("ignores unrelated fields when resolving an archived organization target", async () => {
     const { member, invitee, workspace, invitation, call } =
       await organizationFixture();
-    const [active] = await db
-      .insert(schema.workspaceTable)
-      .values({ name: "Active org", slug: randomUUID(), createdAt: new Date() })
-      .returning();
-    const [otherInvitation] = await db
-      .insert(schema.invitationTable)
-      .values({
-        workspaceId: active.id,
-        inviterId: member.userId,
-        email: "invitee@example.com",
-        role: "member",
-        status: "pending",
-        expiresAt: new Date(Date.now() + 86_400_000),
-      })
-      .returning();
+    const active = await insertFixture(schema.workspaceTable, {
+      name: "Active org",
+      slug: randomUUID(),
+      createdAt: new Date(),
+    });
+    const otherInvitation = await insertFixture(schema.invitationTable, {
+      workspaceId: active.id,
+      inviterId: member.userId,
+      email: "invitee@example.com",
+      role: "member",
+      status: "pending",
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
     expect(
       (
         await call(member.cookies, "/auth/organization/set-active", {

@@ -8,15 +8,12 @@ import {
   creemApiKey,
   creemWebhookSecret,
 } from "../../apps/api/src/billing/config";
-import {
-  decryptSecret,
-  encryptSecret,
-} from "../../apps/api/src/notification-preferences/secrets";
+import { decryptSecret } from "../../apps/api/src/notification-preferences/secrets";
 import {
   getGithubApp,
   resolveGithubPrivateKey,
 } from "../../apps/api/src/plugins/github/utils/github-app";
-import { assertStorageConfigured } from "../../apps/api/src/storage/s3";
+import { getStorageConfig } from "../../apps/api/src/storage/s3";
 import getSettings from "../../apps/api/src/utils/get-settings";
 import { getGithubSsoOAuthCredentials } from "../../apps/api/src/utils/github-sso-env";
 import { verifyTurnstile } from "../../apps/api/src/utils/verify-turnstile";
@@ -96,17 +93,18 @@ describe("secrets read from _FILE variables", () => {
     expect(resolveGithubPrivateKey()).toBe("pem");
   });
 
-  it("reads GitHub sign-in client secrets from files", () => {
+  it("prefers complete GitHub OAuth credentials and falls back to legacy files", () => {
+    process.env.GITHUB_CLIENT_ID = "legacy-id";
+    secretFile("GITHUB_CLIENT_SECRET", "legacy-secret");
     process.env.GITHUB_OAUTH_CLIENT_ID = "oauth-id";
     secretFile("GITHUB_OAUTH_CLIENT_SECRET", "oauth-secret");
     expect(getGithubSsoOAuthCredentials()).toEqual({
       clientId: "oauth-id",
       clientSecret: "oauth-secret",
     });
+    expect(getSettings().hasGithubSignIn).toBe(true);
 
-    delete process.env.GITHUB_OAUTH_CLIENT_ID;
-    process.env.GITHUB_CLIENT_ID = "legacy-id";
-    secretFile("GITHUB_CLIENT_SECRET", "legacy-secret");
+    delete process.env.GITHUB_OAUTH_CLIENT_SECRET_FILE;
     expect(getGithubSsoOAuthCredentials()).toEqual({
       clientId: "legacy-id",
       clientSecret: "legacy-secret",
@@ -122,13 +120,6 @@ describe("secrets read from _FILE variables", () => {
     });
   });
 
-  it("encrypts notification secrets with a key from a file", () => {
-    secretFile("NOTIFICATION_SECRET_ENCRYPTION_KEY", "encryption-key");
-    const encrypted = encryptSecret("webhook-token");
-    expect(encrypted).toMatch(/^enc:v1:/);
-    expect(decryptSecret(encrypted)).toBe("webhook-token");
-  });
-
   it("creates instance webhook signing secrets with a file-backed encryption key", () => {
     secretFile("NOTIFICATION_SECRET_ENCRYPTION_KEY", "encryption-key");
     const { secret, encrypted } = newSigningSecret();
@@ -141,7 +132,7 @@ describe("secrets read from _FILE variables", () => {
     process.env.S3_BUCKET = "kaneo";
     secretFile("S3_ACCESS_KEY_ID", "access-key");
     secretFile("S3_SECRET_ACCESS_KEY", "secret-key");
-    const config = assertStorageConfigured();
+    const config = getStorageConfig();
     expect(config.accessKeyId).toBe("access-key");
     expect(config.secretAccessKey).toBe("secret-key");
   });
@@ -183,6 +174,7 @@ describe("secrets read from _FILE variables", () => {
       clientId: "",
       clientSecret: "",
     });
+    expect(getSettings().hasGithubSignIn).toBe(false);
   });
 
   it("keeps settings available when a billing secret file is broken", () => {
@@ -198,7 +190,7 @@ describe("secrets read from _FILE variables", () => {
     const file = missingSecretFile("S3_ACCESS_KEY_ID");
     let message = "";
     try {
-      assertStorageConfigured();
+      getStorageConfig();
     } catch (error) {
       message = (error as Error).message;
     }

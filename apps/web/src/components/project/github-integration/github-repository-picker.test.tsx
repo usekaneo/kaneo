@@ -1,11 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
   afterEach,
   beforeEach,
@@ -98,27 +92,31 @@ function show(selectedRepository?: string) {
 }
 
 describe("GitHub repository picker", () => {
-  it("loads more pages on demand and keeps earlier results", async () => {
+  it("retries the same page on demand and merges results without duplicates", async () => {
     m.list
       .mockResolvedValueOnce(
-        result(["first"], { installationPage: 2, repositoryPage: 1 }),
+        result(["first", "shared"], { installationPage: 2, repositoryPage: 1 }),
       )
-      .mockResolvedValueOnce(result(["second"], null, 10));
+      .mockRejectedValueOnce(new Error("Unavailable"))
+      .mockResolvedValueOnce(result(["shared", "second"], null, 1));
     show();
     await screen.findByText("owner/first");
     expect(m.list).toHaveBeenCalledTimes(1);
-    expect(m.list).toHaveBeenLastCalledWith(
-      "project",
-      { installationPage: 1, repositoryPage: 1 },
-      undefined,
-    );
     fireEvent.click(
       screen.getByRole("button", {
         name: "settings:repositoryBrowser.loadMore",
       }),
     );
+    await screen.findByText("settings:repositoryBrowser.loadError");
+    expect(screen.getByText("owner/first")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "settings:repositoryBrowser.tryAgain",
+      }),
+    );
     await screen.findByText("owner/second");
     expect(screen.getByText("owner/first")).toBeInTheDocument();
+    expect(screen.getByText("owner/shared")).toBeInTheDocument();
     expect(m.list).toHaveBeenLastCalledWith(
       "project",
       { installationPage: 2, repositoryPage: 1 },
@@ -227,35 +225,5 @@ describe("GitHub repository picker", () => {
     expect(screen.queryByText("owner/private-old-user")).toBeNull();
     await screen.findByText("settings:repositoryBrowser.loadError");
     expect(screen.queryByText("owner/private-old-user")).toBeNull();
-  });
-
-  it("retries a failed continuation from the same cursor", async () => {
-    m.list
-      .mockResolvedValueOnce(
-        result(["first"], { installationPage: 1, repositoryPage: 2 }),
-      )
-      .mockRejectedValueOnce(new Error("Unavailable"))
-      .mockResolvedValueOnce(result(["second"], null, 10));
-    show();
-    await screen.findByText("owner/first");
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "settings:repositoryBrowser.loadMore",
-      }),
-    );
-    await screen.findByText("settings:repositoryBrowser.loadError");
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "settings:repositoryBrowser.tryAgain",
-      }),
-    );
-    await screen.findByText("owner/second");
-    await waitFor(() =>
-      expect(m.list).toHaveBeenLastCalledWith(
-        "project",
-        { installationPage: 1, repositoryPage: 2 },
-        undefined,
-      ),
-    );
   });
 });

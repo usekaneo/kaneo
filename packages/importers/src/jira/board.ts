@@ -37,7 +37,7 @@ export async function readBoardColumns(
   }
 }
 
-export function pickBoard(
+function pickBoard(
   boards: JiraBoard[],
   projectKey: string,
 ): JiraBoard | undefined {

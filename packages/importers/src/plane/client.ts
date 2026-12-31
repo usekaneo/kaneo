@@ -61,7 +61,7 @@ export type PlaneComment = {
   actor_detail?: PlaneUser | null;
 };
 
-export type PlanePage<T> =
+type PlanePage<T> =
   | T[]
   | {
       results?: T[] | null;
@@ -75,10 +75,10 @@ export type PageProgress = (loaded: number, total: number | undefined) => void;
 
 export type WorkItemSegment = "work-items" | "issues";
 
-export const PAGE_SIZE = 100;
-export const REQUEST_TIMEOUT_MS = 30_000 + MAX_PACE_MS;
+const PAGE_SIZE = 100;
+const REQUEST_TIMEOUT_MS = 30_000 + MAX_PACE_MS;
 
-export const WORK_ITEM_FIELDS = [
+const WORK_ITEM_FIELDS = [
   "id",
   "name",
   "description_html",

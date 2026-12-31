@@ -1,7 +1,7 @@
 import { createJsonClient, SourceHttpError } from "../http.js";
 import type { FetchLike } from "../types.js";
 
-export const LINEAR_API_URL = "https://api.linear.app";
+const LINEAR_API_URL = "https://api.linear.app";
 
 export const INVALID_API_KEY_MESSAGE =
   "Linear rejected the API key. Create a personal API key under Settings > Account > Security & access and try again.";
@@ -14,7 +14,7 @@ const RATE_LIMIT_RESET_HEADERS = [
   "x-ratelimit-complexity-reset",
 ];
 
-export type LinearGraphQLError = {
+type LinearGraphQLError = {
   message?: string;
   extensions?: { code?: string; type?: string; statusCode?: number };
 };
@@ -83,7 +83,7 @@ export function createLinearGraphQL(
   };
 }
 
-export function retryRateLimitedResponses(fetchImpl: FetchLike): FetchLike {
+function retryRateLimitedResponses(fetchImpl: FetchLike): FetchLike {
   return async (input, init) => {
     const res = await fetchImpl(input, init);
     if (res.status < 400 || res.status === 429) return res;

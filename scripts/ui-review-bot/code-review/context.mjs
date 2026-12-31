@@ -14,11 +14,11 @@ export const sourcePath = (value) =>
 
 export function changedLines(patch) {
   const lines = new Set();
-  let current = 0;
+  let current;
   for (const line of patch.split("\n")) {
     const hunk = line.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
     if (hunk) current = Number(hunk[1]);
-    else if (line.startsWith("+++")) continue;
+    else if (current === undefined) continue;
     else if (line.startsWith("+")) lines.add(current++);
     else if (line.startsWith("-")) lines.add(Math.max(1, current));
     else if (line.startsWith(" ")) current++;
@@ -49,23 +49,61 @@ export class Snapshot {
       throw new Error("Review needs immutable commit SHAs.");
     Object.assign(this, { root, base, head });
     this.cache = new Map();
+    this.trees = new Map();
   }
   git(args) {
-    return command("git", ["--no-pager", ...args], { cwd: this.root });
+    return command("git", ["--no-pager", ...args], {
+      cwd: this.root,
+      // Source line numbers and NUL-delimited paths depend on exact whitespace.
+      trim: args[0] !== "show" && !args.includes("-z"),
+    });
+  }
+  async grep(args) {
+    try {
+      return await this.git(["grep", ...args]);
+    } catch (error) {
+      if (error.code === 1) return "";
+      throw error;
+    }
   }
   async read(file, revision = this.head) {
     if (!sourcePath(file)) throw new Error("Unsupported source path.");
     const key = `${revision}:${file}`;
     if (!this.cache.has(key)) {
-      const value = await this.git(["show", key]).catch(() => null);
-      this.cache.set(key, value);
+      if (!(await this.files(revision)).has(file)) return null;
+      this.cache.set(key, await this.git(["show", key]));
     }
     return this.cache.get(key);
   }
-  async files() {
-    return (await this.git(["ls-tree", "-r", "--name-only", this.head]))
-      .split("\n")
-      .filter(sourcePath);
+  async files(revision = this.head) {
+    if (!this.trees.has(revision)) {
+      const files = await this.git([
+        "ls-tree",
+        "-r",
+        "--name-only",
+        "-z",
+        revision,
+      ]);
+      this.trees.set(revision, new Set(files.split("\0").filter(sourcePath)));
+    }
+    return this.trees.get(revision);
+  }
+  async changedFiles() {
+    return (await this.git(["diff", "--name-only", "-z", this.base, this.head]))
+      .split("\0")
+      .filter(Boolean);
+  }
+  patch(file) {
+    return this.git([
+      "diff",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--unified=4",
+      this.base,
+      this.head,
+      "--",
+      file,
+    ]);
   }
   async lookup(request) {
     if (request?.kind === "file" && sourcePath(request.value)) {
@@ -87,8 +125,7 @@ export class Snapshot {
       request?.kind === "symbol" &&
       /^[a-zA-Z_$][\w$]{2,79}$/.test(request.value)
     ) {
-      const matches = await this.git([
-        "grep",
+      const matches = await this.grep([
         "-n",
         "-F",
         "-e",
@@ -98,7 +135,7 @@ export class Snapshot {
         "apps",
         "packages",
         "tests",
-      ]).catch(() => "");
+      ]);
       const output = [];
       for (const hit of matches.split("\n").slice(0, 12)) {
         const match = hit.match(/^[a-f0-9]{40}:([^:]+):(\d+):/);
@@ -207,8 +244,7 @@ export class Snapshot {
       for (const value of [
         ...new Set([...queryKeys, ...exports, symbol]),
       ].slice(0, 4)) {
-        const hits = await this.git([
-          "grep",
+        const hits = await this.grep([
           "-n",
           "-F",
           "-e",
@@ -219,7 +255,7 @@ export class Snapshot {
             ? item.path.split("/").slice(0, 2).join("/")
             : "apps",
           "packages",
-        ]).catch(() => "");
+        ]);
         const parsed = hits
           .split("\n")
           .map((hit) => hit.match(/^[a-f0-9]{40}:([^:]+):(\d+):(.*)$/))
@@ -255,6 +291,7 @@ export class Snapshot {
       const app = item.path.match(/^(apps\/[^/]+\/src)\//)?.[1];
       if (!app) continue;
       // Include app-wide middleware and the constraints of tables actually used.
+      const tables = [...new Set(content.match(/\b\w+Table\b/g) || [])];
       for (const revision of ["head", "base"]) {
         for (const file of [`${app}/index.ts`, `${app}/database/schema.ts`]) {
           const text = await this.read(
@@ -262,7 +299,6 @@ export class Snapshot {
             revision === "base" ? this.base : this.head,
           );
           if (text === null) continue;
-          const tables = [...new Set(content.match(/\b\w+Table\b/g) || [])];
           for (const [i, line] of text.split("\n").entries()) {
             if (
               file.endsWith("/index.ts")
@@ -288,11 +324,9 @@ export class Snapshot {
     const bounded = [];
     let size = 0;
     const priority = (c) =>
-      /authenticate|database\/schema/.test(c.path)
+      /authenticate|database\/schema|^apps\/[^/]+\/src\/index\.ts$/.test(c.path)
         ? 0
-        : /^apps\/[^/]+\/src\/index\.ts$/.test(c.path)
-          ? 0
-          : c.importance;
+        : c.importance;
     for (const item of context.sort((a, b) => priority(a) - priority(b))) {
       if (size + item.text.length > 32_000) continue;
       bounded.push(item);
@@ -301,72 +335,35 @@ export class Snapshot {
     return bounded;
   }
 
-  async *packets() {
-    const all = (
-      await this.git(["diff", "--name-only", "-z", this.base, this.head])
-    )
-      .split("\0")
-      .filter(Boolean);
-    const omitted = all.filter((file) => !sourcePath(file));
+  async *packets(files) {
     let batches = 0;
-    for (const file of all.filter(sourcePath)) {
-      const patch = await this.git([
-        "diff",
-        "--no-ext-diff",
-        "--no-textconv",
-        "--unified=4",
-        this.base,
-        this.head,
-        "--",
-        file,
-      ]);
-      if (patch.length > 24_000 || batches >= 12) {
-        omitted.push(file);
-        continue;
-      }
+    for (const file of files) {
+      if (batches >= 12) break;
+      if (!sourcePath(file)) continue;
+      const patch = await this.patch(file);
+      if (patch.length > 24_000) continue;
       batches++;
       yield await this.collect({
         files: [file],
         patches: new Map([[file, patch]]),
       });
     }
-    yield {
-      changed: [],
-      omitted,
-      coverage:
-        "Only listed changed files were reviewed; source context is bounded.",
-    };
   }
 
   async collect(selection = {}) {
-    const all = (
-      await this.git(["diff", "--name-only", "-z", this.base, this.head])
-    )
-      .split("\0")
-      .filter(Boolean);
-    const files = (selection.files || all).filter(sourcePath);
+    const all = selection.files ?? (await this.changedFiles());
+    const files = all.filter(sourcePath);
     const changed = [];
     const omitted = selection.files ? [] : all.filter((p) => !sourcePath(p));
     const context = [];
     let remaining = 55_000;
     for (const file of files) {
-      const patch =
-        selection.patches?.get(file) ||
-        (await this.git([
-          "diff",
-          "--no-ext-diff",
-          "--no-textconv",
-          "--unified=4",
-          this.base,
-          this.head,
-          "--",
-          file,
-        ]));
-      const lines = changedLines(patch);
+      const patch = selection.patches?.get(file) ?? (await this.patch(file));
       if (patch.length > remaining || changed.length >= 20) {
         omitted.push(file);
         continue;
       }
+      const lines = changedLines(patch);
       const after = await this.read(file);
       const before = await this.read(file, this.base);
       changed.push({ path: file, lines, patch });
@@ -385,7 +382,7 @@ export class Snapshot {
     const testIndex = [];
     const indexedTests = new Set();
     let indexSize = 0;
-    const available = await this.files();
+    const available = [...(await this.files())];
     for (const item of changed) {
       const filename = path.posix.basename(item.path).replace(/\.[^.]+$/, "");
       const stem =
@@ -403,8 +400,7 @@ export class Snapshot {
         ...source.matchAll(/(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/g),
       ].map((m) => m[1]);
       for (const symbol of symbols.slice(0, 4)) {
-        const hits = await this.git([
-          "grep",
+        const hits = await this.grep([
           "-l",
           "-F",
           "-e",
@@ -413,7 +409,7 @@ export class Snapshot {
           "--",
           ":(glob)**/*.test.*",
           ":(glob)**/*.spec.*",
-        ]).catch(() => "");
+        ]);
         for (const hit of hits.split("\n")) {
           const file = hit.replace(/^[a-f0-9]{40}:/, "");
           if (sourcePath(file)) names.add(file);
@@ -555,9 +551,5 @@ export class Snapshot {
           revision: ref.revision || "head",
         }
       : false;
-  }
-
-  async citation(ref) {
-    return Boolean(await this.resolveCitation(ref));
   }
 }

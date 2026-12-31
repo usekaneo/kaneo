@@ -15,10 +15,15 @@ import { useSettledSession } from "@/components/auth/use-settled-session";
 import PageTitle from "@/components/page-title";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { acceptWorkspaceInvitation } from "@/hooks/mutations/workspace-user/accept-workspace-invitation";
 import { useGetInvitationDetails } from "@/hooks/queries/invitation/use-get-invitation-details";
 import { authClient } from "@/lib/auth-client";
 import { formatDateMedium } from "@/lib/format";
 import { toast } from "@/lib/toast";
+import queryClient from "@/query-client";
+
+const invitationButtonClassName =
+  "h-auto min-h-10 max-w-full min-w-fit flex-1 wrap-anywhere whitespace-normal text-center sm:h-auto sm:min-h-9";
 
 export const Route = createFileRoute("/invitation/accept/$inviteId")({
   component: AcceptInvitation,
@@ -136,7 +141,7 @@ function AcceptInvitation() {
             />
             <Button
               size="lg"
-              className="w-full"
+              className="h-auto min-h-10 w-full wrap-anywhere whitespace-normal text-center sm:h-auto sm:min-h-9"
               onClick={() => goToAuth("/auth/sign-up")}
             >
               {t("auth:invitation.createAccount")}
@@ -163,16 +168,10 @@ function AcceptInvitation() {
   const accept = async () => {
     setIsAccepting(true);
     try {
-      const { data, error } = await authClient.organization.acceptInvitation({
-        invitationId: inviteId,
+      const workspaceId = await acceptWorkspaceInvitation(queryClient, {
+        id: inviteId,
+        email: session.user.email,
       });
-      if (error) {
-        toast.error(error.message || t("auth:invitation.toast.acceptFailed"));
-        setIsAccepting(false);
-        return;
-      }
-      const workspaceId = data?.invitation.organizationId ?? "";
-      await authClient.organization.setActive({ organizationId: workspaceId });
       toast.success(t("auth:invitation.toast.acceptSuccess"), {
         icon: UserCheckIcon,
       });
@@ -232,21 +231,32 @@ function AcceptInvitation() {
               </AlertDescription>
             </Alert>
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               size="lg"
+              className={invitationButtonClassName}
               disabled={isAccepting || isSwitching}
               render={<Link to="/dashboard" />}
             >
               {t("auth:invitation.notNow")}
             </Button>
             {isRecipient ? (
-              <Button size="lg" loading={isAccepting} onClick={accept}>
+              <Button
+                size="lg"
+                className={invitationButtonClassName}
+                loading={isAccepting}
+                onClick={accept}
+              >
                 {t("auth:invitation.join")}
               </Button>
             ) : (
-              <Button size="lg" loading={isSwitching} onClick={switchAccount}>
+              <Button
+                size="lg"
+                className={invitationButtonClassName}
+                loading={isSwitching}
+                onClick={switchAccount}
+              >
                 {t("auth:invitation.switchAccount")}
               </Button>
             )}

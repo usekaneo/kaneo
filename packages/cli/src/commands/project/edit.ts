@@ -17,72 +17,70 @@ import { resolveWorkspaceId } from "../../services/selection.js";
 import { Session } from "../../services/session.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runProjectEdit = Effect.fn("command.project.edit")(
-  function* (options: {
-    readonly project: Option.Option<string>;
-    readonly name: Option.Option<string>;
-    readonly key: Option.Option<string>;
-    readonly description: Option.Option<string>;
-    readonly descriptionFile: Option.Option<string>;
-    readonly icon: Option.Option<string>;
-    readonly public: boolean;
-    readonly private: boolean;
-  }) {
-    const session = yield* Session;
-    const description = yield* readTextInput({
-      value: options.description,
-      file: options.descriptionFile,
-      flag: "--description",
-    });
-    const edits = yield* Effect.fromResult(
-      parseProjectEdits({
-        name: options.name,
-        key: options.key,
-        description,
-        icon: options.icon,
-        public: options.public,
-        private: options.private,
+const runProjectEdit = Effect.fn("command.project.edit")(function* (options: {
+  readonly project: Option.Option<string>;
+  readonly name: Option.Option<string>;
+  readonly key: Option.Option<string>;
+  readonly description: Option.Option<string>;
+  readonly descriptionFile: Option.Option<string>;
+  readonly icon: Option.Option<string>;
+  readonly public: boolean;
+  readonly private: boolean;
+}) {
+  const session = yield* Session;
+  const description = yield* readTextInput({
+    value: options.description,
+    file: options.descriptionFile,
+    flag: "--description",
+  });
+  const edits = yield* Effect.fromResult(
+    parseProjectEdits({
+      name: options.name,
+      key: options.key,
+      description,
+      icon: options.icon,
+      public: options.public,
+      private: options.private,
+    }),
+  );
+  const workspaceId = yield* resolveWorkspaceId();
+  const target = yield* resolveProjectRecord({
+    workspaceId,
+    reference: options.project,
+    scope: "any",
+    useContext: true,
+    prompt: "Choose a project to edit",
+    missing: "Which project should be changed?",
+    example: "kaneo project edit KAN --name Web",
+  });
+  const current = yield* withSpinner(`Loading ${target.name}`)(
+    getProjectRecord(target.id),
+  );
+  const body = buildProjectUpdate(current, edits);
+  const updated = yield* withSpinner(`Updating ${current.name}`)(
+    updateProject(current.id, body),
+  ).pipe(
+    Effect.catchTag("Conflict", (conflict) =>
+      explainKeyConflict(conflict, {
+        workspaceId,
+        name: body.name,
+        key: body.slug,
       }),
-    );
-    const workspaceId = yield* resolveWorkspaceId();
-    const target = yield* resolveProjectRecord({
-      workspaceId,
-      reference: options.project,
-      scope: "any",
-      useContext: true,
-      prompt: "Choose a project to edit",
-      missing: "Which project should be changed?",
-      example: "kaneo project edit KAN --name Web",
-    });
-    const current = yield* withSpinner(`Loading ${target.name}`)(
-      getProjectRecord(target.id),
-    );
-    const body = buildProjectUpdate(current, edits);
-    const updated = yield* withSpinner(`Updating ${current.name}`)(
-      updateProject(current.id, body),
-    ).pipe(
-      Effect.catchTag("Conflict", (conflict) =>
-        explainKeyConflict(conflict, {
-          workspaceId,
-          name: body.name,
-          key: body.slug,
-        }),
-      ),
-    );
+    ),
+  );
 
-    yield* emit(
-      toProjectRecordJson(updated, target.statistics, session.webUrl),
-      (ui, json) =>
-        renderProjectChange(ui, {
-          verb: "Updated",
-          name: json.name,
-          key: json.key,
-          url: json.url,
-          detail: describeEdits(edits),
-        }),
-    );
-  },
-);
+  yield* emit(
+    toProjectRecordJson(updated, target.statistics, session.webUrl),
+    (ui, json) =>
+      renderProjectChange(ui, {
+        verb: "Updated",
+        name: json.name,
+        key: json.key,
+        url: json.url,
+        detail: describeEdits(edits),
+      }),
+  );
+});
 
 export const projectEdit = Command.make(
   "edit",
@@ -131,7 +129,7 @@ export const projectEdit = Command.make(
       Flag.withDefault(false),
     ),
   },
-  (options) => runProjectEdit(options),
+  runProjectEdit,
 ).pipe(
   Command.withDescription(
     "Change a project's name, key, description, icon or visibility",

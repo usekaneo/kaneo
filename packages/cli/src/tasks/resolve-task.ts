@@ -23,7 +23,7 @@ export type ResolvedTask = {
   readonly url: string;
 };
 
-export function isTicketId(reference: string): boolean {
+function isTicketId(reference: string): boolean {
   return TICKET_ID.test(reference.trim());
 }
 

@@ -344,7 +344,7 @@ const giteaIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
   })
   .openapi(importIssuesRoute, async (c) => {
     const { projectId } = c.req.valid("json");
-    const result = await importGiteaIssues(projectId);
+    const result = await importGiteaIssues(projectId, c.get("userId"));
     return c.json(result, 200);
   });
 
@@ -373,7 +373,7 @@ export async function handleGiteaWebhookRoute(c: Context) {
   );
 
   if (!result.success) {
-    return c.json({ error: result.error }, 400);
+    return c.json({ error: result.error }, result.status ?? 400);
   }
 
   return c.json({ status: "success" });

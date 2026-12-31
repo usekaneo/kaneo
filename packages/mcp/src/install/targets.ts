@@ -56,7 +56,7 @@ export const INSTALL_TARGETS = [
   },
 ] as const satisfies readonly InstallTarget[];
 
-export function getClaudeDesktopConfigPath(): string {
+function getClaudeDesktopConfigPath(): string {
   const platform = process.platform;
   if (platform === "darwin") {
     return join(

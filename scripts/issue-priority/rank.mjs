@@ -2,12 +2,6 @@ import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
 const model = "typesafe/jev-1.13";
-const priorities = ["urgent", "high", "medium", "low"];
-const hasPriority = (issue) =>
-  issue.labels.some((label) =>
-    priorities.some((priority) => label.name === `priority:${priority}`),
-  );
-
 const question = {
   type: "choice",
   instructions:
@@ -21,6 +15,10 @@ const question = {
     low: "Minor defect, documentation or support question, polish, or speculative improvement.",
   },
 };
+const priorities = Object.keys(question.criteria);
+const priorityLabels = new Set(priorities.map((name) => `priority:${name}`));
+const hasPriority = (issue) =>
+  issue.labels.some((label) => priorityLabels.has(label.name));
 
 async function requestJSON(fetcher, url, options) {
   const response = await fetcher(url, {
@@ -35,7 +33,7 @@ async function requestJSON(fetcher, url, options) {
   return response.json();
 }
 
-export async function rankIssue(issue, apiKey, fetcher = fetch) {
+async function rankIssue(issue, apiKey, fetcher) {
   if (!apiKey) throw new Error("Set the OPENROUTER_API_KEY repository secret.");
 
   const result = await requestJSON(

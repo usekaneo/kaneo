@@ -102,15 +102,22 @@ describe("security credential caches", () => {
   });
 
   it.each(["one", "all", "key"] as const)(
-    "updates an inactive audit log after revoking %s",
+    "refreshes inactive audit and user data after revoking %s",
     async (kind) => {
       const { client, wrapper } = setup();
       const auditKey = [...ADMIN_AUDIT_LOG_QUERY_KEY, "admin", "", 1];
-      const oldLog = { entries: [], total: 0 };
       const newLog = { entries: [{ id: "revocation" }], total: 1 };
-      const fetchAudit = vi.fn().mockResolvedValue(oldLog);
-      await client.fetchQuery({ queryKey: auditKey, queryFn: fetchAudit });
-      fetchAudit.mockResolvedValue(newLog);
+      client.setQueryDefaults(auditKey, { queryFn: async () => newLog });
+      client.setQueryData(auditKey, { entries: [], total: 0 });
+      const directoryKey = [...ADMIN_USERS_QUERY_KEY, "admin", "", 0, {}];
+      const directory = (lastActiveAt: string | null) => ({
+        users: [{ id: "target", lastActiveAt }],
+        total: 1,
+      });
+      const previous = directory("2026-10-27T07:00:00Z");
+      const updated = directory(kind === "all" ? null : "2026-10-26T07:00:00Z");
+      client.setQueryDefaults(directoryKey, { queryFn: async () => updated });
+      client.setQueryData(directoryKey, previous);
       mocks.revokeOne.mockResolvedValue({ revoked: 1 });
       mocks.revokeAll.mockResolvedValue({ revoked: 2 });
       mocks.revokeKey.mockResolvedValue({ revoked: 1 });
@@ -133,53 +140,9 @@ describe("security credential caches", () => {
       });
 
       expect(client.getQueryData(auditKey)).toEqual(newLog);
-    },
-  );
-
-  it.each(["one", "all"] as const)(
-    "refreshes last activity in an inactive user directory after revoking %s",
-    async (kind) => {
-      const { client, wrapper } = setup();
-      const directoryKey = [...ADMIN_USERS_QUERY_KEY, "admin", "", 0, {}];
-      const oldDirectory = {
-        users: [{ id: "target", lastActiveAt: "2026-10-27T07:00:00Z" }],
-        total: 1,
-      };
-      const newDirectory = {
-        users: [
-          {
-            id: "target",
-            lastActiveAt: kind === "all" ? null : "2026-10-26T07:00:00Z",
-          },
-        ],
-        total: 1,
-      };
-      const fetchDirectory = vi.fn().mockResolvedValue(oldDirectory);
-      await client.fetchQuery({
-        queryKey: directoryKey,
-        queryFn: fetchDirectory,
-      });
-      fetchDirectory.mockResolvedValue(newDirectory);
-      mocks.revokeOne.mockResolvedValue({ revoked: 1 });
-      mocks.revokeAll.mockResolvedValue({ revoked: 2 });
-      const { result } = renderHook(
-        () => {
-          const one = useRevokeAdminUserSession();
-          const all = useRevokeAdminUserSessions();
-          return {
-            one: () =>
-              one.mutateAsync({ userId: "target", sessionId: "latest" }),
-            all: () => all.mutateAsync("target"),
-          };
-        },
-        { wrapper },
+      expect(client.getQueryData(directoryKey)).toEqual(
+        kind === "key" ? previous : updated,
       );
-
-      await act(async () => {
-        await result.current[kind]();
-      });
-
-      expect(client.getQueryData(directoryKey)).toEqual(newDirectory);
     },
   );
 });

@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import db from "../../database";
 import { userAvatarTable } from "../../database/schema";
 
-export async function getAvatar(id: string) {
+export default async function getAvatar(id: string) {
   const [avatar] = await db
     .select({
       id: userAvatarTable.id,
@@ -17,5 +17,3 @@ export async function getAvatar(id: string) {
 
   return avatar ?? null;
 }
-
-export default getAvatar;

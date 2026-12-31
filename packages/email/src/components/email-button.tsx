@@ -1,15 +1,13 @@
 import { Button, Img } from "react-email";
-import React from "react";
+import type { ReactNode } from "react";
 import { emailAsset } from "./assets";
 import { colors, fontFamily } from "./tokens";
-
-void React;
 
 type EmailButtonProps = {
   href: string;
   icon?: string;
   fullWidth?: boolean;
-  children: React.ReactNode;
+  children: ReactNode;
 };
 
 export function EmailButton({

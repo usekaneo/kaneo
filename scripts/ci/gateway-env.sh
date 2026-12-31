@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-compose=(docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml)
-"${compose[@]}" up -d --no-deps gateway
+compose=(docker compose --env-file /dev/null -p "${KANEO_CI_PROJECT:-kaneo-ci}" -f scripts/ci/compose.yml)
+"${compose[@]}" up -d --no-deps gateway >&2
 for mapping in APP:15173 SECOND:15174 UPGRADE:15175 MINIO:19040; do
   name=${mapping%%:*}
   port=${mapping##*:}

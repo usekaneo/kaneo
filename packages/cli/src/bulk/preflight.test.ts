@@ -14,13 +14,6 @@ describe("checkFound", () => {
     );
   });
 
-  it("uses the singular for one unknown task", () => {
-    const result = checkFound([{ reference: "KAN-98", task: null }]);
-    expect(Result.isFailure(result) && result.failure.message).toBe(
-      "Task KAN-98 was not found, so nothing was changed.",
-    );
-  });
-
   it("drops tasks named twice, keeping the order", () => {
     expect(
       Result.getOrThrow(

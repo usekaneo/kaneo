@@ -10,6 +10,9 @@ function useDeleteTaskRelation(taskId: string) {
     mutationFn: deleteTaskRelation,
     onSuccess: (deleted) => {
       void invalidateRelationTaskProject(queryClient, deleted.sourceTaskId);
+      if (deleted.relationType === "subtask") {
+        void invalidateRelationTaskProject(queryClient, deleted.targetTaskId);
+      }
       // Both ends go stale, and only one of them is the task this hook was
       // opened for. Queries default to refetchOnMount: false, so a closed but
       // cached end must refetch now or reopening it still lists the relation.

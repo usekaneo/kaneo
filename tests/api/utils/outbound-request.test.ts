@@ -1,8 +1,9 @@
 import { createHmac } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import {
+  afterAll,
   afterEach,
-  beforeEach,
+  beforeAll,
   describe,
   expect,
   it,
@@ -18,12 +19,10 @@ import {
 let server: Server;
 let base: string;
 let redirected = 0;
+let privateRequests = 0;
 let receivedSignature: string | string[] | undefined;
 let receivedBody = "";
-beforeEach(async () => {
-  redirected = 0;
-  receivedSignature = undefined;
-  receivedBody = "";
+beforeAll(async () => {
   server = createServer((request, response) => {
     if (request.url === "/signed") {
       receivedSignature = request.headers["x-kaneo-signature"];
@@ -40,6 +39,7 @@ beforeEach(async () => {
       return;
     }
     if (request.url === "/target") redirected++;
+    if (request.url === "/private") privateRequests++;
     if (request.url === "/slow-json") {
       response.writeHead(200);
       response.write('{"ok":');
@@ -61,18 +61,19 @@ beforeEach(async () => {
   if (!address || typeof address === "string")
     throw new Error("Missing test port");
   base = `http://127.0.0.1:${address.port}`;
-  vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", "true");
 });
-afterEach(async () => {
+afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
+});
+afterAll(async () => {
   server.closeAllConnections();
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
 describe("outbound notification transport", () => {
   it("accepts success and preserves HMAC-signed webhook payloads", async () => {
+    vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", "true");
     await expect(
       postToGenericWebhook(`${base}/signed`, { title: "test" }, "secret"),
     ).resolves.toBeUndefined();
@@ -97,11 +98,12 @@ describe("outbound notification transport", () => {
   });
   it("rejects private destinations by default before fetching", async () => {
     vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", "false");
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
-    await expect(postToGenericWebhook(`${base}/ok`, {})).rejects.toMatchObject({
+    await expect(
+      postToGenericWebhook(`${base}/private`, {}),
+    ).rejects.toMatchObject({
       reason: "destination",
     });
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(privateRequests).toBe(0);
   });
   it.each(["/hang", "/slow-json"])(
     "times out both headers and body reads: %s",

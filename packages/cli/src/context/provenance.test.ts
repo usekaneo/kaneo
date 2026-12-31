@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { emptyConfig, withProfile } from "../config/format.js";
 import type { SessionInputs } from "../services/session.js";
 import { outputProvenance } from "./output-provenance.js";
-import { buildProvenance, fingerprint } from "./provenance.js";
+import { buildProvenance } from "./provenance.js";
 
 const config = withProfile(emptyConfig, "work", () => ({
   apiUrl: "https://kaneo.example.com",
@@ -133,13 +133,6 @@ describe("buildProvenance", () => {
       fingerprint: null,
     });
     expect(provenance.workspace.source).toBe("none");
-  });
-});
-
-describe("fingerprint", () => {
-  it("shows only the last four characters of long secrets", () => {
-    expect(fingerprint("kaneo_live_abcdef123456")).toBe("3456");
-    expect(fingerprint("short")).toBeNull();
   });
 });
 

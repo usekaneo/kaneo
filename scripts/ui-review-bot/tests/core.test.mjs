@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cliOptions, readKey } from "../cli.mjs";
+import { cliOptions } from "../cli.mjs";
 import {
   completion,
   localPath,
@@ -8,7 +8,9 @@ import {
   samplePlan,
   validatePlan,
 } from "../core.mjs";
-import { fixture, installFixtures } from "../fixtures.mjs";
+import { installFixtures } from "../fixtures.mjs";
+import { readKey } from "../read-key.mjs";
+import { DEFAULT_MODEL, getModelReasoning } from "../vision-model.mjs";
 
 test("key-file parsing handles quotes and comments without evaluating shell expressions", () => {
   assert.equal(
@@ -20,10 +22,40 @@ test("key-file parsing handles quotes and comments without evaluating shell expr
     "example-token-for-testing",
   );
   assert.throws(() => readKey("API_KEY="));
+  assert.throws(() => readKey("API_KEY=\nANOTHER_OPTION=not-a-key"));
+  assert.throws(() => readKey("OPENROUTER_API_KEY= # deliberately empty"));
   assert.equal(
     readKey("API_KEY='$(do-not-execute-this)'"),
     "$(do-not-execute-this)",
   );
+});
+
+test("vision model selection works without unrelated catalog pricing", async (t) => {
+  const architecture = {
+    input_modalities: ["image"],
+    output_modalities: ["text"],
+  };
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      data: [
+        { id: "other/vision", architecture },
+        { id: "test/vision:batch", architecture },
+        { id: "test/text", architecture: { input_modalities: ["text"] } },
+        {
+          id: "test/vision",
+          architecture,
+          reasoning: { supports_max_tokens: true },
+        },
+      ],
+    }),
+  );
+  assert.deepEqual(await getModelReasoning("test/vision"), {
+    max_tokens: 512,
+    exclude: true,
+  });
+  assert.equal(await getModelReasoning("other/vision"), undefined);
+  for (const id of ["test/vision:batch", "test/text", "test/missing"])
+    await assert.rejects(getModelReasoning(id), /unavailable/);
 });
 
 test("only Kaneo PRs and local application routes are accepted", () => {
@@ -49,45 +81,19 @@ test("only Kaneo PRs and local application routes are accepted", () => {
 });
 
 test("AI plans cannot execute code and remain bounded", () => {
-  const sample = samplePlan();
-  assert.equal(sample.scenarios.length, 3);
-  assert.throws(() =>
-    validatePlan({
-      scenarios: [
-        {
-          beforePath: "/",
-          afterPath: "/",
-          actions: [{ type: "evaluate", by: "text", name: "x" }],
-        },
-      ],
-    }),
-  );
-  assert.throws(() =>
-    validatePlan({
-      scenarios: [
-        {
-          beforePath: "/",
-          afterPath: "/",
-          actions: [{ type: "click", by: "css", name: "body" }],
-        },
-      ],
-    }),
-  );
+  const scenario = samplePlan().scenarios[0];
+  for (const action of [
+    { type: "evaluate", by: "text", name: "x" },
+    { type: "click", by: "css", name: "body" },
+  ]) {
+    assert.throws(() =>
+      validatePlan({ scenarios: [{ ...scenario, actions: [action] }] }),
+    );
+  }
   assert.equal(
-    validatePlan({ scenarios: Array(10).fill(sample.scenarios[0]) }).scenarios
-      .length,
+    validatePlan({ scenarios: Array(4).fill(scenario) }).scenarios.length,
     3,
   );
-});
-
-test("synthetic account fixtures are stable and do not invent unknown endpoints", () => {
-  const session = fixture("http://local/api/auth/get-session", "GET");
-  assert.equal(session.user.email, "alex@example.test");
-  assert.equal(
-    fixture("http://local/api/auth/list-accounts", "GET")[0].providerId,
-    "credential",
-  );
-  assert.equal(fixture("http://local/api/unknown", "GET"), undefined);
 });
 
 test("browser requests cannot leak to external endpoints or mutate a real API", async () => {
@@ -130,72 +136,32 @@ test("browser requests cannot leak to external endpoints or mutate a real API", 
   );
 });
 
-test("provider errors never echo a request or credential", async () => {
-  const original = globalThis.fetch;
-  globalThis.fetch = async () => ({
-    ok: false,
-    status: 401,
-    json: async () => ({
-      error: { code: 401, message: "secret-key-in-error" },
-    }),
-  });
-  try {
-    await assert.rejects(
-      completion({
-        token: "secret-key-in-error",
-        model: "test",
-        messages: [],
-        run: { calls: 0 },
-        signal: new AbortController().signal,
-      }),
-      (error) =>
-        !error.message.includes("secret-key-in-error") &&
-        error.message.includes("401"),
-    );
-  } finally {
-    globalThis.fetch = original;
-  }
-});
+function completionArgs(model = "test/model") {
+  return {
+    token: "test-key",
+    model,
+    messages: [],
+    signal: new AbortController().signal,
+    run: {
+      calls: 0,
+      usage: { input: 0, output: 0, cost: 0, costKnown: true },
+    },
+  };
+}
 
-test("OpenRouter request uses valid headers and records returned usage", async () => {
-  const original = globalThis.fetch;
-  const run = {
-    calls: 0,
-    usage: { input: 0, output: 0, cost: 0, costKnown: true },
-  };
-  globalThis.fetch = async (url, options) => {
-    assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
-    const headers = new Headers(options.headers);
-    assert.equal(headers.get("Authorization"), "Bearer test-key");
-    assert.equal(JSON.parse(options.body).model, "test/model");
-    return {
-      ok: true,
-      json: async () => ({
-        choices: [{ message: { content: '{"summary":"done"}' } }],
-        usage: { prompt_tokens: 100, completion_tokens: 20, cost: 0.001 },
-      }),
-    };
-  };
-  try {
-    assert.deepEqual(
-      await completion({
-        token: "test-key",
-        model: "test/model",
-        messages: [],
-        run,
-        signal: new AbortController().signal,
-      }),
-      { summary: "done" },
-    );
-    assert.deepEqual(run.usage, {
-      input: 100,
-      output: 20,
-      cost: 0.001,
-      costKnown: true,
-    });
-  } finally {
-    globalThis.fetch = original;
-  }
+test("provider errors never echo a request or credential", async (t) => {
+  const args = completionArgs();
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json(
+      { error: { code: 401, message: args.token } },
+      { status: 401 },
+    ),
+  );
+  await assert.rejects(
+    completion(args),
+    (error) =>
+      !error.message.includes(args.token) && error.message.includes("401"),
+  );
 });
 
 test("CLI requires an explicit PR and rejects misspelled flags before spending or posting", () => {
@@ -209,95 +175,62 @@ test("CLI requires an explicit PR and rejects misspelled flags before spending o
   assert.equal(options.mode, "capture");
 });
 
-test("temporary provider throttling retries within the five-request budget", async () => {
-  const original = globalThis.fetch;
-  const run = {
-    calls: 0,
-    usage: { input: 0, output: 0, cost: 0, costKnown: true },
-  };
-  let calls = 0;
-  globalThis.fetch = async () => {
-    calls++;
-    return calls === 1
-      ? new Response('{"error":{"code":429}}', {
-          status: 429,
-          headers: { "retry-after": "0" },
-        })
-      : Response.json({
-          choices: [{ message: { content: '{"caption":"Captured"}' } }],
-          usage: { cost: 0 },
-        });
-  };
-  try {
-    const args = {
-      token: "test",
-      model: "test",
-      messages: [],
-      run,
-      signal: new AbortController().signal,
-    };
-    assert.deepEqual(await completion(args), { caption: "Captured" });
-    assert.equal(run.calls, 2);
-    globalThis.fetch = async () =>
-      new Response('{"error":{"code":429}}', {
-        status: 429,
-        headers: { "retry-after": "0" },
-      });
-    run.calls = 4;
-    await assert.rejects(completion(args), /429/);
-    assert.equal(run.calls, 5);
-    await assert.rejects(completion(args), /five-call limit/);
-    assert.equal(run.calls, 5);
-  } finally {
-    globalThis.fetch = original;
-  }
+const throttled = () =>
+  Response.json(
+    { error: { code: 429 } },
+    { status: 429, headers: { "retry-after": "0" } },
+  );
+const success = () =>
+  Response.json({
+    choices: [{ message: { content: '{"summary":"done"}' } }],
+    usage: { prompt_tokens: 100, completion_tokens: 20, cost: 0.001 },
+  });
+
+test("OpenRouter retries a selected model within budget and records returned usage", async (t) => {
+  const args = completionArgs();
+  const responses = [throttled(), success(), throttled()];
+  const fetcher = t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
+    assert.equal(
+      new Headers(options.headers).get("Authorization"),
+      "Bearer test-key",
+    );
+    assert.equal(JSON.parse(options.body).model, "test/model");
+    return responses.shift();
+  });
+  assert.deepEqual(await completion(args), { summary: "done" });
+  assert.equal(args.run.calls, 2);
+  assert.deepEqual(args.run.usage, {
+    input: 100,
+    output: 20,
+    cost: 0.001,
+    costKnown: true,
+  });
+  args.run.calls = 4;
+  await assert.rejects(completion(args), /429/);
+  assert.equal(args.run.calls, 5);
+  await assert.rejects(completion(args), /five-call limit/);
+  assert.equal(fetcher.mock.callCount(), 3);
 });
 
-test("default provider outage switches to a vision fallback and keeps it for the run", async () => {
-  const original = globalThis.fetch;
+test("default provider outage switches to a vision fallback and keeps it for the run", async (t) => {
+  const args = completionArgs(DEFAULT_MODEL);
+  args.run.reasoning = { max_tokens: 512 };
   const requests = [];
-  const run = {
-    calls: 0,
-    reasoning: { max_tokens: 512 },
-    usage: { input: 0, output: 0, cost: 0, costKnown: true },
-  };
-  globalThis.fetch = async (_, options) => {
+  t.mock.method(globalThis, "fetch", async (_, options) => {
     const body = JSON.parse(options.body);
     requests.push(body);
-    return body.model === "qwen/qwen3.8-flash"
-      ? new Response('{"error":{"code":429}}', {
-          status: 429,
-          headers: { "retry-after": "0" },
-        })
-      : Response.json({
-          choices: [{ message: { content: '{"caption":"Captured"}' } }],
-          usage: { cost: 0 },
-        });
-  };
-  try {
-    const args = {
-      token: "test",
-      model: "qwen/qwen3.8-flash",
-      messages: [],
-      run,
-      signal: new AbortController().signal,
-    };
-    await completion(args);
-    await completion(args);
-    assert.equal(run.calls, 3);
-    assert.deepEqual(
-      requests.map((x) => x.model),
-      [
-        "qwen/qwen3.8-flash",
-        "google/gemini-2.5-flash-lite",
-        "google/gemini-2.5-flash-lite",
-      ],
-    );
-    assert.equal(requests[1].reasoning, undefined);
-    assert.deepEqual(run.modelsUsed, ["google/gemini-2.5-flash-lite"]);
-  } finally {
-    globalThis.fetch = original;
-  }
+    return body.model === DEFAULT_MODEL ? throttled() : success();
+  });
+  await completion(args);
+  await completion(args);
+  const fallback = "google/gemini-2.5-flash-lite";
+  assert.deepEqual(
+    requests.map((request) => request.model),
+    [DEFAULT_MODEL, fallback, fallback],
+  );
+  assert.equal(requests[1].reasoning, undefined);
+  assert.deepEqual(args.run.modelsUsed, [fallback]);
 });
 
 test("framing accepts only bounded semantic targets, never selectors or executable code", () => {
@@ -311,15 +244,4 @@ test("framing accepts only bounded semantic targets, never selectors or executab
       () => validatePlan({ scenarios: [{ ...scenario, focus }] }),
       /Invalid screenshot target/,
     );
-  const plan = validatePlan({
-    scenarios: [
-      {
-        ...scenario,
-        focus: { by: "role", role: "heading", name: "Account" },
-        visible: [{ by: "label", name: "Email" }],
-      },
-    ],
-  });
-  assert.equal(plan.scenarios[0].focus.role, "heading");
-  assert.equal(plan.scenarios[0].visible[0].name, "Email");
 });

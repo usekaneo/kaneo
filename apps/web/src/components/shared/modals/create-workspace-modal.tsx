@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { SquarePlusIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Breadcrumb,
@@ -19,7 +19,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import useCreateWorkspace from "@/hooks/queries/workspace/use-create-workspace";
-import { authClient } from "@/lib/auth-client";
 import { toast } from "@/lib/toast";
 
 type CreateWorkspaceModalProps = {
@@ -36,14 +35,6 @@ function CreateWorkspaceModal({ open, onClose }: CreateWorkspaceModalProps) {
   const navigate = useNavigate();
   const { mutateAsync } = useCreateWorkspace();
 
-  useEffect(() => {
-    if (open && inputRef.current) {
-      setTimeout(() => {
-        inputRef.current?.focus();
-      }, 100);
-    }
-  }, [open]);
-
   const handleClose = () => {
     setName("");
     setDescription("");
@@ -52,15 +43,11 @@ function CreateWorkspaceModal({ open, onClose }: CreateWorkspaceModalProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || isSubmitting) return;
 
     setIsSubmitting(true);
     try {
       const createdWorkspace = await mutateAsync({ name, description });
-
-      await authClient.organization.setActive({
-        organizationId: createdWorkspace.id,
-      });
 
       await navigate({
         to: "/dashboard/workspace/$workspaceId",
@@ -86,7 +73,11 @@ function CreateWorkspaceModal({ open, onClose }: CreateWorkspaceModalProps) {
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-md" showCloseButton={false}>
+      <DialogContent
+        className="max-w-md"
+        showCloseButton={false}
+        initialFocus={inputRef}
+      >
         <DialogHeader>
           <DialogTitle asChild>
             <Breadcrumb>
@@ -110,6 +101,7 @@ function CreateWorkspaceModal({ open, onClose }: CreateWorkspaceModalProps) {
           <div className="space-y-4 px-6">
             <Input
               ref={inputRef}
+              aria-label={t("workspace:create.nameLabel")}
               unstyled
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -120,6 +112,7 @@ function CreateWorkspaceModal({ open, onClose }: CreateWorkspaceModalProps) {
 
             <Input
               unstyled
+              aria-label={t("workspace:create.descriptionLabel")}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder={t(

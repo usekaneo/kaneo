@@ -24,8 +24,8 @@ import { describeError } from "../errors/describe.js";
 import { emit } from "../output/emit.js";
 import { Output } from "../output/output.js";
 import { withSpinner } from "../output/spinner.js";
+import { matchProject } from "../projects/match-project.js";
 import { CliEnvironment } from "../services/cli-environment.js";
-import { matchProject } from "../services/selection.js";
 import { Session } from "../services/session.js";
 import { ApiLayer } from "./api-layer.js";
 
@@ -66,7 +66,7 @@ const loadDetails = Effect.fn("context.details")(function* (
   };
 });
 
-export const runContext = Effect.fn("command.context")(function* () {
+const runContext = Effect.fn("command.context")(function* () {
   const session = yield* Session;
   const output = yield* Output;
   const environment = yield* CliEnvironment;
@@ -133,9 +133,7 @@ export const runContext = Effect.fn("command.context")(function* () {
   );
 });
 
-export const contextCommand = Command.make("context", {}, () =>
-  runContext(),
-).pipe(
+export const contextCommand = Command.make("context", {}, runContext).pipe(
   Command.withDescription(
     "Show the server, account, workspace and project in use, and where each came from",
   ),

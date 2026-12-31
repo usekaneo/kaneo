@@ -50,7 +50,7 @@ const result = (name: string) => ({
     },
   ],
 });
-function show() {
+function show(onSelectRepository = vi.fn()) {
   const client = new QueryClient({
     defaultOptions: {
       queries: {
@@ -69,7 +69,7 @@ function show() {
         baseUrl="https://gitea.example"
         accessToken={accessToken}
         onOpenChange={vi.fn()}
-        onSelectRepository={vi.fn()}
+        onSelectRepository={onSelectRepository}
       />
     </QueryClientProvider>
   );
@@ -156,23 +156,8 @@ describe("Gitea repository credential isolation", () => {
         { ...result("api").repositories[0], id: 2 },
       ],
     });
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    clients.push(client);
     const selected = vi.fn();
-    render(
-      <QueryClientProvider client={client}>
-        <GiteaRepositoryPicker
-          open
-          projectId="project"
-          baseUrl="https://gitea.example"
-          accessToken="token"
-          onOpenChange={vi.fn()}
-          onSelectRepository={selected}
-        />
-      </QueryClientProvider>,
-    );
+    show(selected);
     await screen.findByText("owner/api");
     fireEvent.change(
       screen.getByRole("searchbox", {

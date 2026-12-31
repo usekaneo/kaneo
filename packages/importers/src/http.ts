@@ -1,4 +1,5 @@
 import type { FetchLike } from "./types.js";
+import { wait } from "./wait.js";
 
 export class SourceHttpError extends Error {
   constructor(
@@ -102,7 +103,7 @@ export function createJsonClient(options: JsonClientOptions): JsonClient {
   return { request };
 }
 
-export function retryDelayMs(headers: Headers, attempt: number): number {
+function retryDelayMs(headers: Headers, attempt: number): number {
   const retryAfter = headers.get("retry-after");
   if (retryAfter) {
     const seconds = Number(retryAfter);
@@ -126,24 +127,6 @@ export function retryDelayMs(headers: Headers, attempt: number): number {
 
 function clampWait(ms: number): number {
   return Math.min(MAX_RETRY_WAIT_MS, Math.max(250, ms));
-}
-
-function wait(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(signal.reason);
-      return;
-    }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-    function onAbort() {
-      clearTimeout(timer);
-      reject(signal?.reason);
-    }
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
 }
 
 async function readBody(res: Response): Promise<unknown> {

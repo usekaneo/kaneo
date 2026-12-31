@@ -18,7 +18,6 @@ const mocks = vi.hoisted(() => ({
   markAllAsRead: vi.fn(),
   deleteNotification: vi.fn(),
   clearRead: vi.fn(),
-  message: vi.fn(),
   error: vi.fn(),
 }));
 
@@ -43,7 +42,7 @@ vi.mock("@/hooks/mutations/notification/use-clear-read-notifications", () => ({
   default: () => ({ mutateAsync: mocks.clearRead }),
 }));
 vi.mock("@/lib/toast", () => ({
-  toast: { message: mocks.message, error: mocks.error },
+  toast: { message: vi.fn(), error: mocks.error },
 }));
 
 const notification = (id: string, isRead: boolean) =>
@@ -97,7 +96,7 @@ afterEach(() => {
 });
 
 describe("useInboxShortcuts", () => {
-  it("moves through notifications with J and K", () => {
+  it("moves through notifications with J and ArrowUp", () => {
     const onSelect = renderInbox("b");
 
     press({ key: "j", code: "KeyJ" });
@@ -151,19 +150,16 @@ describe("useInboxShortcuts", () => {
     await act(async () => {});
 
     expect(mocks.clearRead).toHaveBeenCalledTimes(1);
-    expect(mocks.message).toHaveBeenCalledWith(
-      "notifications:inbox.readCleared",
-      { icon: expect.anything() },
-    );
   });
 
   it("reports a failed delete", async () => {
     mocks.deleteNotification.mockRejectedValue(new Error("Gone"));
-    renderInbox("a");
+    const onSelect = renderInbox("a");
 
     press({ key: "e", code: "KeyE" });
     await act(async () => {});
 
-    expect(mocks.error).toHaveBeenCalledWith("notifications:inbox.actionError");
+    expect(mocks.error).toHaveBeenCalledOnce();
+    expect(onSelect).not.toHaveBeenCalled();
   });
 });

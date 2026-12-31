@@ -1,4 +1,4 @@
-export type ApiError = {
+type ApiError = {
   message: string;
   type: "network" | "cors" | "auth" | "server" | "unknown";
   status?: number;

@@ -12,51 +12,92 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { snapCenterToCursor } from "@dnd-kit/modifiers";
-import { produce } from "immer";
-import { Flag, ArchiveIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Flag } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
+import {
+  columnKey,
+  duplicateStatuses,
+} from "@/components/kanban-board/column-key";
+import { findTaskColumn } from "@/components/kanban-board/drag-preview/find-task-column";
+import { moveBoardTask } from "@/components/kanban-board/move-task";
 import { Button } from "@/components/ui/button";
 import { priorityColorsTaskCard } from "@/constants/priority-colors";
-import { useUpdateTask } from "@/hooks/mutations/task/use-update-task";
+import { useListTaskMove } from "@/hooks/mutations/task/use-list-task-move";
 import useGetProjectTaskRelations from "@/hooks/queries/task-relation/use-get-project-task-relations";
 import { useTaskViewShortcuts } from "@/components/project/task-view-keys/use-task-view-shortcuts";
 import { useCollapsedSections } from "@/hooks/use-collapsed-sections";
 import { cn } from "@/lib/cn";
+import { boardTaskProject, findBoardTask } from "@/lib/board-task";
+import { useBulkSelectionEnabled } from "@/hooks/use-bulk-selection-enabled";
 import {
   readExpandedRows,
   writeExpandedRows,
 } from "@/lib/expanded-rows-storage";
 import { buildSubtaskChildren, flattenSubtaskRows } from "@/lib/subtask-tree";
-import { toast } from "@/lib/toast";
 import useBulkSelectionStore from "@/store/bulk-selection";
-import useProjectStore from "@/store/project";
 import type { ProjectWithTasks } from "@/types/project";
 import BulkToolbar from "../bulk-selection/bulk-toolbar";
 import { ArchiveTasksModal } from "../shared/modals/archive-tasks-modal";
+import { useArchiveTasks } from "../shared/modals/use-archive-tasks";
 import CreateTaskModal from "../shared/modals/create-task-modal";
 import ListColumnSection from "./list-column-section";
 
+type ListTask = ProjectWithTasks["columns"][number]["tasks"][number];
+type ListColumn = ProjectWithTasks["columns"][number];
+
+const VIRTUALIZE_AFTER = 60;
+
 type ListViewProps = {
   project: ProjectWithTasks;
+  /** Where nested subtasks are looked up; defaults to `project`. */
+  subtaskSource?: ProjectWithTasks | null;
+  completeProject?: ProjectWithTasks;
   disableDragDrop?: boolean;
   disableCollectionActions?: boolean;
+  disableTaskCreation?: boolean;
+  disableBulkActions?: boolean;
+  /** Cross-project boards have no project relations to nest subtasks by. */
+  disableSubtasks?: boolean;
+  /** See KanbanBoard: cross-project boards only change a task's status. */
+  onTaskStatusChange?: (task: ListTask, column: ListColumn) => void;
 };
 
 function ListView({
   project,
+  subtaskSource,
+  completeProject = project,
   disableDragDrop = false,
   disableCollectionActions = false,
+  disableTaskCreation = false,
+  disableBulkActions = false,
+  disableSubtasks = false,
+  onTaskStatusChange,
 }: ListViewProps) {
   const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
-  const { setProject } = useProjectStore();
   const setAvailableTasks = useBulkSelectionStore(
     (state) => state.setAvailableTasks,
   );
   const clearFocus = useBulkSelectionStore((state) => state.clearFocus);
-  const { mutate: updateTask } = useUpdateTask();
+  // Keep the offset available when a short list grows, without a second
+  // render on every short list just to register the scroll container.
+  const shortScrollRef = useRef<HTMLDivElement>(null);
+  const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const getScrollElement = useCallback(
+    () => scrollElement ?? shortScrollRef.current,
+    [scrollElement],
+  );
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
   const [overColumnId, setOverColumnId] = useState<string | null>(null);
   const { isExpanded, toggleSection, toggleAllSections } = useCollapsedSections(
@@ -65,10 +106,12 @@ function ListView({
   );
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [activeColumn, setActiveColumn] = useState<string | null>(null);
-  const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
-  const [columnToArchive, setColumnToArchive] = useState<string | null>(null);
-  const archiveColumn = project.columns.find(
-    (column) => column.id === columnToArchive,
+  const { openArchive, archiveModal } = useArchiveTasks(
+    project,
+    completeProject.columns,
+    disableCollectionActions ||
+      completeProject.id !== project.id ||
+      completeProject.workspaceId !== project.workspaceId,
   );
 
   // isLoading rather than isPending: a disabled query is also pending, and an
@@ -78,7 +121,7 @@ function ListView({
     isLoading: relationsLoading,
     isError: relationsFailed,
     refetch: refetchRelations,
-  } = useGetProjectTaskRelations(project?.id ?? "");
+  } = useGetProjectTaskRelations(disableSubtasks ? "" : (project?.id ?? ""));
 
   const subtaskChildren = useMemo(
     () => buildSubtaskChildren(relations ?? []),
@@ -90,13 +133,13 @@ function ListView({
       string,
       ProjectWithTasks["columns"][number]["tasks"][number]
     >();
-    for (const column of project?.columns ?? []) {
+    for (const column of (subtaskSource ?? project)?.columns ?? []) {
       for (const task of column.tasks) {
         index.set(task.id, task);
       }
     }
     return index;
-  }, [project?.columns]);
+  }, [subtaskSource, project]);
 
   // Per browser and per project, and only a convenience: a row that cannot be
   // restored simply starts collapsed.
@@ -130,6 +173,17 @@ function ListView({
     });
   }, []);
 
+  const ambiguous = useMemo(
+    () => duplicateStatuses(completeProject.columns),
+    [completeProject.columns],
+  );
+  // Preserve existing collapsed preferences for ordinary, unique statuses.
+  const sectionId = useCallback(
+    (column: ProjectWithTasks["columns"][number]) =>
+      ambiguous.has(column.slug) ? columnKey(column) : column.id,
+    [ambiguous],
+  );
+
   // Each section's rows, in the order they are shown, expanded subtasks
   // included. Built once per change and shared with the sections, so their
   // memoization holds. Nothing stays expanded while a drag is in flight.
@@ -137,7 +191,7 @@ function ListView({
     () =>
       new Map(
         (project?.columns ?? []).map((column) => [
-          column.id,
+          columnKey(column),
           flattenSubtaskRows({
             tasks: column.tasks,
             children: subtaskChildren,
@@ -149,11 +203,18 @@ function ListView({
     [project?.columns, subtaskChildren, tasksById, expandedTasks, activeId],
   );
 
+  // Several short sections can add up to a long list in the same viewport.
+  const windowed =
+    [...rowsByColumn.values()].reduce((count, rows) => count + rows.length, 0) >
+    VIRTUALIZE_AFTER;
+
   // Bulk actions stay per task, even when the list renders several rows for
   // it. Shift-click ranges use the first appearance in display order.
   const shownTaskIds = useCallback(
     (column: ProjectWithTasks["columns"][number]) => [
-      ...new Set((rowsByColumn.get(column.id) ?? []).map((row) => row.task.id)),
+      ...new Set(
+        (rowsByColumn.get(columnKey(column)) ?? []).map((row) => row.task.id),
+      ),
     ],
     [rowsByColumn],
   );
@@ -161,15 +222,17 @@ function ListView({
   useEffect(() => {
     if (project?.columns) {
       const visibleTaskIds = project.columns
-        .filter((column) => isExpanded(column.id))
+        .filter((column) => isExpanded(sectionId(column)))
         .flatMap(shownTaskIds);
       setAvailableTasks([...new Set(visibleTaskIds)]);
     }
-  }, [project, isExpanded, setAvailableTasks, shownTaskIds]);
+  }, [project, isExpanded, setAvailableTasks, shownTaskIds, sectionId]);
 
   useEffect(() => {
     clearFocus();
   }, [clearFocus]);
+
+  useBulkSelectionEnabled(!disableBulkActions);
 
   const sensors = useSensors(
     useSensor(MouseSensor, {
@@ -195,92 +258,45 @@ function ListView({
       return;
     }
 
-    if (project?.columns?.some((col) => col.id === over.id)) {
-      setOverColumnId(over.id.toString());
-      return;
-    }
-
-    const taskId = over.id.toString();
-    const columnWithTask = project?.columns?.find((col) =>
-      col.tasks.some((task) => task.id === taskId),
-    );
-
-    if (columnWithTask) {
-      setOverColumnId(columnWithTask.id);
-    } else {
-      setOverColumnId(null);
-    }
+    const target = findTaskColumn(project, over.id.toString());
+    setOverColumnId(target ? columnKey(target) : null);
   };
 
-  const moveTask = (activeTaskId: string, overId: string) => {
-    if (disableDragDrop || !project?.columns) return;
+  // The keyboard event can precede a queued move by several renders. Scroll
+  // once when the optimistic board arrives, never for a remote reorder.
+  const keyboardMove = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const id = keyboardMove.current;
+    keyboardMove.current = null;
+    if (!id || !windowed) return;
+    const active = document.activeElement;
+    if (active?.getAttribute("data-task-id") === id)
+      active.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [project.columns, windowed]);
 
-    const updatedProject = produce(project, (draft) => {
-      const sourceColumn = draft?.columns?.find((col) =>
-        col.tasks.some((task) => task.id === activeTaskId),
-      );
-      const destinationColumn = draft?.columns?.find(
-        (col) =>
-          col.id === overId || col.tasks.some((task) => task.id === overId),
-      );
-
-      if (!sourceColumn || !destinationColumn) return;
-
-      const sourceTaskIndex = sourceColumn.tasks.findIndex(
-        (task) => task.id === activeTaskId,
-      );
-      const task = sourceColumn.tasks[sourceTaskIndex];
-
-      sourceColumn.tasks = sourceColumn.tasks.filter(
-        (t) => t.id !== activeTaskId,
-      );
-
-      if (sourceColumn.id === destinationColumn.id) {
-        let destinationIndex = destinationColumn.tasks.findIndex(
-          (t) => t.id === overId,
-        );
-        if (sourceTaskIndex <= destinationIndex) {
-          destinationIndex += 1;
-        }
-        destinationColumn.tasks.splice(destinationIndex, 0, task);
-
-        destinationColumn.tasks.forEach((t, index) => {
-          updateTask({
-            ...t,
-            status: destinationColumn.slug,
-            position: index,
-          });
-        });
-      } else {
-        // A task's status is a column slug. The column id is only the
-        // droppable identity here, and the two are interchangeable only
-        // because the tasks endpoint happens to return `id: column.slug`.
-        task.status = destinationColumn.slug;
-        const destinationIndex =
-          overId === destinationColumn.id
-            ? destinationColumn.tasks.length
-            : destinationColumn.tasks.findIndex((t) => t.id === overId) + 1;
-
-        destinationColumn.tasks.splice(destinationIndex, 0, task);
-
-        destinationColumn.tasks.forEach((t, index) => {
-          updateTask({
-            ...t,
-            status: destinationColumn.slug,
-            position: index,
-          });
-        });
-
-        sourceColumn.tasks.forEach((t, index) => {
-          updateTask({
-            ...t,
-            position: index,
-          });
-        });
-      }
-    });
-
-    setProject(updatedProject);
+  const { moveTask: reorderTask, withPendingMoves } = useListTaskMove({
+    projectId,
+    completeProject,
+    disabled: disableDragDrop,
+    move: moveBoardTask,
+    onKeyboardMove: (id) => {
+      keyboardMove.current = id;
+    },
+  });
+  const moveTask = (
+    activeTaskId: string,
+    overId: string,
+    expectedGroupId?: string,
+  ) => {
+    if (!onTaskStatusChange) {
+      reorderTask(activeTaskId, overId, expectedGroupId);
+      return;
+    }
+    if (disableDragDrop) return;
+    const task = findBoardTask(project, activeTaskId);
+    const target = findTaskColumn(project, overId);
+    if (task && target && target.slug !== task.status)
+      onTaskStatusChange(task, target);
   };
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
@@ -301,77 +317,39 @@ function ListView({
     selection: useBulkSelectionStore,
     getGroups: () =>
       project.columns.map((column) => ({
-        id: column.id,
+        id: sectionId(column),
         taskIds: shownTaskIds(column),
-        rows: (rowsByColumn.get(column.id) ?? []).map((row) => ({
+        rows: (rowsByColumn.get(columnKey(column)) ?? []).map((row) => ({
           taskId: row.task.id,
           rowId: row.rowId,
         })),
-        collapsed: !isExpanded(column.id),
+        collapsed: !isExpanded(sectionId(column)),
       })),
-    // Repeated children follow their parent for navigation, but reordering
-    // must use their actual status and position rather than their nested row.
-    getMoveGroups: () =>
-      project.columns.map((column) => ({
-        id: column.id,
+    // A nested child moves in its own status group. Top-level shortcuts
+    // should step past children that have no top-level row.
+    getMoveGroups: () => {
+      const { focusedTaskId, focusedTaskRowId } =
+        useBulkSelectionStore.getState();
+      const nested = focusedTaskRowId && focusedTaskRowId !== focusedTaskId;
+      const source = nested && subtaskSource ? subtaskSource : project;
+      return withPendingMoves(source).columns.map((column) => ({
+        id: columnKey(column),
         taskIds: column.tasks.map((task) => task.id),
-      })),
+      }));
+    },
     project,
+    resolveTaskProject: (taskId) => boardTaskProject(project, taskId),
     enabled: activeId === null,
     canMove: !disableDragDrop,
     onMove: moveTask,
     onToggleGroup: toggleSection,
-    onToggleAllGroups: () =>
-      toggleAllSections(project.columns.map((column) => column.id)),
+    onToggleAllGroups: () => toggleAllSections(project.columns.map(sectionId)),
   });
 
   const handleAddTask = useCallback((columnId: string) => {
     setIsTaskModalOpen(true);
     setActiveColumn(columnId);
   }, []);
-
-  const handleArchiveClick = useCallback(
-    (column: ProjectWithTasks["columns"][number]) => {
-      if (
-        disableCollectionActions ||
-        !column.isFinal ||
-        column.tasks.length === 0
-      )
-        return;
-      setColumnToArchive(column.id);
-      setIsArchiveModalOpen(true);
-    },
-    [disableCollectionActions],
-  );
-
-  const handleConfirmArchive = () => {
-    if (disableCollectionActions || !archiveColumn?.isFinal) return;
-
-    const updatedProject = produce(project, (draft) => {
-      const archivedColumn = draft?.columns?.find(
-        (col) => col.id === columnToArchive,
-      );
-      if (!archivedColumn) return;
-
-      for (const task of archivedColumn.tasks) {
-        updateTask({
-          ...task,
-          status: "archived",
-        });
-      }
-
-      archivedColumn.tasks = [];
-    });
-
-    setProject(updatedProject);
-    toast.success(
-      t("tasks:archive.success", { count: archiveColumn.tasks.length }),
-      { icon: ArchiveIcon },
-    );
-
-    setIsArchiveModalOpen(false);
-    setColumnToArchive(null);
-  };
 
   if (!project?.columns) {
     return null;
@@ -398,7 +376,10 @@ function ListView({
       onDragCancel={handleDragCancel}
       modifiers={[snapCenterToCursor]}
     >
-      <div className="w-full h-full overflow-auto bg-muted/20">
+      <div
+        ref={windowed ? setScrollElement : shortScrollRef}
+        className="w-full h-full overflow-auto bg-muted/20"
+      >
         {relationsFailed && (
           // Without relations every task renders as a top-level row, which
           // reads exactly like a project with no subtasks; this says it isn't.
@@ -419,18 +400,23 @@ function ListView({
         <div aria-busy={relationsLoading} className="divide-y divide-border/50">
           {project.columns.map((column) => (
             <ListColumnSection
-              key={column.id}
+              key={columnKey(column)}
+              windowed={windowed}
+              getScrollElement={getScrollElement}
+              sectionId={sectionId(column)}
+              disableDragDrop={disableDragDrop || ambiguous.has(column.slug)}
               column={column}
               projectSlug={project.slug ?? ""}
-              isExpanded={isExpanded(column.id)}
+              isExpanded={isExpanded(sectionId(column))}
               showDropIndicator={
-                Boolean(activeId) && overColumnId === column.id
+                Boolean(activeId) && overColumnId === columnKey(column)
               }
               disableCollectionActions={disableCollectionActions}
+              disableTaskCreation={disableTaskCreation}
               onToggle={toggleSection}
               onAddTask={handleAddTask}
-              onArchive={handleArchiveClick}
-              rows={rowsByColumn.get(column.id) ?? []}
+              onArchive={openArchive}
+              rows={rowsByColumn.get(columnKey(column)) ?? []}
               onToggleTaskExpanded={toggleTaskExpanded}
               relationsLoading={relationsLoading}
               draggingTaskId={activeId === null ? null : String(activeId)}
@@ -457,7 +443,8 @@ function ListView({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="text-[10px] font-mono text-muted-foreground">
-                    {project?.slug}-{activeTask.number}
+                    {activeTask.projectSlug ?? project?.slug}-
+                    {activeTask.number}
                   </span>
                   <span className="text-xs text-foreground truncate">
                     {activeTask.title}
@@ -475,18 +462,9 @@ function ListView({
         onClose={() => setIsTaskModalOpen(false)}
         status={activeColumn ?? "done"}
       />
-      <ArchiveTasksModal
-        open={isArchiveModalOpen}
-        onClose={() => {
-          setIsArchiveModalOpen(false);
-          setColumnToArchive(null);
-        }}
-        disabled={disableCollectionActions}
-        onConfirm={handleConfirmArchive}
-        taskCount={archiveColumn?.tasks.length ?? 0}
-      />
+      <ArchiveTasksModal {...archiveModal} />
 
-      <BulkToolbar />
+      {!disableBulkActions && <BulkToolbar />}
     </DndContext>
   );
 }

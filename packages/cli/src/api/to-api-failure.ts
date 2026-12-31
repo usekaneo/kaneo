@@ -13,7 +13,7 @@ import {
 import type { TokenSource } from "../services/session.js";
 import type { ErrorBody } from "./error-body.js";
 
-export type FailedResponse = {
+type FailedResponse = {
   readonly status: number;
   readonly body: ErrorBody;
   readonly retryAfterSeconds: number | null;
@@ -40,11 +40,12 @@ export function toApiFailure(response: FailedResponse): ApiFailure {
       missingPermissions: body.missingPermissions,
     });
   }
-  if (status === 404) return new NotFound({ message: body.message });
+  if (status === 404)
+    return new NotFound({ message: body.message, code: body.code });
   if (status === 409) return new Conflict({ message: body.message });
   if (status === 429) {
     return new RateLimited({ retryAfterSeconds: response.retryAfterSeconds });
   }
   if (status >= 500) return new ServerError({ status, message: body.message });
-  return new InvalidRequest({ message: body.message });
+  return new InvalidRequest({ message: body.message, code: body.code });
 }

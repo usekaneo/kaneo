@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { renderHome } from "../commands/home.js";
-import { renderDeviceCode, renderWelcome } from "../commands/login.js";
-import { renderWhoami } from "../commands/whoami.js";
-import { renderFailure } from "../output/report-failure.js";
-import type { ColorLevel } from "../render/capabilities.js";
+import { renderDeviceCode } from "../commands/login.js";
+import { plainCapabilities } from "../render/capabilities.js";
 import { makeUi } from "../render/ui.js";
 import {
   renderTaskList,
@@ -101,9 +99,6 @@ const board: TaskListView = {
 };
 
 const screens = {
-  "task list": (ui: ReturnType<typeof makeUi>) => renderTaskList(ui, board),
-  "task list empty": (ui: ReturnType<typeof makeUi>) =>
-    renderTaskList(ui, { ...board, tasks: [], total: 0 }),
   home: (ui: ReturnType<typeof makeUi>) =>
     renderHome(
       ui,
@@ -128,15 +123,6 @@ const screens = {
       },
       now,
     ),
-  "home signed out": (ui: ReturnType<typeof makeUi>) =>
-    renderHome(ui, {
-      signedIn: false,
-      apiUrl: "https://cloud.kaneo.app",
-      user: null,
-      workspace: null,
-      tasks: [],
-      totalTasks: 0,
-    }),
   "login code": (ui: ReturnType<typeof makeUi>) =>
     renderDeviceCode(ui, {
       apiUrl: "https://cloud.kaneo.app",
@@ -146,59 +132,24 @@ const screens = {
       opened: true,
       expiresInSeconds: 1800,
     }),
-  "login welcome": (ui: ReturnType<typeof makeUi>) =>
-    renderWelcome(ui, {
-      user,
-      apiUrl: "https://cloud.kaneo.app",
-      profile: "default",
-      workspace,
-    }),
-  whoami: (ui: ReturnType<typeof makeUi>) =>
-    renderWhoami(ui, {
-      user,
-      apiUrl: "https://cloud.kaneo.app",
-      profile: "default",
-      auth: "login",
-      workspace,
-    }),
-  error: (ui: ReturnType<typeof makeUi>) =>
-    renderFailure(ui, {
-      message: "You are not signed in to cloud.kaneo.app.",
-      hint: "Run kaneo login, or set KANEO_API_KEY.",
-    }),
 };
-
-const variants: ReadonlyArray<{ columns: number; color: ColorLevel }> = [
-  { columns: 80, color: 0 },
-  { columns: 120, color: 0 },
-  { columns: 80, color: 3 },
-  { columns: 120, color: 3 },
-];
 
 describe("screens", () => {
   for (const [name, render] of Object.entries(screens)) {
-    for (const { columns, color } of variants) {
-      it(`${name} at ${columns} columns, ${color === 0 ? "no color" : "truecolor"}`, () => {
-        const ui = makeUi({
-          color,
-          unicode: true,
-          hyperlinks: color > 0,
-          animate: false,
-          columns,
-        });
-        expect(`\n${render(ui).join("\n")}\n`).toMatchSnapshot();
-      });
-    }
+    it(`${name} at 80 columns, no color`, () => {
+      const ui = makeUi(plainCapabilities);
+      expect(`\n${render(ui).join("\n")}\n`).toMatchSnapshot();
+    });
   }
 
-  it("task list at 80 columns in ascii", () => {
-    const ui = makeUi({
-      color: 0,
-      unicode: false,
-      hyperlinks: false,
-      animate: false,
-      columns: 80,
+  for (const [name, caps] of [
+    ["80 columns, truecolor", { color: 3, hyperlinks: true }],
+    ["120 columns, no color", { columns: 120 }],
+    ["80 columns in ascii", { unicode: false }],
+  ] as const) {
+    it(`task list at ${name}`, () => {
+      const ui = makeUi({ ...plainCapabilities, ...caps });
+      expect(`\n${renderTaskList(ui, board).join("\n")}\n`).toMatchSnapshot();
     });
-    expect(`\n${renderTaskList(ui, board).join("\n")}\n`).toMatchSnapshot();
-  });
+  }
 });

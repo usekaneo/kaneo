@@ -1,7 +1,7 @@
 import type { TaskToImport } from "@/fetchers/task/import-tasks";
 
 export function parseTasksImport(content: string): TaskToImport[] | null {
-  const data: unknown = JSON.parse(content);
+  const data: unknown = JSON.parse(content.replace(/^\uFEFF/, ""));
   if (typeof data !== "object" || data === null || !("tasks" in data)) {
     return null;
   }
@@ -10,5 +10,8 @@ export function parseTasksImport(content: string): TaskToImport[] | null {
 }
 
 export function isJsonFile(file: Pick<File, "name" | "type">) {
-  return file.type === "application/json" || file.name.endsWith(".json");
+  return (
+    file.type === "application/json" ||
+    file.name.toLowerCase().endsWith(".json")
+  );
 }

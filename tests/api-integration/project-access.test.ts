@@ -12,6 +12,49 @@ import { restrictToProjects } from "./helpers/project-access/restrict-to-project
 beforeEach(resetTestDatabase);
 
 describe("project access enforcement", () => {
+  it("only exposes parent indicators for projects the board viewer can access", async () => {
+    const ctx = await createRestrictedWorkspace();
+    await db.insert(schema.taskRelationTable).values({
+      sourceTaskId: ctx.betaTask.id,
+      targetTaskId: ctx.alphaTask.id,
+      relationType: "subtask",
+    });
+    const request = projectAccessApi();
+    mockAuthenticatedSession(ctx.restricted);
+    const restricted = await request(`/task/tasks/${ctx.alpha.id}`);
+    expect(restricted.status).toBe(200);
+    const restrictedBody = await restricted.json();
+    const restrictedTasks = restrictedBody.data.columns.flatMap(
+      (column: { tasks: unknown[] }) => column.tasks,
+    );
+    expect(restrictedTasks).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: ctx.alphaTask.id, subtaskParents: [] }),
+      ]),
+    );
+    expect(JSON.stringify(restrictedBody)).not.toContain(ctx.betaTask.title);
+
+    mockAuthenticatedSession(ctx.owner);
+    const owner = await request(`/task/tasks/${ctx.alpha.id}`);
+    const ownerBody = await owner.json();
+    const ownerTasks = ownerBody.data.columns.flatMap(
+      (column: { tasks: unknown[] }) => column.tasks,
+    );
+    expect(ownerTasks).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: ctx.alphaTask.id,
+          subtaskParents: [
+            expect.objectContaining({
+              id: ctx.betaTask.id,
+              title: ctx.betaTask.title,
+            }),
+          ],
+        }),
+      ]),
+    );
+  });
+
   it("lists only the projects a restricted member can access", async () => {
     const ctx = await createRestrictedWorkspace();
     mockAuthenticatedSession(ctx.restricted);

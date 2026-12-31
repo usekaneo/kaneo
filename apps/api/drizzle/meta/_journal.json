@@ -526,6 +526,83 @@
       "when": 1795806906994,
       "tag": "0074_repair_legacy_credential_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1795859344312,
+      "tag": "0075_plugins",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1795859806847,
+      "tag": "0076_scheduled_job_occurrence",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1795863592749,
+      "tag": "0077_durable_label_deletion_effects",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1795887239165,
+      "tag": "0078_tangled_integration",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796904338036,
+      "tag": "0079_unique_workspace_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1796904340000,
+      "tag": "0080_reconcile_tangled_maintenance",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1797178246224,
+      "tag": "0081_reconcile_253_maintenance",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798255257174,
+      "tag": "0082_task_description_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798256298200,
+      "tag": "0083_calendar_due_dates",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798425086518,
+      "tag": "0084_luxuriant_deadpool",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1798719586506,
+      "tag": "0085_deferred_label_fields_index",
+      "breakpoints": true
     }
   ]
 }

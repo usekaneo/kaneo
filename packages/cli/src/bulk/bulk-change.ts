@@ -1,7 +1,7 @@
 import { Option, Result } from "effect";
-import type { Priority } from "../api/task-mutations.js";
 import { InvalidArgument } from "../errors/errors.js";
 import { parseDateChange } from "../tasks/parse-date.js";
+import type { Priority } from "../tasks/priority.js";
 
 export type BulkFlags = {
   readonly status: Option.Option<string>;

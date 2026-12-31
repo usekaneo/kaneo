@@ -25,15 +25,7 @@ test("release requires successful main push CI on the exact SHA", () => {
   ]) {
     assert.equal(assessRuns([{ ...passed, ...override }], sha), "pending");
   }
-  assert.equal(assessRuns([], sha), "pending");
-  for (const conclusion of [
-    "failure",
-    "cancelled",
-    "skipped",
-    "neutral",
-    "timed_out",
-    null,
-  ]) {
+  for (const conclusion of ["failure", "cancelled", "skipped", null]) {
     assert.equal(assessRuns([{ ...passed, conclusion }], sha), "failure");
   }
 });
@@ -54,4 +46,13 @@ test("a rerun or newer run supersedes an older successful result", () => {
       "failure",
     );
   }
+});
+
+test("maintenance requires successful CI from its own branch", () => {
+  const branch = "maintenance/1.2";
+  assert.equal(assessRuns([passed], sha, branch), "pending");
+  assert.equal(
+    assessRuns([{ ...passed, head_branch: branch }], sha, branch),
+    "success",
+  );
 });

@@ -7,7 +7,7 @@
     "noEmit": false,
     "outDir": "${configDir}/dist",
     "rootDir": "${configDir}/src",
-    "jsx": "react",
+    "jsx": "react-jsx",
     "moduleResolution": "nodenext",
     "module": "nodenext",
     "esModuleInterop": true,

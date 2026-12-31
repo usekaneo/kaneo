@@ -9,7 +9,10 @@ services:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kaneo -d kaneo"]
+      # The image's temporary setup server only listens on a Unix socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U kaneo -d kaneo"]
+      start_period: 10s
+      start_interval: 250ms
       interval: 10s
       timeout: 5s
       retries: 5

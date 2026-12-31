@@ -1,12 +1,25 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import type { ComponentType } from "react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { formatDateShort } from "@/lib/format";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
 import { Route } from "./public-project.$projectId";
 const m = vi.hoisted(() => ({
   project: undefined as ProjectWithTasks | undefined,
-  modal: {} as { task?: Task | null; open?: boolean },
+  modal: {} as {
+    task?: Task | null;
+    open?: boolean;
+    column?: { name: string; isFinal: boolean };
+    onOpenChange: (open: boolean) => void;
+  },
 }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({
@@ -24,26 +37,8 @@ vi.mock("@/components/public-project/project-description", () => ({
   PublicProjectDescription: () => null,
 }));
 vi.mock("@/components/page-title", () => ({ default: () => null }));
-vi.mock("@/components/public-project/kanban-view", () => ({
-  PublicKanbanView: ({
-    project,
-    onTaskClick,
-  }: {
-    project: ProjectWithTasks;
-    onTaskClick: (task: Task) => void;
-  }) => (
-    <button
-      onClick={() => {
-        const task = project.columns[0]?.tasks[0];
-        if (task) onTaskClick(task);
-      }}
-    >
-      Open task
-    </button>
-  ),
-}));
-vi.mock("@/components/public-project/list-view", () => ({
-  PublicListView: () => null,
+vi.mock("@/lib/format", () => ({
+  formatDateShort: vi.fn((date: string) => date),
 }));
 vi.mock("@/components/public-project/task-detail-modal", () => ({
   PublicTaskDetailModal: (props: typeof m.modal) => {
@@ -55,9 +50,92 @@ vi.mock("@/components/public-project/task-detail-modal", () => ({
     ) : null;
   },
 }));
-afterEach(cleanup);
+const Component = Route.options.component as ComponentType;
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  localStorage.removeItem("kaneo-public-view-mode");
+  m.project = undefined;
+});
+
+it("switches the public view when storage is disabled", () => {
+  const unavailable = () => {
+    throw new Error("storage unavailable");
+  };
+  vi.stubGlobal("localStorage", { getItem: unavailable, setItem: unavailable });
+  m.project = {
+    id: "p",
+    name: "Public",
+    columns: [],
+    plannedTasks: [],
+    archivedTasks: [],
+  } as unknown as ProjectWithTasks;
+
+  render(<Component />);
+  const board = screen.getByRole("button", { name: "tasks:view.board" });
+  const list = screen.getByRole("button", { name: "tasks:view.list" });
+  expect(board).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(list);
+  expect(list).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(board);
+  expect(board).toHaveAttribute("aria-pressed", "true");
+});
+
+it.each(["kanban", "list"])(
+  "skips %s date formatting on dialog changes but renders new project data",
+  (mode) => {
+    localStorage.setItem("kaneo-public-view-mode", mode);
+    const task = { id: "one", title: "Card", dueDate: "2026-03-01" } as Task;
+    m.project = {
+      id: "p",
+      name: "Public",
+      slug: "PUB",
+      columns: [{ id: "todo", tasks: [task] }],
+      plannedTasks: [],
+      archivedTasks: [],
+    } as unknown as ProjectWithTasks;
+    const { rerender } = render(<Component />);
+    const view = within(screen.getByRole("main"));
+    expect(view.getByText("2026-03-01")).toBeVisible();
+    vi.mocked(formatDateShort).mockClear();
+
+    fireEvent.click(view.getByRole("button"));
+    expect(m.modal.task?.id).toBe("one");
+    act(() => m.modal.onOpenChange(false));
+    expect(m.modal.open).toBe(false);
+    expect(formatDateShort).not.toHaveBeenCalled();
+
+    const next = { ...task, id: "two", dueDate: "2026-03-02" };
+    m.project = {
+      ...m.project,
+      columns: [{ ...m.project.columns[0], tasks: [next] }],
+    };
+    rerender(<Component />);
+    expect(view.getByText("2026-03-02")).toBeVisible();
+    fireEvent.click(view.getByRole("button"));
+    expect(m.modal.task?.id).toBe("two");
+  },
+);
+
+it("keeps the actual column for task details when two public columns share a slug", () => {
+  const task = { id: "one", status: "review", title: "Test" };
+  m.project = {
+    id: "p",
+    name: "Public",
+    columns: [
+      { slug: "review", name: "Signed off", isFinal: true, tasks: [task] },
+      { slug: "review", name: "Review", isFinal: false, tasks: [] },
+    ],
+    plannedTasks: [],
+    archivedTasks: [],
+  } as unknown as ProjectWithTasks;
+  render(<Component />);
+  fireEvent.click(screen.getByRole("button", { name: /Test/ }));
+  expect(m.modal.column).toMatchObject({ name: "Signed off", isFinal: true });
+});
 it("updates an open task dialog as related pages hydrate and closes when the task disappears", () => {
-  localStorage.setItem("kaneo-public-view-mode", "kanban");
+  localStorage.setItem("kaneo-public-view-mode", "obsolete");
   const task = {
     id: "task",
     title: "Card",
@@ -74,9 +152,8 @@ it("updates an open task dialog as related pages hydrate and closes when the tas
     plannedTasks: [],
     archivedTasks: [],
   } as unknown as ProjectWithTasks;
-  const Component = Route.options.component as ComponentType;
   const { rerender } = render(<Component />);
-  fireEvent.click(screen.getByText("Open task"));
+  fireEvent.click(screen.getByRole("button", { name: /Card/ }));
   expect(screen.getByTestId("detail").textContent).toBe("First");
   const hydrated = {
     ...task,

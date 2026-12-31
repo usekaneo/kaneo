@@ -4,6 +4,7 @@ import db, { schema } from "../../apps/api/src/database";
 import { syncLatestTaskValue } from "../../apps/api/src/plugins/github/services/sync-latest-task-value";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -25,33 +26,24 @@ it.each([
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        number: 1,
-        title: "A",
-        status: status(first),
-      })
-      .returning();
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type: "github",
-        config: "{}",
-      })
-      .returning();
-    const [link] = await db
-      .insert(schema.externalLinkTable)
-      .values({
-        taskId: task.id,
-        integrationId: integration.id,
-        resourceType: "issue",
-        externalId: "1",
-        url: "https://provider.example/1",
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      number: 1,
+      title: "A",
+      status: status(first),
+    });
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: "github",
+      config: "{}",
+    });
+    const link = await insertFixture(schema.externalLinkTable, {
+      taskId: task.id,
+      integrationId: integration.id,
+      resourceType: "issue",
+      externalId: "1",
+      url: "https://provider.example/1",
+    });
     let started!: () => void;
     const pending = new Promise<void>((resolve) => {
       started = resolve;

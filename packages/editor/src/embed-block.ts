@@ -111,11 +111,7 @@ export const EmbedBlock = Node.create<EmbedBlockOptions>({
     ];
   },
 
-  renderMarkdown(
-    node: { attrs?: { url?: string; mode?: string } },
-    _helpers: unknown,
-    _context: unknown,
-  ) {
+  renderMarkdown(node: { attrs?: { url?: string; mode?: string } }) {
     const url = String(node.attrs?.url || "");
     const mode = node.attrs?.mode === "link" ? "link" : "embed";
     if (!isValidUrl(url)) {

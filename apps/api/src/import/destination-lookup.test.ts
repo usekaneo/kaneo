@@ -46,21 +46,9 @@ describe("createDestinationLookup", () => {
     vi.unstubAllEnvs();
   });
 
-  it("resolves every address in resolver order", async () => {
-    const resolve = resolver([PUBLIC_V4]);
+  it("requests every address in resolver order for both callback forms", async () => {
+    const resolve = resolver([PUBLIC_V6, PUBLIC_V4]);
     const lookup = createDestinationLookup(resolve);
-
-    await lookupOne(lookup, "planka.example.com");
-
-    expect(resolve).toHaveBeenCalledWith(
-      "planka.example.com",
-      expect.objectContaining({ all: true, verbatim: true }),
-      expect.any(Function),
-    );
-  });
-
-  it("passes public addresses through in both callback forms", async () => {
-    const lookup = createDestinationLookup(resolver([PUBLIC_V6, PUBLIC_V4]));
 
     await expect(lookupAll(lookup, "planka.example.com")).resolves.toEqual([
       PUBLIC_V6,
@@ -68,6 +56,11 @@ describe("createDestinationLookup", () => {
     ]);
     await expect(lookupOne(lookup, "planka.example.com")).resolves.toEqual(
       PUBLIC_V6,
+    );
+    expect(resolve).toHaveBeenLastCalledWith(
+      "planka.example.com",
+      expect.objectContaining({ all: true, verbatim: true }),
+      expect.any(Function),
     );
   });
 

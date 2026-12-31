@@ -13,8 +13,10 @@ const useImportTasks = () => {
       projectId: string;
       tasks: TaskToImport[];
     }) => importTasks(projectId, tasks),
-    onSuccess: () => {
+    onSuccess: ({ results }, { projectId }) => {
+      if (!results.successful) return;
       invalidateMyWork(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ["tasks", projectId] });
       void queryClient.invalidateQueries({ queryKey: ["projects"] });
     },
   });

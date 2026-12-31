@@ -6,21 +6,23 @@ export function testBoard() {
     columns: [
       {
         id: "todo",
+        name: "To Do",
         slug: "todo",
         tasks: [
-          { id: "a", status: "todo", position: 0 },
-          { id: "b", status: "todo", position: 1 },
+          { id: "a", title: "A", status: "todo", position: 0 },
+          { id: "b", title: "B", status: "todo", position: 1 },
         ],
       },
       {
         id: "doing",
+        name: "Doing",
         slug: "doing",
         tasks: [
-          { id: "c", status: "doing", position: 0 },
-          { id: "d", status: "doing", position: 1 },
+          { id: "c", title: "C", status: "doing", position: 0 },
+          { id: "d", title: "D", status: "doing", position: 1 },
         ],
       },
-      { id: "done", slug: "done", tasks: [] },
+      { id: "done", name: "Done", slug: "done", tasks: [] },
     ],
     plannedTasks: [],
     archivedTasks: [],

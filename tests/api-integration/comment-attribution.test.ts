@@ -5,53 +5,51 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
 
 beforeEach(resetTestDatabase);
 describe("external comment attribution", () => {
-  it.each(["planka", "trello", "jira"])(
-    "blocks ordinary member impersonation through %s but allows their own comments",
-    async (externalSource) => {
-      const member = await createWorkspaceMember();
-      const { project } = await createProjectFixture({
-        workspaceId: member.workspace.id,
+  it("blocks member impersonation but allows their own comments", async () => {
+    const member = await createWorkspaceMember();
+    const { project } = await createProjectFixture({
+      workspaceId: member.workspace.id,
+    });
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Task",
+      status: "to-do",
+      number: 1,
+    });
+    mockAuthenticatedSession(member.user);
+    const { app } = createApp();
+    const send = (body: object) =>
+      app.request(`/api/comment/${task.id}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
       });
-      const [task] = await db
-        .insert(schema.taskTable)
-        .values({
-          projectId: project.id,
-          title: "Task",
-          status: "to-do",
-          number: 1,
+    expect(
+      (
+        await send({
+          content: "Fake",
+          externalUserName: "Executive",
+          externalSource: "jira",
         })
-        .returning();
-      mockAuthenticatedSession(member.user);
-      const { app } = createApp();
-      const send = (body: object) =>
-        app.request(`/api/comment/${task.id}`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
-        });
-      expect(
-        (
-          await send({
-            content: "Fake",
-            externalUserName: "Executive",
-            externalSource,
-          })
-        ).status,
-      ).toBe(403);
-      expect(await db.select().from(schema.activityTable)).toHaveLength(0);
-      expect((await send({ content: "My comment" })).status).toBe(200);
-      const [row] = await db.select().from(schema.activityTable);
-      expect(row.userId).toBe(member.user.id);
-      expect(row.externalUserName).toBeNull();
-      expect(row.externalSource).toBeNull();
-    },
-  );
+      ).status,
+    ).toBe(403);
+    expect(await db.select().from(schema.activityTable)).toHaveLength(0);
+    const own = await send({
+      content: "My comment",
+      externalUserName: "Executive",
+    });
+    expect(own.status).toBe(200);
+    expect(await db.select().from(schema.activityTable)).toMatchObject([
+      { userId: member.user.id, externalUserName: null, externalSource: null },
+    ]);
+  });
 
   it.each([false, true])(
     "requires explicit import permission on an admin's API key (granted=%s)",
@@ -60,15 +58,12 @@ describe("external comment attribution", () => {
       const { project } = await createProjectFixture({
         workspaceId: member.workspace.id,
       });
-      const [task] = await db
-        .insert(schema.taskTable)
-        .values({
-          projectId: project.id,
-          title: "Task",
-          status: "to-do",
-          number: 1,
-        })
-        .returning();
+      const task = await insertFixture(schema.taskTable, {
+        projectId: project.id,
+        title: "Task",
+        status: "to-do",
+        number: 1,
+      });
       mockAnonymousSession();
       const key = `test_${randomUUID()}`;
       await db.insert(schema.apikeyTable).values({

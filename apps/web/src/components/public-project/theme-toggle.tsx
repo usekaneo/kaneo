@@ -1,25 +1,20 @@
 import { Moon, Sun } from "lucide-react";
-import type { MouseEvent } from "react";
+import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { getClickCoordinates } from "@/lib/get-click-coordinates";
+import { ResolvedTheme } from "@/components/providers/theme-provider/resolved-theme";
 import { useUserPreferencesStore } from "@/store/user-preferences";
 
 export function ThemeToggle() {
   const { t } = useTranslation();
-  const { theme, setTheme } = useUserPreferencesStore();
-
-  const toggleTheme = (event: MouseEvent<HTMLButtonElement>) => {
-    const newTheme = theme === "dark" ? "light" : "dark";
-    const coordinates = getClickCoordinates(event);
-    setTheme(newTheme, coordinates);
-  };
+  const theme = useContext(ResolvedTheme);
+  const setTheme = useUserPreferencesStore((state) => state.setTheme);
 
   return (
     <Button
       variant="ghost"
       size="sm"
-      onClick={toggleTheme}
+      onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
       className="h-8 w-8 p-0"
       aria-label={
         theme === "dark"

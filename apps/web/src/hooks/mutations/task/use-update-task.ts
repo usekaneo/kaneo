@@ -1,29 +1,32 @@
+import type { TaskChanges } from "@kaneo/plugin-sdk/web";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { invalidateMyWork } from "@/lib/invalidate-my-work";
+import { patchTask } from "@/fetchers/task/patch-task";
+import { syncWorkspaceBoardTask } from "@/lib/workspace-board/sync-workspace-board-task";
 import updateTask from "@/fetchers/task/update-task";
 import type Task from "@/types/task";
+import { invalidateUpdatedTask } from "./invalidate-updated-task";
 
 export function useUpdateTask() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (task: Task) => updateTask(task.id, task),
-    onSuccess: (_, variables) => {
-      invalidateMyWork(queryClient);
-      queryClient.invalidateQueries({
-        queryKey: ["task", variables.id],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["tasks", variables.projectId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["notifications"],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["projects"],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["activities", variables.id],
+    mutationFn: (input: Task | { taskId: string; changes: TaskChanges }) =>
+      "changes" in input
+        ? patchTask(input.taskId, input.changes)
+        : updateTask(input.id, input),
+    onSuccess: (task, input) => {
+      invalidateUpdatedTask(
+        queryClient,
+        task.id,
+        "changes" in input ? input.changes : undefined,
+      );
+      syncWorkspaceBoardTask(
+        queryClient,
+        task,
+        "changes" in input ? undefined : input,
+      );
+      void queryClient.invalidateQueries({
+        queryKey: ["tasks", task.projectId],
       });
     },
   });

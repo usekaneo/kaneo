@@ -1,3 +1,8 @@
+import { useDeliveryActions } from "@/hooks/mutations/use-delivery-actions";
+import { useResetDeliveryForm } from "@/components/project/integrations/delivery-panel/use-reset-delivery-form";
+import { saveChatWebhook } from "@/fetchers/chat-webhook-integration";
+import { useChatWebhook } from "@/hooks/queries/use-chat-webhook";
+import { IntegrationLoadError } from "@/components/project/integrations/panel/integration-load-error";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { UnplugIcon, PlugIcon } from "lucide-react";
 import React from "react";
@@ -31,13 +36,19 @@ export function ChatWebhookSettings({
   provider,
 }: ChatWebhookSettingsProps) {
   const { t } = useTranslation();
-  const { data: integration, isLoading } = provider.useIntegration(projectId);
-  const { mutateAsync: createIntegration, isPending: isCreating } =
-    provider.useCreateIntegration();
-  const { mutateAsync: updateIntegration, isPending: isUpdating } =
-    provider.useUpdateIntegration();
-  const { mutateAsync: deleteIntegration, isPending: isDeleting } =
-    provider.useDeleteIntegration();
+  const {
+    data: integration,
+    isLoading,
+    error,
+    refetch,
+    isRefetching,
+  } = useChatWebhook(provider.id, projectId);
+  const { saveIntegration, deleteIntegration, isBusy, isDeleting } =
+    useDeliveryActions(
+      provider.id,
+      projectId,
+      saveChatWebhook.bind(null, provider.id),
+    );
   const normalizedValues = React.useMemo(
     () => toChatWebhookFormValues(integration),
     [integration],
@@ -47,21 +58,9 @@ export function ChatWebhookSettings({
     resolver: standardSchemaResolver(chatWebhookFormSchema),
     defaultValues: toChatWebhookFormValues(null),
   });
-  const { reset } = form;
-  const lastResetKeyRef = React.useRef<string | null>(null);
-  const resetKey = `${projectId}:${integration?.id ?? "none"}`;
-
-  React.useEffect(() => {
-    if (form.formState.isDirty && lastResetKeyRef.current === resetKey) {
-      return;
-    }
-
-    reset(normalizedValues);
-    lastResetKeyRef.current = resetKey;
-  }, [form.formState.isDirty, normalizedValues, reset, resetKey]);
+  useResetDeliveryForm(form, projectId, integration?.id, normalizedValues);
 
   const isConnected = Boolean(integration?.webhookConfigured);
-  const isBusy = isCreating || isUpdating || isDeleting;
 
   const onSubmit = async (values: ChatWebhookFormValues) => {
     const request = buildChatWebhookRequest(values, isConnected, provider);
@@ -72,12 +71,7 @@ export function ChatWebhookSettings({
     }
 
     try {
-      if (request.kind === "create") {
-        await createIntegration({ projectId, data: request.data });
-      } else {
-        await updateIntegration({ projectId, json: request.json });
-      }
-
+      await saveIntegration(request);
       form.reset({ ...values, webhookUrl: "" });
       toast.success(t(provider.keys.saved));
     } catch (error) {
@@ -89,7 +83,7 @@ export function ChatWebhookSettings({
 
   const handleToggleActive = async (checked: boolean) => {
     try {
-      await updateIntegration({ projectId, json: { isActive: checked } });
+      await saveIntegration({ kind: "update", json: { isActive: checked } });
       toast.success(
         checked ? t(provider.keys.enabled) : t(provider.keys.disabled),
         { icon: checked ? PlugIcon : UnplugIcon },
@@ -117,6 +111,15 @@ export function ChatWebhookSettings({
 
   if (isLoading) {
     return <DeliveryPanelSkeleton />;
+  }
+
+  if (error && !integration) {
+    return (
+      <IntegrationLoadError
+        onRetry={() => void refetch()}
+        retrying={isRefetching}
+      />
+    );
   }
 
   return (

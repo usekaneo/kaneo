@@ -4,6 +4,8 @@ services:
     image: ${KANEO_CI_IMAGE:-kaneo:ci}
     entrypoint: ["node", "/ci/gateway.mjs"]
     command: []
+    # Node ignores SIGTERM as PID 1, which cost 10 s at teardown.
+    init: true
     volumes:
       - ./gateway.mjs:/ci/gateway.mjs:ro
     ports:
@@ -26,6 +28,8 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+      start_period: 60s
+      start_interval: 250ms
   redis:
     image: redis:7-alpine
     healthcheck:
@@ -33,6 +37,8 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+      start_period: 60s
+      start_interval: 250ms
   minio:
     image: bitnamilegacy/minio@sha256:8935e75fa5d11295c17171e4aa49efe390a1193cd7f12e4d21b92af9ffef09d7
     entrypoint: /opt/bitnami/minio/bin/minio
@@ -47,6 +53,8 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+      start_period: 60s
+      start_interval: 250ms
   app:
     image: ${KANEO_CI_IMAGE:-kaneo:ci}
     # Exercise the bundled image under OpenShift-style filesystem restrictions.
@@ -79,6 +87,8 @@ services:
       interval: 2s
       timeout: 5s
       retries: 60
+      start_period: 60s
+      start_interval: 250ms
   second:
     image: ${KANEO_CI_IMAGE:-kaneo:ci}
     profiles: [realtime]
@@ -94,6 +104,8 @@ services:
       interval: 2s
       timeout: 5s
       retries: 60
+      start_period: 60s
+      start_interval: 250ms
   upgrade:
     image: ${KANEO_UPGRADE_IMAGE:-kaneo:ci}
     profiles: [upgrade]
@@ -110,3 +122,5 @@ services:
       interval: 2s
       timeout: 5s
       retries: 60
+      start_period: 60s
+      start_interval: 250ms

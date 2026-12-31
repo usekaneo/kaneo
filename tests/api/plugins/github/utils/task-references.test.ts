@@ -5,10 +5,11 @@ const link = (projectId: string, taskId: string) =>
   `https://kaneo.example.com/dashboard/workspace/ws1/project/${projectId}/task/${taskId}`;
 
 describe("extractTaskLinks", () => {
-  it("extracts task links from every text", () => {
+  it("deduplicates tasks across fields and accepts surrounding punctuation", () => {
     expect(
       extractTaskLinks(
-        "Title",
+        link("p1", "t1"),
+        null,
         `Implements ${link("p1", "t1")}.\n\nSee (${link("p2", "t2")})`,
       ),
     ).toEqual([
@@ -24,11 +25,5 @@ describe("extractTaskLinks", () => {
         "/workspace/ws1/project/p1/task/t1",
       ),
     ).toEqual([]);
-  });
-
-  it("deduplicates and tolerates missing text", () => {
-    expect(extractTaskLinks(link("p1", "t1"), null, link("p1", "t1"))).toEqual([
-      { projectId: "p1", taskId: "t1" },
-    ]);
   });
 });

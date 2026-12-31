@@ -9,9 +9,12 @@ import {
   evictWorkspaceCache,
 } from "@/lib/evict-workspace-cache";
 import { authClient } from "@/lib/auth-client";
+import { invalidateProjectArchive } from "@/lib/invalidate-project-archive";
+import { invalidateLabels } from "@/lib/invalidate-labels";
 import { reconcileProjectAccess } from "@/lib/reconcile-project-access";
+import { refreshParentIndicators } from "@/lib/refresh-parent-indicators";
 
-export function getUserWsUrl() {
+function getUserWsUrl() {
   const base = getApiUrl("ws");
   const wsBase = base.replace(/^http/, "ws");
   return `${wsBase}/user?windowId=${encodeURIComponent(windowId)}`;
@@ -46,6 +49,7 @@ export function useUserWebSocket() {
     let retryDelay = BASE_DELAY;
     let retryTimeout: ReturnType<typeof setTimeout> | null = null;
     let pingInterval: ReturnType<typeof setInterval> | null = null;
+    let hasConnected = false;
 
     function clearPing() {
       if (pingInterval !== null) {
@@ -100,6 +104,11 @@ export function useUserWebSocket() {
 
       ws.onopen = () => {
         if (disposed || activeSocket !== ws) return;
+        if (hasConnected) {
+          invalidateLabels(queryClient);
+          void queryClient.invalidateQueries({ queryKey: ["plugins"] });
+        }
+        hasConnected = true;
         retryDelay = BASE_DELAY;
         clearPing();
         pingInterval = setInterval(() => {
@@ -178,6 +187,7 @@ export function useUserWebSocket() {
             message.workspaceId
           ) {
             const { workspaceId } = message;
+            void refreshParentIndicators(queryClient, workspaceId);
             for (const queryKey of [
               ["projects", workspaceId],
               ["assigned-tasks", workspaceId],
@@ -192,18 +202,28 @@ export function useUserWebSocket() {
           }
           if (
             message.type === "WORKSPACE_PROJECTS_CHANGED" &&
+            typeof message.workspaceId === "string" &&
             message.workspaceId
           ) {
-            const { workspaceId } = message;
-            void queryClient.invalidateQueries({
-              queryKey: ["projects", workspaceId],
-            });
-            void queryClient.invalidateQueries({
-              queryKey: ["assigned-tasks", workspaceId],
-            });
+            void invalidateProjectArchive(queryClient, message.workspaceId);
+          }
+          if (
+            message.type === "WORKSPACE_LABELS_UPDATED" &&
+            typeof message.workspaceId === "string" &&
+            message.workspaceId
+          ) {
+            invalidateLabels(queryClient, message.workspaceId);
           }
           if (message.type === "NOTIFICATION_CREATED") {
             queryClient.invalidateQueries({ queryKey: ["notifications"] });
+          }
+          if (
+            message.type === "WORKSPACE_PLUGIN_UPDATED" &&
+            message.workspaceId
+          ) {
+            void queryClient.invalidateQueries({
+              queryKey: ["plugins", message.workspaceId],
+            });
           }
         } catch {
           // Ignore malformed messages

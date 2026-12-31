@@ -1,4 +1,4 @@
-import { toIsoDate } from "../markdown.js";
+import { toIsoDate } from "../dates.js";
 import type { ImportedComment } from "../types.js";
 import type { TrelloCommentAction, TrelloMember } from "./client.js";
 import { trelloPerson } from "./people.js";

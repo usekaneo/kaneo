@@ -1,12 +1,14 @@
 import { discordPlugin } from "./discord";
 import { genericWebhookPlugin } from "./generic-webhook";
 import { giteaPlugin } from "./gitea";
-import { githubPlugin, initializeGitHubPlugin } from "./github";
+import { githubPlugin } from "./github";
+import { setupWebhookHandlers } from "./github/webhook-handler";
 import { gitlabPlugin } from "./gitlab";
 import { mattermostPlugin } from "./mattermost";
 import { initializeEventSubscriptions, registerPlugin } from "./registry";
 import { slackPlugin } from "./slack";
 import { telegramPlugin } from "./telegram";
+import { tangledPlugin } from "./tangled";
 
 export const integrationPlugins = [
   githubPlugin,
@@ -17,19 +19,13 @@ export const integrationPlugins = [
   discordPlugin,
   genericWebhookPlugin,
   telegramPlugin,
+  tangledPlugin,
 ];
 
 export function initializePlugins() {
-  console.log("Initializing plugins...");
-
   for (const plugin of integrationPlugins) {
     registerPlugin(plugin);
   }
-  initializeGitHubPlugin();
+  setupWebhookHandlers();
   initializeEventSubscriptions();
-
-  console.log("✅ Plugins initialized");
 }
-
-export * from "./registry";
-export * from "./types";

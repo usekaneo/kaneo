@@ -20,7 +20,7 @@ export function isSupportedImageFile(file: File) {
   return allowedImageMimeTypes.has(file.type.toLowerCase());
 }
 
-export function isSupportedTaskAsset(file: File) {
+function isSupportedTaskAsset(file: File) {
   return file.size > 0;
 }
 
@@ -35,10 +35,12 @@ export async function uploadTaskImage({
   taskId,
   surface,
   file,
+  signal,
 }: {
   taskId: string;
   surface: UploadSurface;
   file: File;
+  signal?: AbortSignal;
 }) {
   if (!isSupportedImageFile(file)) {
     if (!isSupportedTaskAsset(file)) {
@@ -54,12 +56,15 @@ export async function uploadTaskImage({
     contentType,
     size: file.size,
     surface,
+    signal,
   });
 
   const response = await fetch(upload.uploadUrl, {
     method: "PUT",
+    credentials: "omit",
     headers: upload.headers,
     body: file,
+    signal,
   });
 
   if (!response.ok) {
@@ -73,6 +78,7 @@ export async function uploadTaskImage({
     contentType,
     size: file.size,
     surface,
+    signal,
   });
 
   return {

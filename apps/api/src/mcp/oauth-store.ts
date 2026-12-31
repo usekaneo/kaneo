@@ -9,21 +9,22 @@ export const OAUTH_STATE_LIMITS = {
   request: { rows: 10_000, perMinute: 300, perClient: 20, lock: 2 },
   code: { rows: 10_000, perMinute: 300, perClient: 20, lock: 3 },
 } as const;
-export const OAUTH_PAYLOAD_BYTES = 32 * 1024;
+const OAUTH_PAYLOAD_BYTES = 32 * 1024;
 export const EXPIRED_STATE_BATCH = 100;
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-async function sweepExpired(dbOrTx: typeof db | Transaction) {
-  // Never issue an unbounded delete or evict a live consent request. Fixed
-  // rate-counter rows are reused rather than accumulated per time window.
-  // Drizzle stores these timezone-less timestamps as UTC; compare in UTC too.
-  await dbOrTx.execute(sql`
-    DELETE FROM ${mcpOauthStateTable} WHERE id IN (
+async function sweepExpired(tx: Transaction) {
+  // A nested loop can rescan a limited subquery as rows are deleted.
+  // Materialize the batch once so a registration never sweeps more than its limit.
+  await tx.execute(sql`
+    WITH expired AS MATERIALIZED (
       SELECT id FROM ${mcpOauthStateTable}
       WHERE kind <> 'rate' AND expires_at <= (now() AT TIME ZONE 'UTC')
       ORDER BY expires_at LIMIT ${EXPIRED_STATE_BATCH}
       FOR UPDATE SKIP LOCKED
     )
+    DELETE FROM ${mcpOauthStateTable} AS state
+    USING expired WHERE state.id = expired.id
   `);
 }
 
@@ -192,8 +193,4 @@ export async function consumeState<T>(
   if (!row) return null;
   if (row.expiresAt.getTime() <= Date.now()) return null;
   return row.payload as T;
-}
-
-export async function deleteExpiredStates(): Promise<void> {
-  await sweepExpired(db);
 }

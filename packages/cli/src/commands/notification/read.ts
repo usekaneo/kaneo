@@ -51,7 +51,7 @@ const chooseUnread = Effect.fnUntraced(function* () {
   return [id];
 });
 
-export const runNotificationRead = Effect.fn("command.notification.read")(
+const runNotificationRead = Effect.fn("command.notification.read")(
   function* (options: {
     readonly ids: ReadonlyArray<string>;
     readonly all: boolean;
@@ -114,7 +114,7 @@ export const notificationRead = Command.make(
       Flag.withDefault(false),
     ),
   },
-  (options) => runNotificationRead(options),
+  runNotificationRead,
 ).pipe(
   Command.withDescription("Mark notifications as read"),
   Command.provide(ApiLayer),

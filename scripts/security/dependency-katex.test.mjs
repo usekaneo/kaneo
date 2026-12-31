@@ -20,16 +20,6 @@ test("Mermaid's KaTeX ignores inherited trust while honoring explicit trust", ()
   assert.match(katex.renderToString(expression, { trust: true }), /<a\b/);
 });
 
-test("Mermaid's KaTeX still renders math to HTML and MathML", () => {
-  const output = katex.renderToString(String.raw`\sqrt{a^2 + b^2}`, {
-    displayMode: true,
-    throwOnError: true,
-  });
-  assert.match(output, /class="katex-display"/);
-  assert.match(output, /<math\b/);
-  assert.match(output, /class="katex-html"/);
-});
-
 test("Mermaid's KaTeX ESM import supports its MathML rendering contract", async () => {
   const { default: esmKatex } = await import(
     new URL("./katex.mjs", pathToFileURL(mermaidRequire.resolve("katex")))

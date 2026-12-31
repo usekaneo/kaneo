@@ -23,10 +23,7 @@ import {
 import { DeleteAccountSheet } from "@/features/account/delete-account-sheet";
 import { api } from "@/lib/api/endpoints";
 import { signOut } from "@/lib/auth";
-import {
-  requestNotificationPermission,
-  setBackgroundChecks,
-} from "@/lib/background";
+import { requestNotificationPermission } from "@/lib/background";
 import { useMe } from "@/lib/hooks";
 import { qk, useAction } from "@/lib/query";
 import { sessionStore, usePrefs, useRequiredSession } from "@/lib/session";
@@ -82,14 +79,20 @@ export default function AccountScreen() {
     );
   };
 
-  const toggleBackground = async (enabled: boolean) => {
-    if (enabled && !(await requestNotificationPermission())) {
-      toast.show(t("mobile:account.notifications.permissionDenied"), "error");
-      return;
-    }
-    await sessionStore.updatePrefs({ backgroundNotifications: enabled });
-    await setBackgroundChecks(enabled);
-  };
+  const toggleBackground = (enabled: boolean) =>
+    run(
+      async () => {
+        if (enabled && !(await requestNotificationPermission())) {
+          toast.show(
+            t("mobile:account.notifications.permissionDenied"),
+            "error",
+          );
+          return;
+        }
+        await sessionStore.updatePrefs({ backgroundNotifications: enabled });
+      },
+      { refresh: false },
+    );
 
   return (
     <Screen>

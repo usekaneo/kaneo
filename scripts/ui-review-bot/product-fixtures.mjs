@@ -8,7 +8,7 @@ const createdAt = "2026-09-01T10:00:00.000Z";
 const day = (d) => `2026-09-${String(d).padStart(2, "0")}T12:00:00.000Z`;
 
 const baseUser = fixture(`${api}/api/auth/get-session`, "GET").user;
-export const people = Object.fromEntries(
+const people = Object.fromEntries(
   [
     ["AM", "Alex Morgan", "ui-review-user"],
     ["JC", "Jamie Chen", "product-person-jc"],

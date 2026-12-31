@@ -13,6 +13,8 @@ import {
   it,
   vi,
 } from "vite-plus/test";
+import { parseBinding } from "@/lib/shortcuts/key-combo";
+import { shortcutRegistry } from "@/lib/shortcuts/registry";
 import { ShortcutTestWrapper } from "@/lib/shortcuts/shortcut-test-wrapper";
 import { ShortcutsPanel } from "./shortcuts-panel";
 import { useShortcutsPanelStore } from "./shortcuts-panel-store";
@@ -37,61 +39,66 @@ const renderPanel = () =>
     </ShortcutTestWrapper>,
   );
 
-const hasRow = (label: string) =>
-  screen
-    .queryAllByRole("listitem")
-    .some((row) => row.textContent?.startsWith(label));
-
-const search = () =>
-  screen.getByLabelText("navigation:shortcuts.searchPlaceholder");
-
 describe("ShortcutsPanel", () => {
-  it("opens with ? and lists the catalog by section", async () => {
+  it("opens with ?, filters by key name, then clears and closes with Escape", async () => {
     renderPanel();
     fireEvent.keyDown(document.body, {
       key: "?",
       code: "Slash",
       shiftKey: true,
     });
-    expect(
-      await screen.findByText("navigation:shortcuts.categories.navigation"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("navigation:shortcuts.items.goToInbox"),
-    ).toBeInTheDocument();
-  });
-
-  it("filters by label and by key name", async () => {
-    useShortcutsPanelStore.setState({ open: true });
-    renderPanel();
-    fireEvent.change(
-      await screen.findByLabelText("navigation:shortcuts.searchPlaceholder"),
-      {
-        target: { value: "inbox" },
-      },
-    );
-    expect(hasRow("navigation:shortcuts.items.goToInbox")).toBe(true);
-    expect(hasRow("navigation:shortcuts.items.createTask")).toBe(false);
-
-    fireEvent.change(search(), { target: { value: "ctrl" } });
-    expect(hasRow("navigation:shortcuts.items.openCommandMenu")).toBe(true);
-    expect(hasRow("navigation:shortcuts.items.createTask")).toBe(false);
-  });
-
-  it("clears the search on the first Escape and closes on the second", async () => {
-    useShortcutsPanelStore.setState({ open: true });
-    renderPanel();
     const input = await screen.findByLabelText(
       "navigation:shortcuts.searchPlaceholder",
     );
-    fireEvent.change(input, { target: { value: "inbox" } });
+    fireEvent.change(input, { target: { value: " Backspace " } });
+    expect(
+      screen.getByText("navigation:shortcuts.items.deleteTask"),
+    ).toBeVisible();
+    expect(
+      screen.queryByText("navigation:shortcuts.items.createTask"),
+    ).toBeNull();
+
     fireEvent.keyDown(input, { key: "Escape" });
     await act(async () => {});
-    expect(search()).toHaveValue("");
-    expect(useShortcutsPanelStore.getState().open).toBe(true);
+    expect(input).toHaveValue("");
+    expect(
+      screen.getByText("navigation:shortcuts.items.createTask"),
+    ).toBeVisible();
 
-    fireEvent.keyDown(search(), { key: "Escape" });
+    fireEvent.keyDown(input, { key: "Escape" });
     await act(async () => {});
     expect(useShortcutsPanelStore.getState().open).toBe(false);
+  });
+
+  it("finds active plugin shortcuts by label and sequence key", async () => {
+    const unregister = shortcutRegistry.register({
+      id: "plugin:gantt:timeline",
+      bindings: [parseBinding("v g")],
+      scope: "view",
+      listing: { label: "Timeline", keys: ["v g"], category: "views" },
+      handler: vi.fn(),
+    });
+    useShortcutsPanelStore.setState({ open: true });
+    renderPanel();
+
+    const input = await screen.findByLabelText(
+      "navigation:shortcuts.searchPlaceholder",
+    );
+    fireEvent.change(input, { target: { value: "timeline" } });
+    expect(screen.getByText("Timeline")).toBeInTheDocument();
+    expect(
+      screen.queryByText("navigation:shortcuts.items.goToInbox"),
+    ).toBeNull();
+
+    fireEvent.change(input, { target: { value: "⌫" } });
+    expect(
+      screen.getByText("navigation:shortcuts.items.deleteTask"),
+    ).toBeVisible();
+    expect(screen.queryByText("Timeline")).toBeNull();
+
+    fireEvent.change(input, { target: { value: "g" } });
+    expect(screen.getByText("Timeline")).toBeInTheDocument();
+    act(() => unregister());
+    expect(screen.queryByText("Timeline")).toBeNull();
   });
 });

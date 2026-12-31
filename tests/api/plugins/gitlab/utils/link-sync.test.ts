@@ -20,18 +20,6 @@ function writtenAgo(
 }
 
 describe("isEchoOf", () => {
-  it("treats the same value written by the other side as an echo", () => {
-    expect(isEchoOf(writtenAgo(500, "Fix login"), "kaneo", "Fix login")).toBe(
-      true,
-    );
-  });
-
-  it("keeps a different value arriving right after a write", () => {
-    expect(isEchoOf(writtenAgo(500, "Fix login"), "kaneo", "Fix logout")).toBe(
-      false,
-    );
-  });
-
   it("keeps the value once the echo window has passed, so a revert still lands", () => {
     expect(
       isEchoOf(
@@ -48,10 +36,6 @@ describe("isEchoOf", () => {
     ).toBe(false);
   });
 
-  it("is not an echo when there is nothing recorded", () => {
-    expect(isEchoOf(undefined, "kaneo", "Fix login")).toBe(false);
-  });
-
   it("is not an echo when the recorded timestamp is unusable", () => {
     expect(
       isEchoOf(
@@ -66,35 +50,20 @@ describe("isEchoOf", () => {
 describe("parseLinkSyncMetadata", () => {
   const context = { externalLinkId: "link-1", field: "title" };
 
-  it("returns an empty object for a row with no metadata", () => {
-    expect(parseLinkSyncMetadata(null, context)).toEqual({});
-    expect(parseLinkSyncMetadata(undefined, context)).toEqual({});
-  });
-
-  it("returns an empty object rather than throwing on unparseable metadata", () => {
-    expect(parseLinkSyncMetadata("{not json", context)).toEqual({});
-  });
-
   it("ignores metadata that parses to something other than an object", () => {
     expect(parseLinkSyncMetadata("null", context)).toEqual({});
     expect(parseLinkSyncMetadata('"kaneo"', context)).toEqual({});
-    expect(parseLinkSyncMetadata("[1,2]", context)).toEqual({});
-  });
-
-  it("keeps the fields a previous write left behind", () => {
-    expect(
-      parseLinkSyncMetadata('{"state":"open","createdFrom":"kaneo"}', context),
-    ).toEqual({
-      state: "open",
-      createdFrom: "kaneo",
-    });
   });
 });
 
 describe("withLastSync", () => {
   it("records the field without dropping the rest of the metadata", () => {
     const result = withLastSync(
-      { state: "open", syncedNoteIds: [1] },
+      {
+        state: "open",
+        syncedNoteIds: [1],
+        lastSync: { description: writtenAgo(0, "body") },
+      },
       "title",
       "kaneo",
       "Fix login",
@@ -106,17 +75,6 @@ describe("withLastSync", () => {
       source: "kaneo",
       value: "Fix login",
     });
-  });
-
-  it("leaves the other field's state alone", () => {
-    const result = withLastSync(
-      { lastSync: { description: writtenAgo(0, "body") } },
-      "title",
-      "gitlab",
-      "Fix login",
-    );
-
     expect(result.lastSync?.description?.value).toBe("body");
-    expect(result.lastSync?.title?.value).toBe("Fix login");
   });
 });

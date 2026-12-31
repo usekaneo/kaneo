@@ -198,7 +198,7 @@ function terminalValue(ui: Ui, report: ContextReport): Cell {
   return [text(parts.join(` ${glyphs.separator} `), theme.muted)];
 }
 
-export function contextRows(ui: Ui, report: ContextReport): ReadonlyArray<Row> {
+function contextRows(ui: Ui, report: ContextReport): ReadonlyArray<Row> {
   const outputMode = report.output.jq
     ? `${report.output.mode} ${ui.glyphs.separator} jq ${report.output.jq}`
     : report.output.mode;

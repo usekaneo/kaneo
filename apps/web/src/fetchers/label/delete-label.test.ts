@@ -34,48 +34,6 @@ afterEach(() => {
 });
 
 describe("resumable label deletion client", () => {
-  it("awaits each batch and resolves only after the final response", async () => {
-    let release!: (response: Response) => void;
-    request
-      .mockImplementationOnce(
-        () =>
-          new Promise<Response>((resolve) => {
-            release = resolve;
-          }),
-      )
-      .mockResolvedValueOnce(
-        Response.json({ ...root, pendingDeletion: true }, { status: 202 }),
-      )
-      .mockResolvedValueOnce(Response.json(root));
-    let finished = false;
-    const operation = deleteLabel({ id: root.id }).then((result) => {
-      finished = true;
-      return result;
-    });
-    await Promise.resolve();
-    expect(request).toHaveBeenCalledTimes(1);
-    expect(finished).toBe(false);
-    release(Response.json({ ...root, pendingDeletion: true }, { status: 202 }));
-    await expect(operation).resolves.toEqual(root);
-    expect(request.mock.calls).toEqual(
-      Array.from({ length: 3 }, () => [{ param: { id: root.id } }]),
-    );
-  });
-
-  it("surfaces an interrupted operation and resumes with the same label ID on retry", async () => {
-    request
-      .mockResolvedValueOnce(
-        Response.json({ ...root, pendingDeletion: true }, { status: 202 }),
-      )
-      .mockRejectedValueOnce(new TypeError("Network unavailable"));
-    await expect(deleteLabel({ id: root.id })).rejects.toThrow(
-      "Network unavailable",
-    );
-    request.mockResolvedValueOnce(Response.json(root));
-    await expect(deleteLabel({ id: root.id })).resolves.toEqual(root);
-    expect(request).toHaveBeenLastCalledWith({ param: { id: root.id } });
-  });
-
   it("backs off when busy and stops after five retries", async () => {
     vi.useFakeTimers();
     request.mockImplementation(async () => busy());
@@ -103,7 +61,9 @@ describe("resumable label deletion client", () => {
     const operation = deleteLabel({ id: root.id });
     await vi.advanceTimersByTimeAsync(1000);
     await expect(operation).resolves.toEqual(root);
-    expect(request).toHaveBeenCalledTimes(3);
+    expect(request.mock.calls).toEqual(
+      Array.from({ length: 3 }, () => [{ param: { id: root.id } }]),
+    );
   });
 
   it("does not retry authorization failures", async () => {

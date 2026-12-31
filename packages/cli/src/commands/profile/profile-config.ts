@@ -2,6 +2,7 @@ import {
   type ConfigFile,
   DEFAULT_PROFILE,
   type Profile,
+  storedProfile,
 } from "../../config/format.js";
 
 export type ProfileJson = {
@@ -47,14 +48,16 @@ export function useProfile(
   config: ConfigFile,
   name: string,
 ): ConfigFile | undefined {
-  return config.profiles[name] ? { ...config, activeProfile: name } : undefined;
+  return storedProfile(config, name)
+    ? { ...config, activeProfile: name }
+    : undefined;
 }
 
 export function removeProfile(
   config: ConfigFile,
   name: string,
 ): ConfigFile | undefined {
-  if (!config.profiles[name]) return undefined;
+  if (!storedProfile(config, name)) return undefined;
   const { [name]: _removed, ...profiles } = config.profiles;
   const activeProfile =
     config.activeProfile === name
@@ -73,8 +76,8 @@ export function renameProfile(
   from: string,
   to: string,
 ): RenamedProfile {
-  if (!config.profiles[from]) return { kind: "missing" };
-  if (from !== to && config.profiles[to]) return { kind: "taken" };
+  if (!storedProfile(config, from)) return { kind: "missing" };
+  if (from !== to && storedProfile(config, to)) return { kind: "taken" };
   const profiles = Object.fromEntries(
     Object.entries(config.profiles).map(([name, profile]) => [
       name === from ? to : name,

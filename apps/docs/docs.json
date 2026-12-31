@@ -126,12 +126,17 @@
 						]
 					},
 					{
+						"group": "Plugins",
+						"pages": ["core/plugins/index"]
+					},
+					{
 						"group": "Keep it running",
 						"pages": [
 							"core/operations/administration",
 							"core/operations/backups",
 							"core/operations/upgrades",
 							"core/operations/postgresql-18",
+							"core/operations/request-logs",
 							"core/operations/troubleshooting"
 						]
 					},
@@ -158,7 +163,8 @@
 							"core/integrations/github/configuration",
 							"core/integrations/github/troubleshooting",
 							"core/integrations/gitea/setup",
-							"core/integrations/gitlab/setup"
+							"core/integrations/gitlab/setup",
+							"core/integrations/tangled/setup"
 						]
 					},
 					{
@@ -207,6 +213,10 @@
 							"cli/scripting",
 							"cli/reference"
 						]
+					},
+					{
+						"group": "Plugins",
+						"pages": ["core/plugins/writing-plugins", "core/plugins/reference"]
 					},
 					{
 						"group": "Endpoint reference",

@@ -6,17 +6,7 @@ import {
 } from "./timer-pointers.js";
 
 describe("timer pointers", () => {
-  it("round-trips through the file format", () => {
-    const pointers = withTimerPointer({}, "https://kaneo.test", {
-      entryId: "e1",
-      taskId: "t1",
-    });
-    expect(parseTimerPointers(serializeTimerPointers(pointers))).toEqual({
-      "https://kaneo.test": { entryId: "e1", taskId: "t1" },
-    });
-  });
-
-  it("keeps one pointer per server and clears it", () => {
+  it("round-trips both servers and clears only the selected pointer", () => {
     const first = withTimerPointer({}, "https://a.test", {
       entryId: "e1",
       taskId: "t1",
@@ -25,7 +15,12 @@ describe("timer pointers", () => {
       entryId: "e2",
       taskId: "t2",
     });
-    expect(withTimerPointer(both, "https://a.test", null)).toEqual({
+    const stored = parseTimerPointers(serializeTimerPointers(both));
+    expect(stored).toEqual({
+      "https://a.test": { entryId: "e1", taskId: "t1" },
+      "https://b.test": { entryId: "e2", taskId: "t2" },
+    });
+    expect(withTimerPointer(stored, "https://a.test", null)).toEqual({
       "https://b.test": { entryId: "e2", taskId: "t2" },
     });
   });

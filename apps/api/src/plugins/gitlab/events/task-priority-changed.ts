@@ -47,7 +47,7 @@ export async function handleTaskPriorityChanged(
       "gitlab",
       "priority",
       (changes, write) =>
-        updateIssueLabelsGitlab(config, issueIid, changes, true, write),
+        updateIssueLabelsGitlab(config, issueIid, changes, write),
     );
   } catch (error) {
     console.error("Failed to update GitLab issue priority:", error);

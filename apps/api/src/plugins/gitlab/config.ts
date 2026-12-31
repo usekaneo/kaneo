@@ -1,9 +1,7 @@
+import { configValidator } from "../config-validator";
 import * as v from "valibot";
 import { type SyncRules, syncRulesSchema } from "../sync/rules";
 import { privateDestinationsAllowed } from "../../utils/assert-public-destination";
-import { branchPatterns } from "../github/config";
-
-export { branchPatterns };
 
 export const gitlabConfigSchema = v.object({
   baseUrl: v.pipe(v.string(), v.url()),
@@ -30,27 +28,7 @@ export type GitlabConfig = v.InferOutput<typeof gitlabConfigSchema>;
 
 export type GitlabTokenType = "private" | "bearer";
 
-export async function validateGitlabConfig(
-  config: unknown,
-): Promise<{ valid: boolean; errors?: string[] }> {
-  try {
-    v.parse(gitlabConfigSchema, config);
-    return { valid: true };
-  } catch (error) {
-    if (error instanceof v.ValiError) {
-      return {
-        valid: false,
-        errors: error.issues.map((issue) => issue.message),
-      };
-    }
-    return {
-      valid: false,
-      errors: [error instanceof Error ? error.message : "Invalid config"],
-    };
-  }
-}
-
-export const GITLAB_CLOUD_URL = "https://gitlab.com";
+export const validateGitlabConfig = configValidator(gitlabConfigSchema);
 
 export const defaultGitlabConfig: Partial<GitlabConfig> = {
   branchPattern: "{slug}-{number}",

@@ -1,11 +1,8 @@
 import { Heading, Text } from "react-email";
-import React from "react";
 import { Section } from "./section";
 import { EmailButton } from "./email-button";
 import { ThemedImg } from "./themed-img";
 import { colors, shadow } from "./tokens";
-
-void React;
 
 type InvitationCardProps = {
   workspaceName: string;

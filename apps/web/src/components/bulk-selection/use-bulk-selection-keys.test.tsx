@@ -13,36 +13,22 @@ const press = (target: Element, init: KeyboardEventInit) =>
   );
 
 describe("useBulkSelectionKeys", () => {
-  it("clears the selection on Escape outside popups", () => {
+  it("consumes Escape only while a selection is active", () => {
     const clearSelection = vi.fn();
-    renderHook(() =>
-      useBulkSelectionKeys({
-        hasSelection: true,
-        selectAll: vi.fn(),
-        clearSelection,
-      }),
+    const { rerender } = renderHook(
+      (hasSelection: boolean) =>
+        useBulkSelectionKeys({
+          hasSelection,
+          selectAll: vi.fn(),
+          clearSelection,
+        }),
+      { initialProps: true },
     );
-    press(document.body, { key: "Escape" });
-    expect(clearSelection).toHaveBeenCalledTimes(1);
-  });
-
-  it("lets Escape through when nothing is selected", () => {
-    const clearSelection = vi.fn();
-    renderHook(() =>
-      useBulkSelectionKeys({
-        hasSelection: false,
-        selectAll: vi.fn(),
-        clearSelection,
-      }),
-    );
-    const event = new KeyboardEvent("keydown", {
-      key: "Escape",
-      bubbles: true,
-      cancelable: true,
-    });
-    document.body.dispatchEvent(event);
-    expect(clearSelection).not.toHaveBeenCalled();
-    expect(event.defaultPrevented).toBe(false);
+    expect(press(document.body, { key: "Escape" })).toBe(false);
+    expect(clearSelection).toHaveBeenCalledOnce();
+    rerender(false);
+    expect(press(document.body, { key: "Escape" })).toBe(true);
+    expect(clearSelection).toHaveBeenCalledOnce();
   });
 
   it("leaves the selection alone when Escape closes a menu or popover", () => {

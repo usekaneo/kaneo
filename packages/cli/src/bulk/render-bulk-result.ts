@@ -1,6 +1,6 @@
 import { type Cell, text } from "../render/cell.js";
 import { renderTable } from "../render/table.js";
-import { PRIORITY_LABELS } from "../render/task-format.js";
+import { PRIORITY_LABELS, taskCount } from "../render/task-format.js";
 import type { Ui } from "../render/ui.js";
 
 export type AppliedChange =
@@ -23,10 +23,6 @@ export type BulkResultView = {
   }>;
 };
 
-function tasks(count: number): string {
-  return count === 1 ? "1 task" : `${count} tasks`;
-}
-
 function day(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", {
     month: "short",
@@ -40,12 +36,12 @@ export function bulkHeadline(
   total: number,
   updated: number,
 ): { readonly text: string; readonly aside: string | null } {
-  const all = tasks(total);
+  const all = taskCount(total);
   switch (change.kind) {
     case "status":
       return { text: `Moved ${all} to ${change.columnName}`, aside: null };
     case "priority": {
-      const label = PRIORITY_LABELS[change.priority];
+      const label = PRIORITY_LABELS.get(change.priority);
       return label
         ? { text: `Set priority to ${label} on ${all}`, aside: null }
         : { text: `Cleared the priority on ${all}`, aside: null };
@@ -69,7 +65,7 @@ export function bulkHeadline(
         };
       }
       return {
-        text: `Added ${change.labelName} to ${tasks(updated)}`,
+        text: `Added ${change.labelName} to ${taskCount(updated)}`,
         aside: updated < total ? `${total - updated} already had it` : null,
       };
     case "removeLabel":
@@ -83,11 +79,11 @@ export function bulkHeadline(
         };
       }
       return {
-        text: `Removed ${change.labelName} from ${tasks(updated)}`,
+        text: `Removed ${change.labelName} from ${taskCount(updated)}`,
         aside: updated < total ? `${total - updated} did not have it` : null,
       };
     case "delete":
-      return { text: `Deleted ${tasks(updated)}`, aside: null };
+      return { text: `Deleted ${taskCount(updated)}`, aside: null };
   }
 }
 

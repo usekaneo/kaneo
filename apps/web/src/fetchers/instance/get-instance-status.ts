@@ -1,7 +1,7 @@
 import { resolveApiBaseUrl } from "@kaneo/libs";
 import { HttpError } from "@/lib/http-error";
 
-export type InstanceStatus = {
+type InstanceStatus = {
   hasUsers: boolean;
   hasAdmin: boolean;
 };

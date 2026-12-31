@@ -3,7 +3,7 @@ import db from "../../database";
 import { accountTable, userTable } from "../../database/schema";
 import { parseManagedProfileFields } from "../../utils/custom-oauth-env";
 
-export async function getManagedProfile(userId: string) {
+export default async function getManagedProfile(userId: string) {
   const fields = parseManagedProfileFields();
   if (fields.length === 0) return null;
 
@@ -26,5 +26,3 @@ export async function getManagedProfile(userId: string) {
 
   return stored ? { fields, stored } : null;
 }
-
-export default getManagedProfile;

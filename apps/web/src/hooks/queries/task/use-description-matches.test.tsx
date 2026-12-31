@@ -81,7 +81,9 @@ afterEach(() => {
 
 describe("deferred description search", () => {
   it("combines full-text matches with local matches while preserving other filters", async () => {
-    vi.mocked(getDescriptionMatches).mockResolvedValue(["deferred"]);
+    vi.mocked(getDescriptionMatches)
+      .mockResolvedValueOnce(["deferred"])
+      .mockResolvedValueOnce([]);
     const { result } = renderHook(
       () => {
         const matches = useDescriptionMatches("project", project, "needle");
@@ -99,23 +101,15 @@ describe("deferred description search", () => {
     );
     act(() => result.current.updateFilter("priority", ["low"]));
     expect(result.current.filteredProject?.columns[0].tasks).toHaveLength(0);
-  });
-  it("refreshes matches on the existing board invalidation prefix", async () => {
-    vi.mocked(getDescriptionMatches)
-      .mockResolvedValueOnce(["deferred"])
-      .mockResolvedValueOnce([]);
-    const { result } = renderHook(
-      () => useDescriptionMatches("project", project, "needle"),
-      {
-        wrapper: Wrapper,
-      },
-    );
-    await waitFor(() => expect(result.current.ids.has("deferred")).toBe(true));
+    act(() => result.current.clearFilters());
     await act(async () => {
       await client.invalidateQueries({ queryKey: ["tasks", "project"] });
     });
-    await waitFor(() => expect(result.current.ids.size).toBe(0));
-    expect(getDescriptionMatches).toHaveBeenCalledTimes(2);
+    await waitFor(() =>
+      expect(
+        result.current.filteredProject?.columns[0].tasks.map((task) => task.id),
+      ).toEqual(["local"]),
+    );
   });
   it("does not reuse another query's IDs, exposes search errors and supports retry", async () => {
     vi.mocked(getDescriptionMatches)

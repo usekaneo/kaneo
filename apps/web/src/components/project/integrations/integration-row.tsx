@@ -98,7 +98,7 @@ export function IntegrationRow({
       {!disabled ? (
         <CollapsiblePanel>
           <div className="border-t border-border bg-muted/30">
-            <integration.Settings projectId={projectId} />
+            <integration.Settings key={projectId} projectId={projectId} />
           </div>
         </CollapsiblePanel>
       ) : null}

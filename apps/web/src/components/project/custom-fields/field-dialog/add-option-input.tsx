@@ -1,3 +1,4 @@
+import { isComposing } from "@/lib/is-composing";
 import { Plus } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,6 +18,7 @@ export function AddOptionInput({ onAdd }: AddOptionInputProps) {
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (isComposing(event.nativeEvent)) return;
     if (event.key !== "Enter") return;
     event.preventDefault();
     add();

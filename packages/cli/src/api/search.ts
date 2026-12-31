@@ -22,11 +22,10 @@ export const SearchHit = Schema.Struct({
 });
 export type SearchHit = typeof SearchHit.Type;
 
-export const SearchResponse = Schema.Struct({
+const SearchResponse = Schema.Struct({
   results: Schema.Array(SearchHit),
   totalCount: Schema.Number,
 });
-export type SearchResponse = typeof SearchResponse.Type;
 
 export const SEARCH_TYPES = [
   "all",

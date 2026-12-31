@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import type { AdminWorkspaceMember } from "@/fetchers/admin/workspace-types";
 import { syncAdminWorkspaceMembers } from "./sync-admin-workspace-members";
 
@@ -18,33 +18,24 @@ const members: AdminWorkspaceMember[] = [
   },
 ];
 
-describe("syncAdminWorkspaceMembers", () => {
-  it("stores the returned members and refreshes the affected lists", () => {
-    const queryClient = new QueryClient();
-    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+it("updates only the selected workspace and refreshes its member views", () => {
+  const client = new QueryClient();
+  const other = ["admin", "workspace-members", "other"];
+  const affected = [
+    ["admin", "workspaces", "page"],
+    ["workspace-users", "acme"],
+    ["workspace", "full", "acme"],
+  ];
+  for (const key of [...affected, other]) client.setQueryData(key, []);
 
-    syncAdminWorkspaceMembers(queryClient, "acme", members);
+  syncAdminWorkspaceMembers(client, "acme", members);
 
-    expect(
-      queryClient.getQueryData(["admin", "workspace-members", "acme"]),
-    ).toEqual(members);
-    expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual(
-      [
-        ["admin", "workspaces"],
-        ["workspace-users", "acme"],
-        ["workspace", "full", "acme"],
-      ],
-    );
-  });
-
-  it("leaves other workspaces' member lists alone", () => {
-    const queryClient = new QueryClient();
-    queryClient.setQueryData(["admin", "workspace-members", "other"], []);
-
-    syncAdminWorkspaceMembers(queryClient, "acme", members);
-
-    expect(
-      queryClient.getQueryData(["admin", "workspace-members", "other"]),
-    ).toEqual([]);
-  });
+  expect(client.getQueryData(["admin", "workspace-members", "acme"])).toEqual(
+    members,
+  );
+  expect(client.getQueryData(other)).toEqual([]);
+  expect(client.getQueryState(other)?.isInvalidated).toBe(false);
+  for (const key of affected)
+    expect(client.getQueryState(key)?.isInvalidated, key.join("/")).toBe(true);
+  client.clear();
 });

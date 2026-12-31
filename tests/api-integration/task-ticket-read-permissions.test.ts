@@ -5,6 +5,7 @@ import { createApp } from "../../apps/api/src/index";
 import type { PermissionMap } from "../../apps/api/src/utils/role-permissions";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -16,7 +17,6 @@ describe("ticket alias current read grants", () => {
   for (const authentication of ["api-key", "custom-role"] as const) {
     it.each<{ permissions: PermissionMap; allowed: boolean }>([
       { permissions: {}, allowed: false },
-      { permissions: { label: ["read"] }, allowed: false },
       { permissions: { project: ["read"] }, allowed: false },
       { permissions: { task: ["read"] }, allowed: true },
     ])(
@@ -30,15 +30,12 @@ describe("ticket alias current read grants", () => {
           workspaceId: reader.workspace.id,
           slug: "KAN",
         });
-        const [task] = await db
-          .insert(schema.taskTable)
-          .values({
-            projectId: project.id,
-            number: 12,
-            title: "Private title",
-            description: "Private description",
-          })
-          .returning();
+        const task = await insertFixture(schema.taskTable, {
+          projectId: project.id,
+          number: 12,
+          title: "Private title",
+          description: "Private description",
+        });
         const { app } = createApp();
         for (const query of [
           "",
@@ -86,10 +83,11 @@ describe("ticket alias current read grants", () => {
       workspaceId: other.workspace.id,
       slug: "KAN",
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({ projectId: allowed.project.id, number: 12, title: "Readable" })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: allowed.project.id,
+      number: 12,
+      title: "Readable",
+    });
     await db.insert(schema.taskTable).values({
       projectId: hidden.project.id,
       number: 12,

@@ -1,12 +1,11 @@
 import { timingSafeEqual } from "node:crypto";
 import { MODEL, PRICES, reservation } from "../code-review/limits.mjs";
-
 import { matchesSchema, responseFormat } from "../code-review/schema.mjs";
 
 const encoder = new TextEncoder();
 const fail = (status, error) => Response.json({ error }, { status });
 
-export async function boundedJSON(message, limit) {
+async function boundedJSON(message, limit) {
   const reader = message.body?.getReader();
   if (!reader) throw new Error("Missing body");
   const decoder = new TextDecoder();

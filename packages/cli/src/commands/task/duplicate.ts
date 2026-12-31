@@ -6,13 +6,13 @@ import { duplicateTask } from "../../api/task-duplicate.js";
 import { InvalidArgument, ProjectNotFound } from "../../errors/errors.js";
 import { emit, note } from "../../output/emit.js";
 import { withSpinner } from "../../output/spinner.js";
-import { matchProject } from "../../services/selection.js";
+import { matchProject } from "../../projects/match-project.js";
 import { renderTaskDuplicated } from "../../tasks/render-task-duplicated.js";
 import { resolveTask } from "../../tasks/resolve-task.js";
 import { toTaskDetailJson } from "../../tasks/task-detail-json.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runTaskDuplicate = Effect.fn("command.task.duplicate")(
+const runTaskDuplicate = Effect.fn("command.task.duplicate")(
   function* (options: {
     readonly task: string;
     readonly title: Option.Option<string>;
@@ -100,7 +100,7 @@ export const taskDuplicate = Command.make(
       Flag.optional,
     ),
   },
-  (options) => runTaskDuplicate(options),
+  runTaskDuplicate,
 ).pipe(
   Command.withDescription(
     "Copy a task with its description, labels and custom fields",

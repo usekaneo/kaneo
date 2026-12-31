@@ -32,7 +32,8 @@ import { useFieldTypes } from "@/features/project/use-field-types";
 import { userMessage } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
 import type { Column, CustomFieldDefinition } from "@/lib/api/types";
-import { useWorkspaces } from "@/lib/hooks";
+import { normalizeProjectKey } from "@/lib/format";
+import { useCustomFields, useProjectColumns, useWorkspaces } from "@/lib/hooks";
 import { qk, useAction } from "@/lib/query";
 import { useColors } from "@/theme";
 
@@ -49,14 +50,8 @@ export default function ProjectSettingsScreen() {
     queryKey: qk.project(projectId),
     queryFn: () => api.project(projectId),
   });
-  const columns = useQuery({
-    queryKey: qk.columns(projectId),
-    queryFn: () => api.columns(projectId),
-  });
-  const fields = useQuery({
-    queryKey: qk.customFields(projectId),
-    queryFn: () => api.customFields(projectId),
-  });
+  const columns = useProjectColumns(projectId);
+  const fields = useCustomFields(projectId);
   const workspaces = useWorkspaces();
   const [columnMenu, setColumnMenu] = useState<Column | null>(null);
   const [renaming, setRenaming] = useState<Column | null>(null);
@@ -74,12 +69,8 @@ export default function ProjectSettingsScreen() {
   const [movePicker, setMovePicker] = useState(false);
 
   const p = project.data;
-  const sortedColumns = [...(columns.data ?? [])].sort(
-    (a, b) => (a.position ?? 0) - (b.position ?? 0),
-  );
-  const sortedFields = [...(fields.data ?? [])].sort(
-    (a, b) => (a.position ?? 0) - (b.position ?? 0),
-  );
+  const sortedColumns = columns.data ?? [];
+  const sortedFields = fields.data ?? [];
 
   const save = (patch: { name?: string; slug?: string; isPublic?: boolean }) =>
     p &&
@@ -510,14 +501,7 @@ function GeneralForm({
         label={t("mobile:projectSettings.key")}
         aside={t("mobile:projectSettings.changesFutureAndExistingTaskIDs")}
         value={key}
-        onChangeText={(v) =>
-          setKey(
-            v
-              .toUpperCase()
-              .replace(/[^A-Z0-9]/g, "")
-              .slice(0, 5),
-          )
-        }
+        onChangeText={(v) => setKey(normalizeProjectKey(v))}
         autoCapitalize="characters"
         mono
       />

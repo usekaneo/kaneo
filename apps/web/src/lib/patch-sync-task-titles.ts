@@ -9,15 +9,19 @@ export function patchSyncTaskTitles(
 ) {
   for (const prefix of ["integration-sync", "integration-sync-preview"])
     client.setQueriesData<SyncPreview>(
-      { queryKey: [prefix, projectId] },
+      {
+        queryKey: [prefix, projectId],
+        // A title alone cannot refresh which tasks match the sync rules.
+        predicate: (query) => !query.state.isInvalidated,
+      },
       (current) => {
-        if (!current) return current;
         if (
+          !current ||
           ![...current.matchingTasks, ...current.pausedTasks].some(
             (task) => task.id === taskId && task.title !== title,
           )
         )
-          return current;
+          return undefined;
         const patch = <T extends { id: string; title: string }>(tasks: T[]) =>
           tasks.map((task) => (task.id === taskId ? { ...task, title } : task));
         return {

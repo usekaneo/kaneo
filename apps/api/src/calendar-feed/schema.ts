@@ -1,4 +1,5 @@
 import { z } from "../openapi";
+import { isTimeZone } from "../task/is-time-zone";
 
 export const calendarFeedProjectParam = z.object({ projectId: z.string() });
 export const calendarFeedTokenParam = z.object({
@@ -12,15 +13,5 @@ export const createCalendarFeedBody = z.object({
     description:
       "Match any selected label. Omit or leave empty to include all scheduled project tasks.",
   }),
-  timeZone: z
-    .string()
-    .refine((value) => {
-      try {
-        new Intl.DateTimeFormat("en-US", { timeZone: value });
-        return true;
-      } catch {
-        return false;
-      }
-    }, "Invalid time zone")
-    .default("UTC"),
+  timeZone: z.string().refine(isTimeZone, "Invalid time zone").default("UTC"),
 });

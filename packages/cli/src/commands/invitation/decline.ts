@@ -3,7 +3,7 @@ import { Argument, Command } from "effect/cli";
 import { answerInvitation } from "../../admin/answer-invitation.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runInvitationDecline = Effect.fn("command.invitation.decline")(
+const runInvitationDecline = Effect.fn("command.invitation.decline")(
   function* (options: { readonly id: Option.Option<string> }) {
     yield* answerInvitation(options.id, false);
   },
@@ -19,7 +19,7 @@ export const invitationDecline = Command.make(
       Argument.optional,
     ),
   },
-  (options) => runInvitationDecline(options),
+  runInvitationDecline,
 ).pipe(
   Command.withDescription("Decline an invitation to a workspace"),
   Command.provide(ApiLayer),

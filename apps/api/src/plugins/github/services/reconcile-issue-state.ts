@@ -2,6 +2,7 @@ import { isStateSyncPaused } from "../../sync/state-sync-paused";
 import { linkedTaskScope } from "./integration-task-scope";
 import { updateExternalLink } from "./link-manager";
 import { isTaskInFinalState } from "./task-service";
+import type { RestoreAttempt } from "./restore-issue-job";
 import { withIntegrationLink } from "./with-integration-link";
 
 // A matching provider read is not another outbound write. Update only the
@@ -11,6 +12,7 @@ export function reconcileIssueState(
   integration: Parameters<typeof withIntegrationLink>[1],
   value: string,
   expectedBinding: Parameters<typeof withIntegrationLink>[3],
+  restore?: RestoreAttempt,
 ) {
   return withIntegrationLink(
     link,
@@ -26,5 +28,6 @@ export function reconcileIssueState(
       return true;
     },
     expectedBinding,
+    restore,
   );
 }

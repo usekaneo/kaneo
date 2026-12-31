@@ -1,12 +1,12 @@
 import type { ImportRunProject } from "@/fetchers/import/get-import-run";
 
-export type ImportCounts = ImportRunProject["counts"];
+type ImportCounts = ImportRunProject["counts"];
 
-export type ImportCountKey = "tasks" | "columns" | "labels" | "comments";
+type ImportCountKey = "tasks" | "columns" | "labels" | "comments";
 
-export type ImportCountPart = { key: ImportCountKey; count: number };
+type ImportCountPart = { key: ImportCountKey; count: number };
 
-export const PROJECT_COUNT_KEYS: ImportCountKey[] = [
+const PROJECT_COUNT_KEYS: ImportCountKey[] = [
   "tasks",
   "columns",
   "labels",

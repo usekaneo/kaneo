@@ -13,11 +13,7 @@
 	},
 	"devDependencies": {
 		"@kaneo/api": "workspace:*",
-		"@kaneo/typescript-config": "workspace:*",
-		"@types/react": "^19.3.0",
-		"@types/react-dom": "^19.3.0",
 		"hono": "^4.13.14",
-		"react": "^19.3.1",
 		"typescript": "^7.0.2",
 		"vite": "catalog:",
 		"vite-plus": "catalog:"

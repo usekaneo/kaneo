@@ -42,8 +42,16 @@ export function PropertyChips({
   className,
 }: PropertyChipsProps) {
   const { t } = useTranslation();
-  const { task, project, labels, status, assignee, dueStatus, canMoveTask } =
-    useTaskProperties(taskId, projectId, workspaceId);
+  const {
+    task,
+    project,
+    labels,
+    status,
+    assignee,
+    dueDate,
+    dueStatus,
+    canMoveTask,
+  } = useTaskProperties(taskId, projectId, workspaceId);
 
   if (!task) return null;
 
@@ -101,7 +109,7 @@ export function PropertyChips({
             <button type="button" className={dateButton}>
               <Calendar
                 className={cn(
-                  task.dueDate
+                  dueDate
                     ? dueDateTextClass[dueStatus]
                     : "text-muted-foreground",
                 )}
@@ -120,14 +128,10 @@ export function PropertyChips({
               data-task-action="dueDate"
               className={cn(
                 dateButton,
-                task.dueDate
-                  ? dueDateTextClass[dueStatus]
-                  : "text-muted-foreground",
+                dueDate ? dueDateTextClass[dueStatus] : "text-muted-foreground",
               )}
             >
-              {task.dueDate
-                ? formatDateShort(task.dueDate)
-                : t("tasks:dueDate.label")}
+              {dueDate ? formatDateShort(dueDate) : t("tasks:dueDate.label")}
               <TaskRecurrenceBadge task={task} asText />
             </button>
           </TaskDueDatePopover>

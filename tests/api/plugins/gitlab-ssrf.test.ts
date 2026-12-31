@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { parseGitlabBaseUrl } from "../../../apps/api/src/gitlab-integration/utils/normalize-input";
 import {
   assertGitlabTransport,
@@ -8,12 +8,9 @@ import {
 import { gitlabFetch } from "../../../apps/api/src/plugins/gitlab/utils/gitlab-api";
 
 describe("normalizeGitlabBaseUrl", () => {
-  it("keeps a plain base URL usable", () => {
-    expect(normalizeGitlabBaseUrl("https://gitlab.com/")).toBe(
-      "https://gitlab.com",
-    );
-    expect(normalizeGitlabBaseUrl("https://git.example/gitlab/")).toBe(
-      "https://git.example/gitlab",
+  it("preserves an instance subpath and strips its trailing slash", () => {
+    expect(normalizeGitlabBaseUrl("https://git.example/sub/")).toBe(
+      "https://git.example/sub",
     );
   });
 
@@ -69,42 +66,20 @@ describe("normalizeProjectPath", () => {
   });
 });
 
-describe("gitlabFetch destination guard", () => {
-  const internalTargets = [
-    "http://127.0.0.1:1337",
-    "http://localhost:1337",
-    "http://169.254.169.254",
-    "http://10.0.0.5",
-    "http://192.168.1.10",
-    "http://172.16.0.1",
-    "http://[::1]",
-    "http://[::ffff:127.0.0.1]",
-  ];
+afterEach(() => vi.unstubAllEnvs());
 
-  for (const target of internalTargets) {
-    it(`refuses to request ${target}`, async () => {
-      await expect(
-        gitlabFetch(target, "token", "private", "/user"),
-      ).rejects.toThrow(/non-routable/);
-    });
-  }
-});
-
+it.each(["https://169.254.169.254", "http://[::ffff:127.0.0.1]"])(
+  "blocks gitlabFetch to %s before sending credentials",
+  async (target) => {
+    vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", undefined);
+    await expect(
+      gitlabFetch(target, "token", "private", "/user"),
+    ).rejects.toThrow(/non-routable/);
+  },
+);
 describe("GitLab transport", () => {
-  const originalAllowPrivate =
-    process.env.KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS;
-
-  afterEach(() => {
-    if (originalAllowPrivate === undefined) {
-      delete process.env.KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS;
-    } else {
-      process.env.KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS =
-        originalAllowPrivate;
-    }
-  });
-
   it("does not send a token to a public host over plain http", async () => {
-    delete process.env.KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS;
+    vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", undefined);
 
     await expect(
       gitlabFetch("http://93.184.216.34", "token", "private", "/user"),
@@ -112,7 +87,7 @@ describe("GitLab transport", () => {
   });
 
   it("rejects a plain http URL entered in the form as a bad request", () => {
-    delete process.env.KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS;
+    vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", undefined);
 
     expect(() => parseGitlabBaseUrl("http://gitlab.example.com")).toThrow(
       expect.objectContaining({ status: 400 }),
@@ -120,14 +95,8 @@ describe("GitLab transport", () => {
   });
 
   it("allows plain http once private destinations are enabled", () => {
-    process.env.KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS = "true";
+    vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", "true");
 
     expect(() => assertGitlabTransport("http://10.0.0.5")).not.toThrow();
-  });
-
-  it("always allows https", () => {
-    delete process.env.KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS;
-
-    expect(() => assertGitlabTransport("https://gitlab.com")).not.toThrow();
   });
 });

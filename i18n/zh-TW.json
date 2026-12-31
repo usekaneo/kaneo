@@ -153,8 +153,19 @@
 					"orchid": "蘭花紫",
 					"sky": "天空藍"
 				},
-				"statusLoadError": "無法載入專案狀態。"
+				"statusLoadError": "無法載入專案狀態。",
+				"statusChangedError": "所選的狀態無法使用或已變更。請重新選擇狀態。",
+				"retryChangeTitle": "開始新的子任務建立嘗試？",
+				"retryChangeDescription": "先前的子任務可能已建立或仍在處理中。新的嘗試可能產生重複任務，請先檢查看板。",
+				"retryChangeConfirm": "????"
 			}
+		},
+		"plugins": {
+			"commandFailed": "外掛程式指令執行失敗",
+			"failedToLoad": "此外掛程式載入失敗",
+			"openTaskFailed": "無法開啟任務",
+			"unavailable": "此外掛程式檢視無法使用",
+			"layoutPageTitle": "{{name}} / {{view}}"
 		},
 		"editor": {
 			"link": {
@@ -207,7 +218,9 @@
 				"opening": "正在開啟 {{provider}}…",
 				"stuck": "頁面沒有反應？",
 				"continue": "前往 {{provider}}"
-			}
+			},
+			"useCode": "Email me a code instead",
+			"usePassword": "Use a password instead"
 		},
 		"providers": {
 			"google": "Google",
@@ -641,7 +654,7 @@
 			"webhookSecretHintOptional": "設定密鑰後，Kaneo 會為請求內容簽章。",
 			"connectWebhook": "連接 Webhook",
 			"eventPreferencesTitle": "通知我以下事項",
-			"eventPreferencesDescription": "你自己的留言、提及與狀態變更不會通知你。",
+			"eventPreferencesDescription": "你不會收到自己指派任務、發表留言、提及他人或變更狀態所觸發的通知。",
 			"eventTaskAssignments": "指派",
 			"eventComments": "留言與提及",
 			"eventCommentsHint": "你的任務有新留言，或有人 @提及你時。",
@@ -676,7 +689,7 @@
 			"toastRuleRemovedGeneric": "工作區通知規則已移除",
 			"channelNotConnected": "未連接",
 			"channelOff": "關閉",
-			"channelsDescription": "通知一律會顯示在 Kaneo 中。連接管道後，也能在其他地方收到通知。",
+			"channelsDescription": "若要在 Kaneo 以外的地方接收通知，請連接一個管道，並在下方設定工作區。",
 			"channelsTitle": "管道",
 			"configure": "設定",
 			"configureChannel": "設定 {{channel}}",
@@ -717,7 +730,7 @@
 			"stopSending": "停止傳送",
 			"stopSendingDescription": "此工作區的通知將只會顯示在 Kaneo 中。",
 			"stopSendingTitle": "要停止從 {{workspaceName}} 傳送通知嗎？",
-			"workspacesDescription": "選擇哪些工作區與專案可以使用你的管道。",
+			"workspacesDescription": "若要在 Kaneo 以外的地方接收通知，請為每個工作區選擇管道並儲存一條規則。",
 			"workspacesTitle": "工作區"
 		},
 		"preferencesPage": {
@@ -742,7 +755,6 @@
 			"selectViewMode": "選擇檢視模式",
 			"board": "看板",
 			"list": "清單",
-			"gantt": "甘特圖",
 			"priorityIcons": "優先順序圖示",
 			"priorityIconsDescription": "任務優先順序在卡片、列和選單中的顯示方式。",
 			"priorityIconsMarks": "標記",
@@ -1053,7 +1065,9 @@
 			"validation": {
 				"nameRequired": "請輸入角色名稱",
 				"nameExists": "已有同名的角色",
-				"permissionRequired": "至少需要選擇一項權限"
+				"permissionRequired": "至少需要選擇一項權限",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "角色已建立",
@@ -1103,7 +1117,12 @@
 			"rowActions": "{{name}} 的操作",
 			"sectionDescription": "重新命名標籤或變更顏色，會更新所有使用該標籤的任務。",
 			"sectionTitle": "工作區標籤",
-			"subtitleWithWorkspace": "標籤由 {{workspaceName}} 的所有專案共用。"
+			"subtitleWithWorkspace": "標籤由 {{workspaceName}} 的所有專案共用。",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"projectGeneral": {
 			"pageTitle": "專案設定",
@@ -1160,14 +1179,14 @@
 			"moveTargetLabel": "工作區",
 			"moving": "移動中...",
 			"tasksTitle": "任務",
-			"archiveModalConfirm": "Archive project",
-			"archiveModalDescription": "{{name}} disappears from the project list. Its tasks are kept.",
-			"archiveModalTitle": "Archive project?",
-			"archiveProject": "Archive project",
-			"archiveProjectDescription": "Hides {{name}} from the project list. Its tasks are kept.",
-			"archiving": "Archiving...",
-			"toastArchived": "Project archived",
-			"toastArchiveError": "Failed to archive project"
+			"archiveModalConfirm": "封存專案",
+			"archiveModalDescription": "“{{name}}” — 專案會從清單中隱藏，你可以稍後還原。",
+			"archiveModalTitle": "要封存專案嗎？",
+			"archiveProject": "封存專案",
+			"archiveProjectDescription": "“{{name}}” — 專案會從清單中隱藏，你可以稍後還原。",
+			"archiving": "正在封存…",
+			"toastArchived": "專案已封存",
+			"toastArchiveError": "無法封存專案"
 		},
 		"projectIntegrations": {
 			"pageTitle": "整合",
@@ -1196,7 +1215,10 @@
 			"connect": "連接",
 			"configure": "設定",
 			"done": "完成",
-			"turnedOffByAdmin": "Turned off by an administrator"
+			"turnedOffByAdmin": "Turned off by an administrator",
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "無法載入此整合。",
+			"retry": "重試"
 		},
 		"projectVisibility": {
 			"pageTitle": "專案可見度",
@@ -1425,7 +1447,9 @@
 			"validation": {
 				"botTokenInvalid": "請輸入有效的 Telegram 機器人 Token",
 				"chatIdRequired": "必須提供聊天 ID",
-				"threadIdInvalid": "請輸入有效的主題 ID"
+				"threadIdInvalid": "請輸入有效的主題 ID",
+				"serverUrlInvalid": "Enter a valid server URL, for example https://tg.example.com",
+				"botTokenRequiredForServer": "Enter the bot token again to use a different server"
 			},
 			"toast": {
 				"saved": "Telegram 整合已儲存",
@@ -1440,12 +1464,17 @@
 			"botTokenPlaceholder": "123456789:AAExampleBotToken",
 			"botTokenHint": "請透過 BotFather 建立機器人，並將其 Token 貼到這裡。",
 			"botTokenHintConfigured": "目前的 Token：{{token}}",
+			"serverUrlLabel": "Bot API server URL",
+			"serverUrlPlaceholder": "https://api.telegram.org",
+			"serverUrlHint": "Optional. Set this if you run your own Bot API server. Leave empty to use api.telegram.org.",
 			"chatIdLabel": "聊天 ID",
 			"chatIdPlaceholder": "-1001234567890 或 @team_updates",
 			"threadIdLabel": "主題 ID",
 			"threadIdPlaceholder": "用於論壇主題",
 			"chatLabelLabel": "聊天名稱",
 			"chatLabelPlaceholder": "工程團隊動態",
+			"disableLinkPreviewLabel": "隱藏連結預覽",
+			"disableLinkPreviewHint": "Telegram 通知將不會顯示 Kaneo 頁面的預覽。",
 			"connect": "連線 Telegram",
 			"botTokenSavedPlaceholder": "已儲存。貼上新的 Token 即可取代。",
 			"loadError": "無法載入 Telegram 設定。"
@@ -1499,7 +1528,8 @@
 				"pr_opened": "PR 已開啟",
 				"pr_merged": "PR 已合併",
 				"issue_opened": "Issue 已開啟",
-				"issue_closed": "Issue 已關閉"
+				"issue_closed": "Issue 已關閉",
+				"issue_reopened": "Issue 已重新開啟"
 			},
 			"connectMore": "在<link>整合</link>中連接 {{providers}}，也能為它們設定自動化。",
 			"dontMove": "不移動",
@@ -1686,7 +1716,7 @@
 				"createdForSso": "User created for single sign-on.",
 				"createdLinkFailed": "User created. Password email failed; retry “Send password reset link”.",
 				"createdLinkSent": "User created. Password link sent to {{email}}.",
-				"createdNoSmtp": "User created. Set SMTP_HOST to send a password link.",
+				"createdNoSmtp": "User created. Set up email to send a password link.",
 				"createError": "Failed to create user",
 				"emailError": "The email could not be sent",
 				"emailVerified": "Email marked as verified",
@@ -1700,7 +1730,7 @@
 				"submit": "Create user",
 				"title": "Create user",
 				"nameRequired": "Enter a name",
-				"hintNoEmail": "Set SMTP_HOST to send password links."
+				"hintNoEmail": "Set up email to send password links."
 			},
 			"details": {
 				"emailStatus": "Email",
@@ -1869,7 +1899,8 @@
 			"revokeConfirm": "撤銷訂閱源",
 			"revokeConfirmDescription": "使用此連結的行事曆應用程式將不再收到更新，且無法復原。",
 			"revokeConfirmTitle": "要撤銷此訂閱源嗎？",
-			"revoking": "撤銷中…"
+			"revoking": "撤銷中…",
+			"projectLabel": "{{name}}（僅限此專案）"
 		},
 		"invitationEmailFailed": "邀請已儲存，但電子郵件寄送失敗。請檢查 SMTP 設定後重新寄送邀請。",
 		"billing": {
@@ -2141,6 +2172,43 @@
 			},
 			"archived": "Archived"
 		},
+		"workspacePlugins": {
+			"builtIn": "內建",
+			"empty": {
+				"description": "外掛程式由執行個體管理員在 kaneo.config.ts 中新增。外掛程式安裝後會顯示在這裡，供工作區管理員啟用。",
+				"link": "瞭解外掛程式",
+				"title": "未安裝任何外掛程式"
+			},
+			"enable": "啟用 {{name}}",
+			"form": {
+				"none": "無",
+				"save": "儲存設定",
+				"secretCancel": "取消",
+				"secretClear": "清除",
+				"secretConfigured": "已設定",
+				"secretPlaceholder": "輸入新值",
+				"secretReplace": "取代",
+				"secretUndo": "復原",
+				"secretWillClear": "儲存後將清除",
+				"selectPlaceholder": "選擇一個選項"
+			},
+			"loadError": "無法載入外掛程式，請重新整理頁面後再試一次。",
+			"pageTitle": "外掛程式設定",
+			"status": {
+				"failed": "載入失敗",
+				"loaded": "運作中",
+				"loading": "載入中"
+			},
+			"subtitle": "選擇此工作區要使用哪些已安裝的外掛程式，並進行設定。",
+			"title": "外掛程式",
+			"toast": {
+				"disabled": "已停用 {{name}}",
+				"enabled": "已啟用 {{name}}",
+				"invalid": "部分設定需要處理",
+				"saved": "外掛程式設定已儲存",
+				"updateError": "無法更新外掛程式"
+			}
+		},
 		"workspaceImport": {
 			"back": {
 				"allSources": "All sources",
@@ -2399,7 +2467,6 @@
 			},
 			"optional": "選填",
 			"postWhen": "發佈時機",
-			"retry": "重試",
 			"saveChanges": "儲存變更",
 			"savedUrlPlaceholder": "已儲存。貼上新的 URL 即可取代。",
 			"webhookUrlLabel": "Webhook URL"
@@ -2427,14 +2494,12 @@
 			"importTitle": "匯入未關閉的 Issue",
 			"issuesSection": "Issue",
 			"lastImport": "上次匯入：建立 {{imported}} 個、更新 {{updated}} 個、略過 {{skipped}} 個。",
-			"loadError": "無法載入此整合。",
 			"pausedHint": "同步已暫停。重新連線即可繼續。",
 			"projectSection": "專案",
 			"reconnect": "重新連線",
 			"repositoryPathInvalid": "請以 owner/name 格式輸入 Repo。",
 			"repositoryPathLabel": "Repo",
 			"repositorySection": "Repo",
-			"retry": "重試",
 			"saveToken": "儲存 Token",
 			"showSecret": "顯示密鑰",
 			"signInDescription": "請使用可讀取該專案及其 Issue 的 Token。",
@@ -2487,10 +2552,14 @@
 				"roleDeleted": "Role deleted",
 				"roleUpdated": "Role updated",
 				"instanceSettingsUpdated": "Updated instance settings",
+				"pluginDataPurged": "已清除外掛程式資料",
 				"webhookCreated": "Created webhook",
 				"webhookDeleted": "Deleted webhook",
 				"webhookSecretRotated": "Rotated webhook secret",
-				"webhookUpdated": "Updated webhook"
+				"webhookUpdated": "Updated webhook",
+				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
+				"instanceEmailRemoved": "Removed email settings",
+				"instanceEmailUpdated": "Updated email settings"
 			},
 			"categories": {
 				"all": "All actions",
@@ -2568,7 +2637,7 @@
 			"checkedAt": "Checked {{time}}",
 			"email": {
 				"down": "Can't connect to the mail server ({{code}})",
-				"notConfigured": "Set SMTP_HOST and SMTP_FROM to turn on email.",
+				"notConfigured": "Set up a mail server in Settings to turn on email.",
 				"ok": "Connected to the mail server",
 				"send": "Send test email",
 				"sending": "Sending…",
@@ -2674,8 +2743,8 @@
 			"warnings": {
 				"noSecondAdmin": "Only one administrator has access. Assign a second admin in User management.",
 				"redisUnreachable": "Redis is unavailable. Check the connection.",
-				"registrationWithoutEmail": "Registration is open without email. Configure SMTP or set DISABLE_REGISTRATION=true.",
-				"smtpNotConfigured": "Email is not configured. Set SMTP_HOST and SMTP_FROM.",
+				"registrationWithoutEmail": "Registration is open without email. Set up a mail server or close registration in Settings.",
+				"smtpNotConfigured": "Email is not set up. Add a mail server in Settings.",
 				"smtpUnreachable": "Email is unavailable. Check SMTP settings.",
 				"storageIncomplete": "Storage setup is incomplete. Check S3 settings.",
 				"storageUnreachable": "Storage needs attention. Check S3 access."
@@ -2746,7 +2815,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "需要 SMTP",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -2796,6 +2865,73 @@
 			"title": "Webhooks",
 			"url": "URL",
 			"save": "Save"
+		},
+		"tangledIntegration": {
+			"active": "Enable this connection",
+			"baseUrl": "Tangled read API origin",
+			"branchPattern": "Branch naming pattern",
+			"connect": "Connect Tangled",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"loadError": "Could not load the Tangled connection.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomes": {
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"taskNotFound": "No task matches the branch name.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+			},
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"repositoryDid": "Repository DID",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"retry": "Retry",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"webhookUrl": "Webhook URL",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
+		"adminEmail": {
+			"codeSignIn": "Sign in with email codes",
+			"codeSignInDescription": "Sends a code by email. People with a password can still use it.",
+			"codeSignInNeedsTest": "Send a test email first",
+			"confirmAction": "It arrived, turn on",
+			"confirmDescription": "People will be asked for a code from their inbox. Anyone without a password can only sign in while email works.",
+			"confirmTitle": "Did the test email arrive?",
+			"edit": "Edit",
+			"fields": {
+				"from": "Sender address",
+				"host": "Host",
+				"password": "Password",
+				"port": "Port",
+				"security": "Security",
+				"username": "Username"
+			},
+			"loadError": "Couldn't load email settings.",
+			"verificationLock": "變更郵件伺服器前，請先關閉強制電子郵件驗證。",
+			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
+			"notTested": "Not tested with these settings",
+			"passwordKept": "Saved. Leave empty to keep it",
+			"remove": "Remove",
+			"removeDescription": "Kaneo stops sending email and deletes the saved password. People who never set a password can't sign in until email works again.",
+			"removeTitle": "Remove the mail server?",
+			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
+			"server": "Mail server",
+			"setUp": "Set up",
+			"tested": "Last accepted {{date}}",
+			"title": "Email"
 		}
 	},
 	"navigation": {
@@ -2818,7 +2954,8 @@
 				"navigate": "移動",
 				"open": "開啟",
 				"close": "關閉"
-			}
+			},
+			"plugins": "外掛程式"
 		},
 		"sidebar": {
 			"projects": "專案",
@@ -2829,7 +2966,8 @@
 			"home": "首頁",
 			"inbox": "收件匣",
 			"myTasks": "我的任務",
-			"invitePeople": "邀請成員"
+			"invitePeople": "邀請成員",
+			"tasks": "Tasks"
 		},
 		"projectList": {
 			"viewProject": "檢視專案",
@@ -2987,7 +3125,8 @@
 				"editorNumberedList": "編號清單",
 				"editorCodeBlock": "程式碼區塊",
 				"editorUndo": "復原",
-				"editorRedo": "重做"
+				"editorRedo": "重做",
+				"goToWorkspaceTasks": "Go to workspace tasks"
 			},
 			"title": "鍵盤快速鍵",
 			"searchPlaceholder": "依動作或按鍵搜尋",
@@ -3037,7 +3176,8 @@
 			},
 			"due_date_reminder": {
 				"title": "任務即將到期",
-				"content": "{{taskTitle}} 將在 {{leadTime}}後到期"
+				"content": "{{taskTitle}} 將在 {{leadTime}}後到期",
+				"contentSoon": "{{taskTitle}} 即將到期"
 			},
 			"task_overdue": {
 				"title": "任務已逾期",
@@ -3081,6 +3221,10 @@
 		"clearedDueDate": "清除了截止日期",
 		"setDueDate": "將截止日期設為 {{date}}",
 		"changedDueDate": "將截止日期從 {{from}} 改為 {{to}}",
+		"setCustomField": "將「{{field}}」設為「{{to}}」",
+		"changedCustomField": "將「{{field}}」從「{{from}}」改為「{{to}}」",
+		"clearedCustomField": "清除了「{{field}}」的值（原為「{{from}}」）",
+		"updatedCustomField": "更新了自訂欄位",
 		"changedTitle": "將標題從「{{from}}」改為「{{to}}」",
 		"moved": "將任務從「{{from}}」移動到「{{to}}」",
 		"created": "建立了此任務",
@@ -3182,7 +3326,11 @@
 			},
 			"importedFrom": "匯入自 {{source}}",
 			"importedBy": "由 {{name}} 匯入",
-			"commentedOnForge": "在 {{forge}} 上留言"
+			"commentedOnForge": "在 {{forge}} 上留言",
+			"deleted": "留言已刪除",
+			"deleteDescription": "這則留言將永久刪除。",
+			"deleteTitle": "要刪除留言嗎？",
+			"failedToDelete": "刪除留言失敗"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
@@ -3349,7 +3497,12 @@
 				"saved": "已儲存",
 				"saving": "儲存中…",
 				"saveFailed": "無法儲存變更",
-				"retrySave": "重試"
+				"retrySave": "重試",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
+			},
+			"description": {
+				"collapse": "收合",
+				"showMore": "顯示更多"
 			}
 		},
 		"entity": {
@@ -3388,7 +3541,20 @@
 			"deleteAction": "刪除任務",
 			"completeAria": "將子任務標記為完成",
 			"progress": "已完成 {{completed}}/{{total}} 個子任務",
-			"noCompletionColumn": "此專案沒有對應的欄可用來完成或重新開啟這個子任務。"
+			"noCompletionColumn": "此專案沒有對應的欄可用來完成或重新開啟這個子任務。",
+			"removeChild": "取消連結子任務 {{title}}",
+			"removeParent": "取消連結父任務 {{title}}",
+			"unlink": "取消連結",
+			"unlinkError": "無法取消連結任務",
+			"addExisting": "連結現有子任務",
+			"chooseParent": "連結父任務",
+			"create": "建立子任務",
+			"linkError": "無法連結任務",
+			"loading": "正在載入任務...",
+			"searchError": "無法載入任務",
+			"searchPlaceholder": "搜尋任務...",
+			"searchPrompt": "輸入內容以搜尋任務",
+			"parentIndicator": "{{title}} 的子任務"
 		},
 		"properties": {
 			"title": "屬性",
@@ -3486,10 +3652,7 @@
 		"backlog": {
 			"pageTitle": "{{name}} 的待辦事項",
 			"noTasksToMove": "沒有可移動的已規劃任務",
-			"moveAllConfirm": "要將全部 {{count}} 個已規劃任務移至待辦嗎？",
-			"moveAllSuccess": "已將 {{count}} 個任務移至待辦",
 			"plan": "規劃",
-			"moveAllTooltip": "將所有已規劃任務移至待辦",
 			"moveAll": "全部移動",
 			"addTask": "新增任務",
 			"sections": {
@@ -3501,7 +3664,12 @@
 				"dueThisWeek": "本週到期",
 				"dueNextWeek": "下週到期",
 				"noDueDate": "無截止日期"
-			}
+			},
+			"moveAllToColumnConfirm": "要將全部 {{count}} 個已規劃任務移至「{{column}}」嗎？",
+			"moveAllToColumnSuccess": "已將 {{count}} 個任務移至「{{column}}」",
+			"moveAllToBoardTooltip": "將所有已規劃任務移至看板",
+			"noOpenColumn": "移動任務前，請在看板上新增一個狀態與其他欄不同的開放欄位。",
+			"moveAllChanged": "待辦事項清單或目標欄位已變更。請檢查待辦事項清單後再試一次。"
 		},
 		"sort": {
 			"direction": "方向",
@@ -3523,7 +3691,8 @@
 				"priority": "優先順序",
 				"assignee": "負責人",
 				"dueDate": "截止日期",
-				"labels": "標籤"
+				"labels": "標籤",
+				"project": "Project"
 			},
 			"operators": {
 				"isAnyOf": "為以下任一",
@@ -3536,9 +3705,14 @@
 			},
 			"allCustomFieldValues": "所有值",
 			"noCustomFieldValues": "沒有自訂欄位值",
-			"noValuesUsedYet": "尚未使用任何值"
+			"noValuesUsedYet": "尚未使用任何值",
+			"moreMembers_other": "{{count}} more people",
+			"quickFilterLabel": "Filter by assignee",
+			"unassigned": "Unassigned"
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"pageTitle": "{{name}} - 行事曆",
 			"title": "行事曆",
 			"previousMonth": "上個月",
@@ -3815,6 +3989,8 @@
 		},
 		"pageTitle": "邀請",
 		"pendingInvitations": "待處理的邀請",
+		"accept": "接受",
+		"decline": "拒絕",
 		"acceptSubtitle": "接受邀請以加入工作區",
 		"noPendingTitle": "沒有待處理的邀請",
 		"noPendingDescription": "你目前沒有待處理的工作區邀請。",
@@ -3858,7 +4034,13 @@
 				"noAccessTitle": "You don't have access to this project",
 				"notFoundDescription": "This project doesn't exist or has been deleted.",
 				"notFoundTitle": "Project not found"
-			}
+			},
+			"active": "進行中",
+			"archived": "已封存",
+			"noArchived": "沒有已封存的專案",
+			"retry": "重試",
+			"restore": "還原專案",
+			"restored": "專案已還原"
 		},
 		"search": {
 			"pageTitle": "搜尋",
@@ -3950,6 +4132,19 @@
 			"manage": "Manage workspaces",
 			"otherWorkspaces": "Go to workspaces",
 			"title": "Workspace archived"
+		},
+		"tasks": {
+			"empty": "No open tasks",
+			"emptyDescription": "Tasks from every project you can see in this workspace show up here.",
+			"emptyFiltered": "No tasks match the current filters.",
+			"loadError": "Tasks couldn't be loaded.",
+			"moveFailed": "The task could not be moved.",
+			"moveNotAvailable": "{{project}} has no \"{{column}}\" column. Open the task to change its status.",
+			"pageTitle": "Tasks",
+			"retry": "Retry",
+			"showCompleted": "Show completed tasks",
+			"allWorkspaces": "All workspaces",
+			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
 		}
 	},
 	"team": {
@@ -4461,6 +4656,8 @@
 			"signInRejected": "伺服器拒絕登入。",
 			"tooManyRequests": "請求過多，請稍候。",
 			"unreachable": "無法連線至伺服器。請檢查網路連線和伺服器位址。",
+			"httpsRequired": "請使用 HTTPS 位址安全登入。",
+			"unsupportedImage": "不支援此圖片格式。請選擇其他圖片。",
 			"uploadFailed": "上傳失敗（{{status}}）"
 		},
 		"home": {
@@ -4716,6 +4913,10 @@
 				"created": "建立了任務",
 				"descriptionChanged": "更新了說明",
 				"dueDateRemoved": "移除了截止日期",
+				"customFieldSet": "將「{{field}}」設為「{{to}}」",
+				"customFieldChanged": "將「{{field}}」從「{{from}}」改為「{{to}}」",
+				"customFieldCleared": "清除了「{{field}}」的值（原為「{{from}}」）",
+				"customFieldUpdated": "更新了自訂欄位",
 				"dueDateSet": "將截止日期設為 {{date}}",
 				"priorityChanged": "將優先順序從 {{from}} 改為 {{to}}",
 				"renamed": "將名稱改為「{{title}}」",
@@ -4890,7 +5091,7 @@
 			"selfHosted": "自行架設",
 			"sendTo": "寄送至 {{email}}",
 			"serverAddress": "伺服器位址",
-			"serverAddressHint": "開啟 Kaneo 時使用的位址。未啟用 TLS 的伺服器請使用 http://。如果 API 在其他主機上執行，請輸入 API 位址。",
+			"serverAddressHint": "請輸入 Kaneo 的 HTTPS 位址。如果 API 在其他主機上執行，請輸入 API 的 HTTPS 位址。",
 			"signIn": "登入",
 			"signUp": {
 				"name": "姓名",

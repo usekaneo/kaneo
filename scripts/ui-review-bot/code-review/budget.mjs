@@ -3,15 +3,12 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { LIMIT } from "./limits.mjs";
 
-export const LEDGER = path.join(
+const LEDGER = path.join(
   homedir(),
   ".local/state/peekareq/code-review-budget.json",
 );
-
-import { LIMIT } from "./limits.mjs";
-
-export { LIMIT, PRICES, reservation } from "./limits.mjs";
 
 export class Budget {
   constructor(file = LEDGER) {

@@ -2,7 +2,7 @@ import { z } from "../openapi";
 
 const isoTimestamp = z.string().openapi({ format: "date-time" });
 
-export const activeSessionSchema = z
+const activeSessionSchema = z
   .object({
     id: z.string().openapi({
       description: "Session id. Session tokens are never returned.",

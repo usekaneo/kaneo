@@ -6,8 +6,9 @@ import deleteIntegration from "../../apps/api/src/github-integration/controllers
 import { initialImportState } from "../../apps/api/src/github-integration/import-state";
 import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
-import { resetTestDatabase } from "./helpers/database";
+import { interceptQuery, resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -38,29 +39,24 @@ async function setup() {
     branchPattern: "feature/{slug}-{number}",
     commentTaskLinkOnGitHubIssue: false,
   };
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type: "github",
-      isActive: true,
-      config: JSON.stringify(config),
-    })
-    .returning();
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({ projectId: project.id, title: "Existing task", number: 1 })
-    .returning();
-  const [link] = await db
-    .insert(schema.externalLinkTable)
-    .values({
-      taskId: task.id,
-      integrationId: integration.id,
-      resourceType: "issue",
-      externalId: "1",
-      url: "https://github.com/owner/repo/issues/1",
-    })
-    .returning();
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type: "github",
+    isActive: true,
+    config: JSON.stringify(config),
+  });
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Existing task",
+    number: 1,
+  });
+  const link = await insertFixture(schema.externalLinkTable, {
+    taskId: task.id,
+    integrationId: integration.id,
+    resourceType: "issue",
+    externalId: "1",
+    url: "https://github.com/owner/repo/issues/1",
+  });
   await db
     .insert(schema.githubImportTable)
     .values({ integrationId: integration.id, state: initialImportState(2) });
@@ -174,14 +170,16 @@ describe("GitHub repository changes preserve link ownership", () => {
       );
       const spy = vi
         .spyOn(db.query.integrationTable, "findFirst")
-        .mockImplementationOnce(async (...args) => {
-          const row = await find(...args);
-          await db
-            .update(schema.integrationTable)
-            .set({ config: nextConfig })
-            .where(eq(schema.integrationTable.id, integration.id));
-          return row;
-        });
+        .mockImplementationOnce((...args) =>
+          interceptQuery(find(...args), async (execute) => {
+            const row = await execute();
+            await db
+              .update(schema.integrationTable)
+              .set({ config: nextConfig })
+              .where(eq(schema.integrationTable.id, integration.id));
+            return row;
+          }),
+        );
       try {
         if (operation === "reconnect")
           await expect(connect()).rejects.toMatchObject({ status: 409 });

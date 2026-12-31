@@ -16,11 +16,10 @@ export type CustomField = typeof CustomField.Type;
 
 const CustomFieldList = Schema.Array(CustomField);
 
-export const CustomFieldValue = Schema.Struct({
+const CustomFieldValue = Schema.Struct({
   fieldId: Schema.String,
   value: NullableString,
 });
-export type CustomFieldValue = typeof CustomFieldValue.Type;
 
 const CustomFieldValueList = Schema.Array(CustomFieldValue);
 

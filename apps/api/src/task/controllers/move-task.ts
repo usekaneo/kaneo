@@ -8,9 +8,12 @@ import {
   externalLinkTable,
   integrationTable,
   projectTable,
+  tangledTaskOwnershipTable,
+  taskDescriptionNotificationTable,
   taskTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { prepareGithubMove } from "../../plugins/github/services/detached-issue";
 import { assertProjectAccess } from "../../project-access/assert-project-access";
 import { filterUsersWithProjectAccess } from "../../project-access/filter-users-with-project-access";
 import { claimTaskNumber } from "./claim-task-numbers";
@@ -136,6 +139,7 @@ async function moveTask({
           message: "Project was moved to another workspace, please try again",
         });
     }
+    await prepareGithubMove(tx, taskId, sourceProject.id, destinationProjectId);
     const nextTaskNumber = await claimTaskNumber(destinationProjectId, tx);
     const nextPosition = await nextTaskPosition(
       tx,
@@ -216,9 +220,37 @@ async function moveTask({
       );
 
     await tx
+      .delete(tangledTaskOwnershipTable)
+      .where(eq(tangledTaskOwnershipTable.taskId, taskId));
+
+    await tx
+      .delete(taskDescriptionNotificationTable)
+      .where(eq(taskDescriptionNotificationTable.taskId, taskId));
+
+    await tx
       .update(assetTable)
       .set({ projectId: destinationProjectId })
       .where(eq(assetTable.taskId, taskId));
+
+    await createActivities(
+      [
+        {
+          taskId,
+          type: "moved",
+          userId: currentUserId,
+          content: null,
+          eventData: {
+            fromProjectId: sourceProject.id,
+            fromProjectName: sourceProject.name,
+            toProjectId: destinationProject.id,
+            toProjectName: destinationProject.name,
+            oldStatus: existingTask.status,
+            newStatus: resolvedColumn.slug,
+          },
+        },
+      ],
+      tx,
+    );
 
     return movedTask;
   });
@@ -226,6 +258,7 @@ async function moveTask({
   await publishEvent("task.moved", {
     taskId,
     type: "moved",
+    workspaceId: sourceProject.workspaceId,
     userId: currentUserId,
     fromProjectId: sourceProject.id,
     fromProjectName: sourceProject.name,

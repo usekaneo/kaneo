@@ -32,8 +32,39 @@ function RouteComponent() {
   const {
     data: task,
     isLoading: isTaskLoading,
+    isFetching: isTaskFetching,
     isError: isTaskError,
   } = useGetTask(taskId);
+  const taskWorkspaceId =
+    task && "workspaceId" in task && typeof task.workspaceId === "string"
+      ? task.workspaceId
+      : workspaceId;
+  const moved =
+    !!task &&
+    task.id === taskId &&
+    !isTaskError &&
+    (task.projectId !== projectId || taskWorkspaceId !== workspaceId);
+  useEffect(() => {
+    // A provider comment may still point at an earlier project. Only redirect
+    // after the current task request has confirmed access and its new location.
+    if (!moved || isTaskFetching || !task?.projectId) return;
+    void navigate({
+      to: "/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId",
+      params: {
+        workspaceId: taskWorkspaceId,
+        projectId: task.projectId,
+        taskId,
+      },
+      replace: true,
+    });
+  }, [
+    moved,
+    isTaskFetching,
+    navigate,
+    task?.projectId,
+    taskWorkspaceId,
+    taskId,
+  ]);
   const { data: project, isLoading: isProjectLoading } = useGetProject({
     id: projectId,
     workspaceId,
@@ -64,7 +95,11 @@ function RouteComponent() {
   }, []);
 
   const isLoading =
-    isTaskLoading || isProjectLoading || isActivitiesLoading || !isShikiReady;
+    moved ||
+    isTaskLoading ||
+    isProjectLoading ||
+    isActivitiesLoading ||
+    !isShikiReady;
 
   const handleDeleted = () => {
     navigate({
@@ -80,7 +115,7 @@ function RouteComponent() {
       projectId={projectId}
       workspaceId={workspaceId}
       headerActions={
-        !isLoading && task ? (
+        !isLoading && !isTaskError && task ? (
           <TaskHeaderActions
             taskId={taskId}
             projectId={projectId}
@@ -114,14 +149,14 @@ function RouteComponent() {
                 : undefined
         }
       />
-      {!isLoading && task && (
+      {!isLoading && !isTaskError && task && (
         <TaskShortcuts
           taskId={taskId}
           projectId={projectId}
           workspaceId={workspaceId}
         />
       )}
-      {!isLoading && task && (
+      {!isLoading && !isTaskError && task && (
         <TaskDeleteDialog
           handle={deleteHandle}
           taskId={taskId}

@@ -1,14 +1,9 @@
 const configName =
-  /(^|\/)(package\.json|pnpm-lock\.yaml|package-lock\.json|yarn\.lock|bun\.lockb?|pnpm-workspace\.yaml|turbo\.json|vite\.config\.[^/]+|next\.config\.[^/]+|tsconfig[^/]*\.json|Dockerfile(?:\.[^/]*)?|docker-compose[^/]*\.ya?ml|Makefile|.*\.config\.[^/]+|.*\.ya?ml|.*\.toml|.*\.json|.*\.lock)$/i;
+  /(^|\/)(bun\.lockb|Dockerfile(?:\.[^/]*)?|Makefile|[^/]*\.config\.[^/]+|[^/]*\.(?:ya?ml|toml|json|lock))$/i;
+const statuses = new Set(["added", "modified", "removed", "renamed"]);
 
-export function isRuntimeNeutralPath(path) {
-  if (
-    typeof path !== "string" ||
-    !path ||
-    path.startsWith("/") ||
-    path.split("/").includes("..")
-  )
-    return false;
+function isRuntimeNeutralPath(path) {
+  if (typeof path !== "string" || !path || path.startsWith("/")) return false;
   if (path.split("/").some((segment) => segment.startsWith("."))) return false;
   if (configName.test(path) && path !== "apps/site/constants/sponsors.json")
     return false;
@@ -27,22 +22,14 @@ export function areRuntimeNeutralFiles(files) {
     if (
       !file ||
       typeof file !== "object" ||
+      !statuses.has(file.status) ||
       !isRuntimeNeutralPath(file.filename)
     )
       return false;
-    if (!new Set(["added", "modified", "removed", "renamed"]).has(file.status))
-      return false;
     if (
-      file.status === "renamed" &&
+      (file.status === "renamed" || file.previous_filename !== undefined) &&
       !isRuntimeNeutralPath(file.previous_filename)
     )
-      return false;
-    if (
-      file.previous_filename !== undefined &&
-      !isRuntimeNeutralPath(file.previous_filename)
-    )
-      return false;
-    if (file.status === "renamed" && typeof file.previous_filename !== "string")
       return false;
   }
   return true;

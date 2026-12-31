@@ -3,6 +3,7 @@ import { Plus, TagIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { OptionMenu } from "@/components/common/option-menu/option-menu";
+import { LabelCustomColorForm } from "@/components/settings/labels/label-custom-color-form";
 import {
   Popover,
   PopoverContent,
@@ -188,16 +189,19 @@ function TaskLabelsMenu({ task, workspaceId, onClose }: TaskLabelsMenuProps) {
       }}
     />
   ) : (
-    <OptionMenu
-      key="colors"
-      label={t("tasks:popover.labels.chooseColor")}
-      placeholder={t("tasks:popover.labels.chooseColor")}
-      options={labelColors.map((color) => ({
-        value: color.value,
-        label: t(`tasks:popover.labels.colors.${color.key}`),
-        icon: <ColorDot color={color.color} />,
-      }))}
-      onSelect={createWithColor}
-    />
+    <>
+      <OptionMenu
+        key="colors"
+        label={t("tasks:popover.labels.chooseColor")}
+        placeholder={t("tasks:popover.labels.chooseColor")}
+        options={labelColors.map((color) => ({
+          value: color.value,
+          label: t(`tasks:popover.labels.colors.${color.key}`),
+          icon: <ColorDot color={color.color} />,
+        }))}
+        onSelect={createWithColor}
+      />
+      <LabelCustomColorForm onSelect={createWithColor} />
+    </>
   );
 }

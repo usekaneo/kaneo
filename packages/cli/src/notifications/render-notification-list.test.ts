@@ -1,17 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
+import { plainCapabilities } from "../render/capabilities.js";
 import { makeUi } from "../render/ui.js";
 import { stringWidth } from "../render/width.js";
 import type { NotificationJson } from "./notification-json.js";
 import { renderNotificationList } from "./render-notification-list.js";
 
-const ui = (columns: number) =>
-  makeUi({
-    color: 0,
-    unicode: true,
-    hyperlinks: false,
-    animate: false,
-    columns,
-  });
+const ui = (columns: number) => makeUi({ ...plainCapabilities, columns });
 
 const now = new Date(2026, 9, 8, 12, 0);
 
@@ -46,7 +40,7 @@ const notifications = [
   ),
   item(
     "zyxw1234efgh5678ijkl9012",
-    26 * 60,
+    3 * 60,
     true,
     "KAN-3",
     "Task status changed",
@@ -72,46 +66,28 @@ describe("renderNotificationList", () => {
         hidden: 0,
         capped: false,
         now,
-      }),
+      }).slice(1, 4),
     ).toEqual([
-      "",
       "  ●  5m ago  KAN-12  Task assigned to you · Fix login redirect after…   abcd1234",
-      '     1d ago  KAN-3   Task status changed · "Add shortcuts" moved from…  zyxw1234',
+      '     3h ago  KAN-3   Task status changed · "Add shortcuts" moved from…  zyxw1234',
       "     3d ago          Workspace created                                  qrst1234",
-      "",
-      "  1 unread",
-      "  Mark them read with kaneo notification read <id> or --all",
-      "",
     ]);
   });
 
-  it("says when the list is capped or trimmed", () => {
-    const lines = renderNotificationList(ui(80), {
+  it("keeps long dates, readable ids and result limits at 50 columns", () => {
+    const lines = renderNotificationList(ui(50), {
       notifications: notifications.slice(1),
       unreadOnly: false,
       unreadCount: 0,
-      hidden: 4,
+      hidden: 48,
       capped: true,
-      now,
+      now: new Date(2027, 0, 1),
     });
-    expect(lines.slice(-3)).toEqual([
-      "  0 unread · showing the latest 50",
-      "  4 more. Pass --limit to see them.",
-      "",
-    ]);
-  });
-
-  it("stays inside narrow terminals", () => {
-    for (const line of renderNotificationList(ui(50), {
-      notifications,
-      unreadOnly: false,
-      unreadCount: 1,
-      hidden: 0,
-      capped: false,
-      now,
-    }).slice(0, 4)) {
-      expect(stringWidth(line)).toBeLessThanOrEqual(50);
-    }
+    expect(lines[1]).toContain("Oct 8, 2026");
+    expect(lines[1]).toContain("zyxw1234");
+    for (const line of lines) expect(stringWidth(line)).toBeLessThanOrEqual(50);
+    expect(lines.at(-3)).toContain("latest 50");
+    expect(lines.at(-2)).toContain("48 more");
   });
 
   it("explains an empty unread list", () => {
@@ -123,7 +99,7 @@ describe("renderNotificationList", () => {
         hidden: 0,
         capped: true,
         now,
-      }),
-    ).toEqual(["", "  ● No unread notifications in the latest 50.", ""]);
+      })[1],
+    ).toContain("No unread notifications in the latest 50");
   });
 });

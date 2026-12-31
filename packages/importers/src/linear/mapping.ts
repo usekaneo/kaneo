@@ -1,4 +1,5 @@
-import { toIsoDate } from "../markdown.js";
+import { toIsoDate } from "../dates.js";
+import { mapDueDate } from "../map-due-date.js";
 import type {
   ImportedComment,
   ImportedPriority,
@@ -31,7 +32,7 @@ export function mapPriority(
   return (priority != null && PRIORITIES[priority]) || "no-priority";
 }
 
-export function sortIssues(
+function sortIssues(
   issues: LinearIssue[],
   states: LinearWorkflowState[],
 ): LinearIssue[] {
@@ -51,7 +52,6 @@ export function mapIssue(
   comments: ImportedComment[],
 ): ImportedTask {
   const stateId = issue.state?.id;
-  const dueDate = toIsoDate(issue.dueDate);
   const createdAt = toIsoDate(issue.createdAt);
   const assignee = toPerson(issue.assignee);
   return {
@@ -61,7 +61,7 @@ export function mapIssue(
     title: issue.title,
     description: issue.description ?? "",
     priority: mapPriority(issue.priority),
-    ...(dueDate ? { dueDate } : {}),
+    ...mapDueDate(issue.dueDate),
     ...(createdAt ? { createdAt } : {}),
     ...(assignee ? { assignee } : {}),
     labelKeys: issue.labels.nodes.map((label) => label.id),

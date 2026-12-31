@@ -3,7 +3,6 @@ import { Globe, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import PageTitle from "@/components/page-title";
 import { PublicLinkUrlRow } from "@/components/settings/project-visibility/public-link-url-row";
-import { useCanShareProject } from "@/components/settings/project-visibility/use-can-share-project";
 import { useToggleProjectPublic } from "@/components/settings/project-visibility/use-toggle-project-public";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { SettingsNote } from "@/components/settings/settings-note";
@@ -13,18 +12,19 @@ import { SettingsSection } from "@/components/settings/settings-section";
 import { StatusBadge } from "@/components/settings/status-badge";
 import { Switch } from "@/components/ui/switch";
 import useGetProject from "@/hooks/queries/project/use-get-project";
-import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
+import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 
 export function ProjectVisibilityPage() {
   const { t } = useTranslation();
   const { projectId } = useParams({ strict: false });
-  const { data: workspace } = useActiveWorkspace();
+  const { workspace, canShareProjects, canUpdateProjects } =
+    useWorkspacePermission();
   const { data: project } = useGetProject({
     id: projectId || "",
     workspaceId: workspace?.id || "",
   });
-  const canShare = useCanShareProject();
-  const togglePublic = useToggleProjectPublic(project, workspace?.id);
+  const canShare = !!project && canUpdateProjects() && canShareProjects();
+  const togglePublic = useToggleProjectPublic(project);
   const isPublic = Boolean(project?.isPublic);
   const publicUrl = project?.id
     ? `${window.location.origin}/public-project/${project.id}`

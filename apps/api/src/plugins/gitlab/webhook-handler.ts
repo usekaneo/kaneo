@@ -3,9 +3,8 @@ import db from "../../database";
 import { integrationTable } from "../../database/schema";
 import type { GitlabConfig } from "./config";
 import { verifyWebhookToken } from "./utils/verify-token";
-import { handleGitlabIssueClosed } from "./webhooks/issue-closed";
+import { handleGitlabIssueStateChanged } from "./webhooks/issue-state-changed";
 import { handleGitlabIssueOpened } from "./webhooks/issue-opened";
-import { handleGitlabIssueReopened } from "./webhooks/issue-reopened";
 import { handleGitlabIssueUpdated } from "./webhooks/issue-updated";
 import { handleGitlabMergeRequestClosed } from "./webhooks/merge-request-closed";
 import { handleGitlabMergeRequestOpened } from "./webhooks/merge-request-opened";
@@ -14,10 +13,6 @@ import { handleGitlabPush } from "./webhooks/push";
 
 type GitlabPushPayload = Parameters<typeof handleGitlabPush>[0];
 type GitlabIssuePayload = Parameters<typeof handleGitlabIssueOpened>[0];
-type GitlabIssueClosedPayload = Parameters<typeof handleGitlabIssueClosed>[0];
-type GitlabIssueReopenedPayload = Parameters<
-  typeof handleGitlabIssueReopened
->[0];
 type GitlabIssueUpdatedPayload = Parameters<typeof handleGitlabIssueUpdated>[0];
 type GitlabMergeRequestPayload = Parameters<
   typeof handleGitlabMergeRequestOpened
@@ -134,9 +129,8 @@ export async function handleGitlabWebhookRequest(
   try {
     await dispatchGitlabEvent(objectKind, payload, integration.id);
     return { success: true };
-  } catch (error) {
-    console.error("[GitLab Webhook] Handler error:", error);
-    // The request itself was valid; the details stay in the server log.
+  } catch {
+    console.error("[GitLab Webhook] Handler failed", { integrationId });
     return { success: false, error: "Webhook handler failed", status: 500 };
   }
 }
@@ -146,8 +140,6 @@ async function dispatchGitlabEvent(
   payload: Record<string, unknown>,
   integrationId: string,
 ) {
-  console.log(`[GitLab Webhook] Event: ${objectKind}`);
-
   switch (objectKind) {
     case "push":
       if (isPushPayload(payload)) {
@@ -163,16 +155,8 @@ async function dispatchGitlabEvent(
           await handleGitlabIssueOpened(payload, integrationId);
           return;
         case "close":
-          await handleGitlabIssueClosed(
-            payload as unknown as GitlabIssueClosedPayload,
-            integrationId,
-          );
-          return;
         case "reopen":
-          await handleGitlabIssueReopened(
-            payload as unknown as GitlabIssueReopenedPayload,
-            integrationId,
-          );
+          await handleGitlabIssueStateChanged(payload, integrationId);
           return;
         case "update":
           await handleGitlabIssueUpdated(
@@ -218,7 +202,5 @@ async function dispatchGitlabEvent(
       }
       return;
     }
-    default:
-      console.log(`[GitLab Webhook] Ignored event: ${objectKind}`);
   }
 }

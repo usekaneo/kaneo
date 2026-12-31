@@ -1,24 +1,14 @@
 import type Task from "@/types/task";
 
-export type Project = {
+export type ProjectWithTasks = {
   id: string;
   name: string;
   slug: string;
-  description: string | null;
-  workspaceId: string;
   icon: string | null;
-  isPublic: boolean;
-  createdAt: string;
-  updatedAt: string;
-};
-
-export type ProjectWithTasks = Project & {
   columns: Array<{
     id: string;
     name: string;
-    order: number;
     isFinal: boolean;
-    projectId: string;
     tasks: Task[];
   }>;
 };

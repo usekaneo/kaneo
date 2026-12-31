@@ -53,7 +53,7 @@ export function SyncRulesSection({ projectId, provider }: SyncParams) {
               variant="outline"
               onClick={() => void query.refetch()}
             >
-              {t("settings:codeHosting.retry")}
+              {t("settings:projectIntegrations.retry")}
             </Button>
           }
         >

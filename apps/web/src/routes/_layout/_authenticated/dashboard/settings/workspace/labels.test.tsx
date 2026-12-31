@@ -15,6 +15,7 @@ import {
   it,
   vi,
 } from "vite-plus/test";
+import useGetLabelsByWorkspace from "@/hooks/queries/label/use-get-labels-by-workspace";
 import { Route } from "./labels";
 
 vi.mock("@/lib/i18n", () => ({ i18n: { t: (key: string) => key } }));
@@ -38,6 +39,7 @@ const m = vi.hoisted(() => ({
   canCreate: true,
   canUpdate: true,
   canDelete: true,
+  projectAccess: "all",
 }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({ options }),
@@ -55,11 +57,14 @@ vi.mock("@/hooks/use-workspace-permission", () => ({
   }),
 }));
 vi.mock("@/hooks/queries/label/use-get-labels-by-workspace", () => ({
-  default: () => ({
+  default: vi.fn(() => ({
     data: m.isPending ? undefined : m.labels,
     isPending: m.isPending,
     isError: false,
-  }),
+  })),
+}));
+vi.mock("@/hooks/queries/workspace-users/use-get-my-project-access", () => ({
+  default: () => ({ data: { projectAccess: m.projectAccess } }),
 }));
 vi.mock("@/hooks/mutations/label/use-create-label", () => ({
   default: () => ({ mutateAsync: m.create, isPending: false }),
@@ -99,6 +104,7 @@ beforeEach(() => {
   m.canCreate = true;
   m.canUpdate = true;
   m.canDelete = true;
+  m.projectAccess = "all";
   Object.defineProperty(Element.prototype, "getAnimations", {
     configurable: true,
     value: () => [],
@@ -113,38 +119,22 @@ beforeEach(() => {
   );
 });
 
-function openRowMenu(name: string) {
-  fireEvent.click(
-    screen.getByRole("button", { name: "settings:workspaceLabels.rowActions" }),
-  );
-  return screen.findByRole("menuitem", { name });
-}
-
 describe("workspace labels list", () => {
-  it("shows skeleton rows instead of the empty state while loading", () => {
+  it("waits for the empty response and hides creation without permission", () => {
+    m.canCreate = false;
     m.isPending = true;
-    render(<Component />);
-    expect(screen.getAllByTestId("settings-row-skeleton")).toHaveLength(3);
+    const { rerender } = render(<Component />);
+    expect(screen.getAllByTestId("settings-row-skeleton")[0]).toBeVisible();
     expect(
       screen.queryByText("settings:workspaceLabels.emptyTitle"),
-    ).not.toBeInTheDocument();
-  });
+    ).toBeNull();
 
-  it("shows the empty state with a create action only when allowed", () => {
+    m.isPending = false;
     m.labels = [];
-    const { unmount } = render(<Component />);
+    rerender(<Component />);
     expect(
       screen.getByText("settings:workspaceLabels.emptyTitle"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getAllByRole("button", {
-        name: "settings:workspaceLabels.newLabel",
-      }),
-    ).toHaveLength(2);
-    unmount();
-
-    m.canCreate = false;
-    render(<Component />);
+    ).toBeVisible();
     expect(
       screen.queryByRole("button", {
         name: "settings:workspaceLabels.newLabel",
@@ -152,11 +142,24 @@ describe("workspace labels list", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("hides task-level label copies and the row menu without permissions", () => {
-    m.labels = [bug, { ...bug, id: "copy", taskId: "task-1" }];
+  it("shows shared labels without edit or delete actions to restricted members", () => {
+    m.projectAccess = "selected";
+    render(<Component />);
+    expect(screen.getByText("Bug")).toBeVisible();
+    expect(
+      screen.queryByRole("button", {
+        name: "settings:workspaceLabels.rowActions",
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("requests only definitions and hides the row menu without permissions", () => {
     m.canUpdate = false;
     m.canDelete = false;
     render(<Component />);
+    expect(useGetLabelsByWorkspace).toHaveBeenCalledWith("workspace", {
+      definitionsOnly: true,
+    });
     expect(screen.getAllByText("Bug")).toHaveLength(1);
     expect(
       screen.queryByRole("button", {
@@ -194,7 +197,6 @@ describe("creating and editing labels", () => {
     expect(
       within(dialog).getByRole("button", { name: "Lavender" }),
     ).toHaveAttribute("aria-pressed", "true");
-    expect(within(dialog).getByText("Design")).toBeInTheDocument();
     fireEvent.submit(form);
 
     await waitFor(() =>
@@ -204,33 +206,21 @@ describe("creating and editing labels", () => {
         workspaceId: "workspace",
       }),
     );
-    expect(m.success).toHaveBeenCalledWith(
-      "settings:workspaceLabels.createSuccess",
-      { icon: expect.anything() },
-    );
+    await waitFor(() => expect(m.success).toHaveBeenCalledOnce());
   });
 
-  it("opens the edit dialog from the row menu and from the row itself", async () => {
+  it("edits a label from its row without losing the color", async () => {
     m.update.mockResolvedValue({ id: "bug" });
     render(<Component />);
-    fireEvent.click(await openRowMenu("settings:workspaceLabels.editLabel"));
-    let dialog = await screen.findByRole("dialog");
-    expect(
-      within(dialog).getByLabelText("settings:workspaceLabels.nameLabel"),
-    ).toHaveValue("Bug");
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "common:actions.cancel" }),
-    );
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
-    );
-
     fireEvent.click(
       screen.getByRole("button", {
         name: "settings:workspaceLabels.editNamed",
       }),
     );
-    dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByLabelText("settings:workspaceLabels.nameLabel"),
+    ).toHaveValue("Bug");
     fireEvent.change(
       within(dialog).getByLabelText("settings:workspaceLabels.nameLabel"),
       { target: { value: "Defect" } },
@@ -250,7 +240,16 @@ describe("deleting workspace labels", () => {
   it("asks for confirmation before deleting from the row menu", async () => {
     m.remove.mockResolvedValue({ id: "bug" });
     render(<Component />);
-    fireEvent.click(await openRowMenu("settings:workspaceLabels.deleteLabel"));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "settings:workspaceLabels.rowActions",
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole("menuitem", {
+        name: "settings:workspaceLabels.deleteLabel",
+      }),
+    );
     const dialog = await screen.findByRole("alertdialog");
     expect(m.remove).not.toHaveBeenCalled();
     fireEvent.click(
@@ -259,15 +258,14 @@ describe("deleting workspace labels", () => {
       }),
     );
     await waitFor(() => expect(m.remove).toHaveBeenCalledWith({ id: "bug" }));
-    expect(m.success).toHaveBeenCalledWith(
-      "settings:workspaceLabels.deleteSuccess",
-      { icon: expect.anything() },
-    );
+    await waitFor(() => expect(m.success).toHaveBeenCalledOnce());
   });
 
-  it("shows persisted deletion state, prevents editing and resumes after confirmation", async () => {
+  it("locks a pending label and lets the user retry a failed deletion", async () => {
     m.labels = [removing];
-    m.remove.mockResolvedValue({ id: "root" });
+    m.remove
+      .mockRejectedValueOnce(new Error("Connection lost"))
+      .mockResolvedValueOnce({ id: "root" });
     render(<Component />);
     expect(
       screen.getByText("settings:workspaceLabels.deletionPending"),
@@ -287,39 +285,19 @@ describe("deleting workspace labels", () => {
         name: "settings:workspaceLabels.resumeDeletion",
       }),
     );
-    const dialog = await screen.findByRole("alertdialog");
-    fireEvent.click(
-      within(dialog).getByRole("button", {
-        name: "settings:workspaceLabels.resumeDeletion",
-      }),
+    const confirm = within(await screen.findByRole("alertdialog")).getByRole(
+      "button",
+      { name: "settings:workspaceLabels.resumeDeletion" },
     );
-    await waitFor(() => expect(m.remove).toHaveBeenCalledWith({ id: "root" }));
-    await waitFor(() =>
-      expect(m.success).toHaveBeenCalledWith(
-        "settings:workspaceLabels.deleteSuccess",
-        { icon: expect.anything() },
-      ),
-    );
-  });
-
-  it("keeps the confirmation available and never reports success on another connection failure", async () => {
-    m.labels = [removing];
-    m.remove.mockRejectedValue(new Error("Connection lost"));
-    render(<Component />);
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "settings:workspaceLabels.resumeDeletion",
-      }),
-    );
-    fireEvent.click(
-      within(await screen.findByRole("alertdialog")).getByRole("button", {
-        name: "settings:workspaceLabels.resumeDeletion",
-      }),
-    );
+    fireEvent.click(confirm);
     await waitFor(() =>
       expect(m.error).toHaveBeenCalledWith("Connection lost"),
     );
-    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
     expect(m.success).not.toHaveBeenCalled();
+    expect(confirm).toBeVisible();
+
+    fireEvent.click(confirm);
+    await waitFor(() => expect(m.success).toHaveBeenCalledOnce());
+    expect(m.remove).toHaveBeenNthCalledWith(2, { id: "root" });
   });
 });

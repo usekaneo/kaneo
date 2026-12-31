@@ -12,7 +12,7 @@ import { withSpinner } from "../../output/spinner.js";
 import { resolveWorkspaceId } from "../../services/selection.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runLabelList = Effect.fn("command.label.list")(function* () {
+const runLabelList = Effect.fn("command.label.list")(function* () {
   const workspaceId = yield* resolveWorkspaceId();
   const labels = yield* withSpinner("Loading labels")(
     listWorkspaceLabels(workspaceId),
@@ -31,7 +31,7 @@ export const runLabelList = Effect.fn("command.label.list")(function* () {
   yield* emit(ordered.map(toLabelJson), (ui) => renderLabelList(ui, rows));
 });
 
-export const labelList = Command.make("list", {}, () => runLabelList()).pipe(
+export const labelList = Command.make("list", {}, runLabelList).pipe(
   Command.withDescription("List the labels in your workspace"),
   Command.provide(ApiLayer),
 );

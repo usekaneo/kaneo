@@ -1,4 +1,4 @@
-export const DEFAULT_INSTANCE_NAME = "Kaneo";
+const DEFAULT_INSTANCE_NAME = "Kaneo";
 
 /** What the `instance_settings` row holds, with defaults for a missing row. */
 export type StoredInstanceSettings = {
@@ -13,7 +13,7 @@ export type StoredInstanceSettings = {
 };
 
 /** Settings an environment variable can force. */
-export type EnvLockedSetting =
+type EnvLockedSetting =
   | "registrationEnabled"
   | "passwordRegistrationEnabled"
   | "workspaceCreationRestricted";

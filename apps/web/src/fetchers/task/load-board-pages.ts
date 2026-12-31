@@ -1,15 +1,7 @@
+import { boardColumnKeys } from "@/lib/board-column-keys";
 import type { ProjectWithTasks } from "@/types/project";
-
-export type BoardPage<T extends ProjectWithTasks> = {
-  data: T;
-  pagination: {
-    page: number;
-    pageSize: number;
-    totalPages: number;
-    total: number;
-    relatedTotalPages?: number;
-  };
-};
+import type { BoardPage } from "./board-page";
+import { prepareBoardPage } from "./prepare-board-page";
 
 /** Publish immutable snapshots as bounded pages arrive. */
 export async function loadBoardPages<T extends ProjectWithTasks>(
@@ -18,9 +10,12 @@ export async function loadBoardPages<T extends ProjectWithTasks>(
   onProgress?: (board: T) => void,
 ): Promise<T> {
   signal?.throwIfAborted();
-  const first = await load(1);
+  const first = prepareBoardPage(await load(1), 1);
   const result = first.data;
-  const columns = new Map(result.columns.map((column) => [column.id, column]));
+  const keys = boardColumnKeys(result.columns);
+  const columns = new Map(
+    result.columns.map((column, index) => [keys[index], column]),
+  );
   const seen = new Map(
     [
       ...result.columns.flatMap((column) => column.tasks),
@@ -90,11 +85,13 @@ export async function loadBoardPages<T extends ProjectWithTasks>(
     }
   };
   const merge = (next: BoardPage<T>) => {
-    for (const column of next.data.columns) {
-      let target = columns.get(column.id);
+    const keys = boardColumnKeys(next.data.columns);
+    for (const [index, column] of next.data.columns.entries()) {
+      const key = keys[index];
+      let target = columns.get(key);
       if (!target) {
         target = { ...column, tasks: [] };
-        columns.set(column.id, target);
+        columns.set(key, target);
         result.columns.push(target);
         progressWeight++;
       }
@@ -109,14 +106,14 @@ export async function loadBoardPages<T extends ProjectWithTasks>(
     const total = initial.pagination.relatedTotalPages ?? 1;
     for (let relatedPage = 2; relatedPage <= total; relatedPage++) {
       signal?.throwIfAborted();
-      merge(await load(page, relatedPage));
+      merge(prepareBoardPage(await load(page, relatedPage), page));
       reportProgress();
     }
   };
   await loadRelated(1, first);
   for (let page = 2; page <= first.pagination.totalPages; page++) {
     signal?.throwIfAborted();
-    const next = await load(page);
+    const next = prepareBoardPage(await load(page), page);
     merge(next);
     reportProgress();
     await loadRelated(page, next);

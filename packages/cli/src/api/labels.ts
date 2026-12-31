@@ -13,7 +13,7 @@ export const Label = Schema.Struct({
 });
 export type Label = typeof Label.Type;
 
-export const LabelList = Schema.Array(Label);
+const LabelList = Schema.Array(Label);
 
 export const LabelDeletion = Schema.Struct({
   id: Schema.String,

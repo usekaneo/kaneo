@@ -6,7 +6,7 @@ import {
   type SearchQuery,
 } from "./client.js";
 
-export const ISSUE_FIELDS = [
+const ISSUE_FIELDS = [
   "summary",
   "description",
   "status",
@@ -20,8 +20,8 @@ export const ISSUE_FIELDS = [
   "attachment",
 ];
 
-export const RANK_ORDER = "ORDER BY Rank ASC";
-export const CREATED_ORDER = "ORDER BY created ASC";
+const RANK_ORDER = "ORDER BY Rank ASC";
+const CREATED_ORDER = "ORDER BY created ASC";
 
 export type SearchOptions = {
   includeComments: boolean;
@@ -65,7 +65,7 @@ export async function searchProjectIssues(
   );
 }
 
-export function quoteJql(value: string): string {
+function quoteJql(value: string): string {
   return `"${value.replace(/["\\]/g, "\\$&")}"`;
 }
 

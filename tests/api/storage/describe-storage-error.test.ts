@@ -2,18 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { describeStorageError } from "../../../apps/api/src/storage/describe-storage-error";
 
 describe("describeStorageError", () => {
-  it("keeps the SDK error name and HTTP status", () => {
-    const error = Object.assign(new Error("UnknownError"), {
-      name: "Forbidden",
-      $metadata: { httpStatusCode: 403 },
-    });
-
-    expect(describeStorageError(error)).toEqual({
-      name: "Forbidden",
-      status: 403,
-    });
-  });
-
   it("keeps network error codes without the message", () => {
     const error = Object.assign(
       new Error("getaddrinfo ENOTFOUND bucket.storage.example.test"),

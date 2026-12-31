@@ -1,12 +1,12 @@
 import { useTranslation } from "react-i18next";
-import { useUserPreferencesStore } from "@/store/user-preferences";
 import { ProjectScopeLink } from "./project-scope-link";
-import { type ProjectView, tasksViewFor } from "./project-views";
+import type { ProjectView } from "./project-views";
 
 type ProjectScopeToggleProps = {
   workspaceId: string;
   projectId: string;
   currentView: ProjectView;
+  tasksView: ProjectView;
   onSelect: (view: ProjectView) => void;
 };
 
@@ -14,15 +14,11 @@ export function ProjectScopeToggle({
   workspaceId,
   projectId,
   currentView,
+  tasksView,
   onSelect,
 }: ProjectScopeToggleProps) {
   const { t } = useTranslation();
-  const taskLayout = useUserPreferencesStore((state) => state.taskLayout);
-  const viewMode = useUserPreferencesStore((state) => state.viewMode);
   const onBacklog = currentView === "backlog";
-  const tasksView = onBacklog
-    ? tasksViewFor(taskLayout, viewMode)
-    : currentView;
 
   return (
     <nav
@@ -31,6 +27,7 @@ export function ProjectScopeToggle({
     >
       <ProjectScopeLink
         view={tasksView}
+        currentView={currentView}
         workspaceId={workspaceId}
         projectId={projectId}
         active={!onBacklog}
@@ -40,6 +37,7 @@ export function ProjectScopeToggle({
       </ProjectScopeLink>
       <ProjectScopeLink
         view="backlog"
+        currentView={currentView}
         workspaceId={workspaceId}
         projectId={projectId}
         active={onBacklog}

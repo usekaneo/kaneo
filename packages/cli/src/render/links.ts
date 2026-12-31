@@ -1,3 +1,11 @@
+export function displayHost(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
 export function taskUrl(
   webUrl: string,
   task: {

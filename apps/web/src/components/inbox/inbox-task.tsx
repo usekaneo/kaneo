@@ -7,12 +7,12 @@ import { DueDateText } from "@/components/my-work/due-date-text";
 import { Button } from "@/components/ui/button";
 import { HttpError } from "@/lib/http-error";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Timeline } from "@/components/ui/timeline";
 import useGetActivitiesByTaskId from "@/hooks/queries/activity/use-get-activities-by-task-id";
 import { useGetColumns } from "@/hooks/queries/column/use-get-columns";
 import useGetTask from "@/hooks/queries/task/use-get-task";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { getColumnIcon } from "@/lib/column";
+import { displayDueDate } from "@/lib/display-due-date";
 import { getPriorityLabel, getStatusDisplayLabel } from "@/lib/i18n/domain";
 import { getPriorityIcon } from "@/lib/priority";
 import { useShortcut } from "@/lib/shortcuts/use-shortcut";
@@ -156,7 +156,11 @@ export function InboxTask({ taskId, workspaceId }: InboxTaskProps) {
             <div className="flex items-center gap-1.5">
               <dt className="sr-only">{t("tasks:dueDate.label")}</dt>
               <dd>
-                <DueDateText dueDate={task.dueDate} className="text-[13px]" />
+                <DueDateText
+                  dueDate={displayDueDate(task)}
+                  dueDateTimeZone={task.dueDateTimeZone}
+                  className="text-[13px]"
+                />
               </dd>
             </div>
           )}
@@ -184,15 +188,11 @@ export function InboxTask({ taskId, workspaceId }: InboxTaskProps) {
           </p>
         ) : (
           recent.length > 0 && (
-            <Timeline>
-              {recent.map((activity, index) => (
-                <Activity
-                  key={activity.id}
-                  activity={activity}
-                  step={recent.length - index}
-                />
+            <div className="flex flex-col" data-slot="timeline">
+              {recent.map((activity) => (
+                <Activity key={activity.id} activity={activity} />
               ))}
-            </Timeline>
+            </div>
           )
         )}
         {canUpdateTasks() && (

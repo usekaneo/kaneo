@@ -1,9 +1,11 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import {
   afterEach,
@@ -19,19 +21,19 @@ import type {
 } from "@/types/workspace-user";
 import MembersTable from "./members-table";
 
-const copyToClipboard = vi.fn();
-const success = vi.fn();
-const error = vi.fn();
-
-vi.mock("@/lib/copy-to-clipboard", () => ({
-  copyToClipboard: (text: string) => copyToClipboard(text),
+const m = vi.hoisted(() => ({
+  copy: vi.fn(),
+  cancel: vi.fn(),
+  success: vi.fn(),
+  updateAccess: vi.fn(),
+  canInvite: true,
+  limited: false,
+  loaded: true,
 }));
 
+vi.mock("@/lib/copy-to-clipboard", () => ({ copyToClipboard: m.copy }));
 vi.mock("@/lib/toast", () => ({
-  toast: {
-    success: (msg: string) => success(msg),
-    error: (msg: string) => error(msg),
-  },
+  toast: { success: m.success, error: vi.fn() },
 }));
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -44,7 +46,7 @@ vi.mock("@/lib/format", () => ({
 }));
 
 vi.mock("@/hooks/mutations/workspace-user/use-cancel-invitation", () => ({
-  default: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  default: () => ({ mutateAsync: m.cancel, isPending: false }),
 }));
 
 vi.mock("@/hooks/mutations/workspace-user/use-delete-workspace-user", () => ({
@@ -62,12 +64,10 @@ vi.mock("@/hooks/queries/workspace/use-workspace-roles", () => ({
   default: () => ({ data: [] }),
 }));
 
-const updateProjectAccess = vi.fn();
-
 vi.mock(
   "@/hooks/mutations/workspace-user/use-update-member-project-access",
   () => ({
-    default: () => ({ mutateAsync: updateProjectAccess, isPending: false }),
+    default: () => ({ mutateAsync: m.updateAccess, isPending: false }),
   }),
 );
 
@@ -75,24 +75,19 @@ vi.mock(
   "@/hooks/queries/workspace-users/use-get-workspace-project-access",
   () => ({
     default: () => ({
-      data: [
-        {
-          userId: "restricted-user",
-          projectAccess: "selected",
-          projectIds: ["project-a"],
-        },
-      ],
+      data: m.loaded
+        ? [{ userId: "restricted-user", projectIds: ["project-a"] }]
+        : undefined,
     }),
   }),
 );
 
-const myProjectAccess = vi.fn(() => ({
-  projectAccess: "all",
-  projectIds: [] as string[],
-}));
-
 vi.mock("@/hooks/queries/workspace-users/use-get-my-project-access", () => ({
-  default: () => ({ data: myProjectAccess() }),
+  default: () => ({
+    data: m.limited
+      ? { projectAccess: "selected", projectIds: ["project-a"] }
+      : { projectAccess: "all", projectIds: [] },
+  }),
 }));
 
 vi.mock("@/hooks/queries/project/use-get-projects", () => ({
@@ -105,23 +100,23 @@ vi.mock("@/hooks/queries/project/use-get-projects", () => ({
   }),
 }));
 
-const canInviteUsers = vi.fn(() => true);
-
 vi.mock("@/hooks/use-workspace-permission", () => ({
   useWorkspacePermission: () => ({
     canManageTeam: () => true,
     canUpdateMembers: () => true,
     canRemoveMembers: () => true,
-    canInviteUsers: () => canInviteUsers(),
+    canInviteUsers: () => m.canInvite,
   }),
 }));
 
 vi.mock("../providers/auth-provider/hooks/use-auth", () => ({
-  useAuth: () => ({ user: { id: "current-user" } }),
+  default: () => ({ user: { id: "current-user" } }),
 }));
 
 beforeEach(() => {
-  canInviteUsers.mockReturnValue(true);
+  m.canInvite = true;
+  m.limited = false;
+  m.loaded = true;
 });
 
 afterEach(() => {
@@ -138,80 +133,54 @@ const pendingInvitation = {
 } as unknown as WorkspaceUserInvitation;
 
 describe("MembersTable pending invitation row menu", () => {
-  it("copies the invitation link for that invitation when 'Copy link' is clicked", async () => {
-    copyToClipboard.mockResolvedValue(true);
+  const menu = { name: "team:membersTable.ariaInvitationActions" };
 
-    render(
+  function invitationTable() {
+    return (
       <MembersTable
         workspaceId="workspace-1"
         invitations={[pendingInvitation]}
-        users={[] as WorkspaceUser[]}
-      />,
+        users={[]}
+      />
     );
+  }
 
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "team:membersTable.ariaInvitationActions",
-      }),
-    );
+  it("only lets an authorized inviter copy the pending invitation", async () => {
+    m.copy.mockResolvedValue(true);
+    m.canInvite = false;
+    const { rerender } = render(invitationTable());
+    expect(screen.queryByRole("button", menu)).toBeNull();
 
+    m.canInvite = true;
+    rerender(invitationTable());
+    fireEvent.click(screen.getByRole("button", menu));
     fireEvent.click(
       await screen.findByRole("menuitem", {
         name: "team:invitations.copyLink",
       }),
     );
 
-    expect(copyToClipboard).toHaveBeenCalledWith(
+    expect(m.copy).toHaveBeenCalledWith(
       `${window.location.origin}/invitation/accept/invite-1`,
     );
-    await waitFor(() =>
-      expect(success).toHaveBeenCalledWith("team:invitations.linkCopied"),
-    );
+    await waitFor(() => expect(m.success).toHaveBeenCalledOnce());
   });
 
-  it("still opens the cancel confirmation dialog instead of cancelling directly", async () => {
-    render(
-      <MembersTable
-        workspaceId="workspace-1"
-        invitations={[pendingInvitation]}
-        users={[] as WorkspaceUser[]}
-      />,
-    );
+  it("only cancels the invitation after confirmation", async () => {
+    render(invitationTable());
+    const cancel = { name: "team:membersTable.cancelInvitation" };
+    fireEvent.click(screen.getByRole("button", menu));
+    fireEvent.click(await screen.findByRole("menuitem", cancel));
 
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "team:membersTable.ariaInvitationActions",
-      }),
-    );
-
-    fireEvent.click(
-      await screen.findByRole("menuitem", {
-        name: "team:membersTable.cancelInvitation",
-      }),
-    );
-
-    expect(
-      await screen.findByText("team:membersTable.cancelDialogTitle"),
-    ).toBeVisible();
-    expect(copyToClipboard).not.toHaveBeenCalled();
-  });
-
-  it("hides the row menu entirely when the user lacks canInvite", () => {
-    canInviteUsers.mockReturnValue(false);
-
-    render(
-      <MembersTable
-        workspaceId="workspace-1"
-        invitations={[pendingInvitation]}
-        users={[] as WorkspaceUser[]}
-      />,
-    );
-
-    expect(
-      screen.queryByRole("button", {
-        name: "team:membersTable.ariaInvitationActions",
-      }),
-    ).toBeNull();
+    const dialog = within(await screen.findByRole("alertdialog"));
+    expect(m.cancel).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(dialog.getByRole("button", cancel));
+    });
+    expect(m.cancel).toHaveBeenCalledWith({
+      invitationId: "invite-1",
+      workspaceId: "workspace-1",
+    });
   });
 });
 
@@ -233,47 +202,48 @@ describe("MembersTable project access", () => {
     makeMember("open-user", "member", "Avery All"),
   ];
 
-  it("lets managers edit other members' access but not owners or themselves", () => {
-    render(
+  function memberTable() {
+    return (
       <MembersTable
         workspaceId="workspace-1"
         invitations={[]}
         users={members}
-      />,
+      />
     );
+  }
 
-    const editButtons = screen.getAllByRole("button", {
-      name: "team:projectAccess.editAria",
-    });
-    expect(editButtons).toHaveLength(2);
-    expect(
-      screen.getAllByText("team:projectAccess.projectCount").length,
-    ).toBeGreaterThan(0);
+  const edit = { name: "team:projectAccess.editAria" };
+
+  function editButton(name: RegExp) {
+    return within(screen.getByRole("row", { name })).queryByRole(
+      "button",
+      edit,
+    );
+  }
+
+  it("protects the owner and current user and waits for access to load", () => {
+    m.loaded = false;
+    const { rerender } = render(memberTable());
+    expect(screen.queryByRole("button", edit)).toBeNull();
+
+    m.loaded = true;
+    rerender(memberTable());
+    expect(editButton(/Olive Owner/)).toBeNull();
+    expect(editButton(/Casey Current/)).toBeNull();
+    expect(editButton(/Riley Restricted/)).toBeEnabled();
+    expect(editButton(/Avery All/)).toHaveTextContent(
+      "team:projectAccess.allProjects",
+    );
   });
 
-  it("lets a limited manager edit only limited members", () => {
-    myProjectAccess.mockReturnValue({
-      projectAccess: "selected",
-      projectIds: ["project-a"],
-    });
-
-    render(
-      <MembersTable
-        workspaceId="workspace-1"
-        invitations={[]}
-        users={members}
-      />,
-    );
-
-    expect(
-      screen.getAllByRole("button", { name: "team:projectAccess.editAria" }),
-    ).toHaveLength(1);
-    myProjectAccess.mockReturnValue({ projectAccess: "all", projectIds: [] });
+  it("limits a restricted manager to other restricted members", () => {
+    m.limited = true;
+    render(memberTable());
+    expect(editButton(/Riley Restricted/)).toBeEnabled();
+    expect(editButton(/Avery All/)).toBeNull();
   });
 
-  it("saves selected projects for a member from the dialog", async () => {
-    updateProjectAccess.mockResolvedValue({});
-
+  it("rejects an empty selection and saves the corrected projects", async () => {
     render(
       <MembersTable
         workspaceId="workspace-1"
@@ -282,53 +252,29 @@ describe("MembersTable project access", () => {
       />,
     );
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "team:projectAccess.editAria" }),
-    );
-
-    expect(
-      await screen.findByText("team:projectAccess.dialogTitle"),
-    ).toBeVisible();
-    expect(screen.getByRole("checkbox", { name: "Alpha" })).toBeChecked();
-
-    fireEvent.click(screen.getByRole("checkbox", { name: "Beta" }));
-    fireEvent.click(
-      screen.getByRole("button", { name: "team:projectAccess.save" }),
-    );
-
-    await waitFor(() =>
-      expect(updateProjectAccess).toHaveBeenCalledWith({
-        workspaceId: "workspace-1",
-        userId: "restricted-user",
-        projectAccess: "selected",
-        projectIds: ["project-a", "project-b"],
-      }),
-    );
-    await waitFor(() =>
-      expect(success).toHaveBeenCalledWith("team:projectAccess.updateSuccess"),
-    );
-  });
-
-  it("asks for a project instead of saving an empty selection", async () => {
-    render(
-      <MembersTable
-        workspaceId="workspace-1"
-        invitations={[]}
-        users={[members[2]]}
-      />,
-    );
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "team:projectAccess.editAria" }),
-    );
-    fireEvent.click(await screen.findByRole("checkbox", { name: "Alpha" }));
-    fireEvent.click(
-      screen.getByRole("button", { name: "team:projectAccess.save" }),
-    );
-
+    fireEvent.click(screen.getByRole("button", edit));
+    const alpha = await screen.findByRole("checkbox", { name: "Alpha" });
+    expect(alpha).toBeChecked();
+    const save = screen.getByRole("button", {
+      name: "team:projectAccess.save",
+    });
+    fireEvent.click(alpha);
+    fireEvent.click(save);
     expect(
       await screen.findByText("team:projectAccess.selectAtLeastOne"),
     ).toBeVisible();
-    expect(updateProjectAccess).not.toHaveBeenCalled();
+    expect(m.updateAccess).not.toHaveBeenCalled();
+
+    fireEvent.click(alpha);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Beta" }));
+    fireEvent.click(save);
+
+    await waitFor(() => expect(m.success).toHaveBeenCalledOnce());
+    expect(m.updateAccess).toHaveBeenCalledWith({
+      workspaceId: "workspace-1",
+      userId: "restricted-user",
+      projectAccess: "selected",
+      projectIds: ["project-a", "project-b"],
+    });
   });
 });

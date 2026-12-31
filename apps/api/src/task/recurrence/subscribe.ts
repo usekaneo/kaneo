@@ -7,7 +7,10 @@ import { createNextOccurrence } from "./create-next-occurrence";
 async function continueSeries(data: {
   taskId: string;
   userId?: string | null;
+  skipRecurrence?: boolean;
 }) {
+  // A date-only PATCH still refreshes the board but cannot complete a task.
+  if (data.skipRecurrence) return;
   // Leave the completing request's context so task.created reaches its own
   // window too: that client may have refetched the board before this insert.
   await eventContext.exit(() =>

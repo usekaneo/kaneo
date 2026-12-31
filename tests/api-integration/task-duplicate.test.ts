@@ -1,12 +1,14 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { eq } from "drizzle-orm";
+import { assert, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { readErrorBody } from "./helpers/error-body";
 
 const { copyTaskAssetObject, deleteS3Object, publishEvent } = vi.hoisted(
   () => ({
     deleteS3Object: vi.fn(async () => undefined),
-    publishEvent: vi.fn(async () => undefined),
+    publishEvent: vi.fn<
+      typeof import("../../apps/api/src/events").publishEvent
+    >(async () => undefined),
     copyTaskAssetObject: vi.fn(),
   }),
 );
@@ -23,10 +25,15 @@ vi.mock("../../apps/api/src/events", async (original) => ({
 }));
 
 import db, { schema } from "../../apps/api/src/database";
+import { boundedTaskRead } from "../../apps/api/src/task/bounded-read";
+import { getSubtaskCounts } from "../../apps/api/src/task/get-subtask-counts";
+import { createNextOccurrence } from "../../apps/api/src/task/recurrence/create-next-occurrence";
+import getTaskRelations from "../../apps/api/src/task-relation/controllers/get-task-relations";
 import { createApp } from "../../apps/api/src/index";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -45,25 +52,18 @@ async function seedTask({
   userId?: string;
   overrides?: Partial<typeof schema.taskTable.$inferInsert>;
 }) {
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId,
-      columnId,
-      title: "Release checklist",
-      description: "Steps to cut a release",
-      status: "to-do",
-      priority: "high",
-      number: 1,
-      position: 1,
-      ...(userId ? { userId } : {}),
-      ...overrides,
-    })
-    .returning();
-
-  if (!task) {
-    throw new Error("Failed to seed task");
-  }
+  const task = await insertFixture(schema.taskTable, {
+    projectId,
+    columnId,
+    title: "Release checklist",
+    description: "Steps to cut a release",
+    status: "to-do",
+    priority: "high",
+    number: 1,
+    position: 1,
+    ...(userId ? { userId } : {}),
+    ...overrides,
+  });
 
   await db
     .update(schema.projectTable)
@@ -98,18 +98,8 @@ describe("API integration: task duplication", () => {
   });
 
   it("rejects unauthenticated task duplication requests", async () => {
-    const member = await createWorkspaceMember();
-    const { project, columns } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-    const task = await seedTask({
-      projectId: project.id,
-      columnId: columns.todo.id,
-    });
-
+    const { app, task } = await fixture();
     mockAnonymousSession();
-    const { app } = createApp();
-
     const response = await requestDuplicate(app, task.id);
 
     expect(response.status).toBe(401);
@@ -149,28 +139,16 @@ describe("API integration: task duplication", () => {
   });
 
   it("rejects duplication for users outside the project workspace", async () => {
-    const member = await createWorkspaceMember();
-    const { project, columns } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-    const task = await seedTask({
-      projectId: project.id,
-      columnId: columns.todo.id,
-    });
-
+    const { app, project, task } = await fixture();
     const outsiderId = `user-${randomUUID()}`;
-    const [outsider] = await db
-      .insert(schema.userTable)
-      .values({
-        id: outsiderId,
-        email: `${outsiderId}@example.com`,
-        emailVerified: true,
-        name: "Duplicate Outsider",
-      })
-      .returning();
+    const outsider = await insertFixture(schema.userTable, {
+      id: outsiderId,
+      email: `${outsiderId}@example.com`,
+      emailVerified: true,
+      name: "Duplicate Outsider",
+    });
 
     mockAuthenticatedSession(outsider);
-    const { app } = createApp();
 
     const response = await requestDuplicate(app, task.id);
 
@@ -203,9 +181,16 @@ describe("API integration: task duplication", () => {
       },
     });
 
+    const definition = await insertFixture(schema.labelTable, {
+      name: "backend",
+      color: "#FF6600",
+      workspaceId: member.workspace.id,
+    });
     await db.insert(schema.labelTable).values([
+      { name: "release", color: "#112233", workspaceId: member.workspace.id },
       {
         name: "backend",
+        workspaceLabelId: definition.id,
         color: "#FF6600",
         taskId: task.id,
         workspaceId: member.workspace.id,
@@ -266,6 +251,7 @@ describe("API integration: task duplication", () => {
 
     const duplicatedLabels = await db
       .select({
+        workspaceLabelId: schema.labelTable.workspaceLabelId,
         name: schema.labelTable.name,
         color: schema.labelTable.color,
         workspaceId: schema.labelTable.workspaceId,
@@ -277,11 +263,13 @@ describe("API integration: task duplication", () => {
       expect.arrayContaining([
         {
           name: "backend",
+          workspaceLabelId: definition.id,
           color: "#FF6600",
           workspaceId: member.workspace.id,
         },
         {
           name: "release",
+          workspaceLabelId: null,
           color: "#00AAFF",
           workspaceId: member.workspace.id,
         },
@@ -299,6 +287,135 @@ describe("API integration: task duplication", () => {
       position: 1,
     });
   });
+
+  it.each(["open", "final", "stale"] as const)(
+    "keeps subtask progress for an ambiguous status with a %s column ID",
+    async (source) => {
+      const { user, workspace } = await createWorkspaceMember();
+      const { project, columns } = await createProjectFixture({
+        workspaceId: workspace.id,
+      });
+      const open = await insertFixture(schema.columnTable, {
+        projectId: project.id,
+        name: "Needs review",
+        slug: columns.done.slug,
+        isFinal: false,
+      });
+      const parent = await seedTask({
+        projectId: project.id,
+        columnId: columns.todo.id,
+      });
+      const columnId = {
+        open: open.id,
+        final: columns.done.id,
+        stale: columns.inProgress.id,
+      }[source];
+      const child = await seedTask({
+        projectId: project.id,
+        columnId,
+        overrides: { number: 2, status: columns.done.slug },
+      });
+      await db.insert(schema.taskRelationTable).values({
+        sourceTaskId: parent.id,
+        targetTaskId: child.id,
+        relationType: "subtask",
+      });
+      mockAuthenticatedSession(user);
+      const response = await requestDuplicate(createApp().app, child.id);
+      expect(response.status).toBe(200);
+      const { id } = (await response.json()) as { id: string };
+      const copy = await db.query.taskTable.findFirst({
+        where: eq(schema.taskTable.id, id),
+      });
+      const completed = source === "final";
+      const relations = await getTaskRelations(
+        parent.id,
+        workspace.id,
+        user.id,
+      );
+      expect(
+        relations.map((relation) => relation.targetTask?.isCompleted),
+      ).toEqual([completed, completed]);
+      const progress = await boundedTaskRead((tx) =>
+        getSubtaskCounts(tx, [parent.id], workspace.id, false, user.id),
+      );
+      expect(progress.get(parent.id)).toEqual({
+        completed: completed ? 2 : 0,
+        total: 2,
+      });
+      expect(copy).toMatchObject({
+        columnId: source === "stale" ? null : columnId,
+        status: child.status,
+      });
+    },
+  );
+
+  it("starts a recurrence in the open column even when it shares the completed task's status", async () => {
+    const { user, workspace } = await createWorkspaceMember();
+    const { project, columns } = await createProjectFixture({
+      workspaceId: workspace.id,
+    });
+    await db
+      .update(schema.columnTable)
+      .set({ slug: columns.done.slug })
+      .where(eq(schema.columnTable.id, columns.todo.id));
+    const task = await seedTask({
+      projectId: project.id,
+      columnId: columns.done.id,
+      overrides: {
+        status: columns.done.slug,
+        recurrence: { frequency: "weekly", interval: 1, timeZone: "UTC" },
+      },
+    });
+    const next = await createNextOccurrence(task.id, user.id);
+    expect(next?.columnId).toBe(columns.todo.id);
+  });
+
+  it.each([true, false])(
+    "retains prior completion (%s) when duplicating an archived subtask",
+    async (completed) => {
+      const { user, workspace } = await createWorkspaceMember();
+      const { project, columns } = await createProjectFixture({
+        workspaceId: workspace.id,
+      });
+      const parent = await seedTask({
+        projectId: project.id,
+        columnId: columns.todo.id,
+      });
+      const column = completed ? columns.done : columns.todo;
+      const child = await seedTask({
+        projectId: project.id,
+        columnId: column.id,
+        overrides: { number: 2, status: column.slug },
+      });
+      await db.insert(schema.taskRelationTable).values({
+        sourceTaskId: parent.id,
+        targetTaskId: child.id,
+        relationType: "subtask",
+      });
+      await db
+        .update(schema.taskTable)
+        .set({ status: "archived", columnId: null })
+        .where(eq(schema.taskTable.id, child.id));
+      const progress = async () =>
+        (
+          await boundedTaskRead((tx) =>
+            getSubtaskCounts(tx, [parent.id], workspace.id, false, user.id),
+          )
+        ).get(parent.id);
+      expect(await progress()).toEqual({
+        completed: completed ? 1 : 0,
+        total: 1,
+      });
+      mockAuthenticatedSession(user);
+      const response = await requestDuplicate(createApp().app, child.id);
+      expect(response.status).toBe(200);
+      expect(await progress()).toEqual({
+        completed: completed ? 2 : 0,
+        total: 2,
+      });
+    },
+  );
 
   it("keeps a duplicated subtask under the same parent without copying its own subtasks", async () => {
     const member = await createWorkspaceMember();
@@ -340,7 +457,13 @@ describe("API integration: task duplication", () => {
     const response = await requestDuplicate(app, subtask.id);
 
     expect(response.status).toBe(200);
-    const payload = (await response.json()) as { id: string };
+    const payload = await response.json();
+    expect(payload.title).toBe(subtask.title);
+    expect(
+      await db.query.taskTable.findFirst({
+        where: eq(schema.taskTable.id, payload.id),
+      }),
+    ).toMatchObject({ title: subtask.title, projectId: project.id });
 
     const parentsOfCopy = await db
       .select({
@@ -504,36 +627,6 @@ describe("API integration: task duplication", () => {
     expect(sourceTask?.description).toContain(`/api/asset/${sourceAssetId}`);
   });
 
-  it("keeps the source title when no title override is provided", async () => {
-    const member = await createWorkspaceMember();
-    const { project, columns } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-    const task = await seedTask({
-      projectId: project.id,
-      columnId: columns.todo.id,
-    });
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
-    const response = await requestDuplicate(app, task.id);
-
-    expect(response.status).toBe(200);
-    const payload = (await response.json()) as { id: string; title: string };
-
-    expect(payload.title).toBe("Release checklist");
-
-    const duplicatedTask = await db.query.taskTable.findFirst({
-      where: and(
-        eq(schema.taskTable.id, payload.id),
-        eq(schema.taskTable.projectId, project.id),
-      ),
-    });
-
-    expect(duplicatedTask?.title).toBe("Release checklist");
-  });
-
   async function fixture() {
     const member = await createWorkspaceMember();
     const { project, columns } = await createProjectFixture({
@@ -549,39 +642,43 @@ describe("API integration: task duplication", () => {
 
   it("copies project custom fields and fills missing required defaults", async () => {
     const own = await fixture();
-    const definitions = await db
-      .insert(schema.customFieldDefinitionTable)
-      .values([
-        {
-          projectId: own.project.id,
-          name: "Estimate",
-          type: "number",
-          required: true,
-        },
-        { projectId: own.project.id, name: "Approved", type: "boolean" },
-        { projectId: own.project.id, name: "Note", type: "text" },
-        {
-          projectId: own.project.id,
-          name: "Category",
-          type: "dropdown",
-          required: true,
-          defaultValue: "Work",
-          options: ["Work", "Personal"],
-        },
-      ])
-      .returning();
+    await db.insert(schema.customFieldDefinitionTable).values([
+      {
+        projectId: own.project.id,
+        id: "estimate",
+        name: "Estimate",
+        type: "number",
+        required: true,
+      },
+      {
+        projectId: own.project.id,
+        id: "approved",
+        name: "Approved",
+        type: "boolean",
+      },
+      { projectId: own.project.id, id: "note", name: "Note", type: "text" },
+      {
+        projectId: own.project.id,
+        id: "category",
+        name: "Category",
+        type: "dropdown",
+        required: true,
+        defaultValue: "Work",
+        options: ["Work", "Personal"],
+      },
+    ]);
     await db.insert(schema.customFieldValueTable).values([
-      { taskId: own.task.id, fieldId: definitions[0].id, value: "5" },
-      { taskId: own.task.id, fieldId: definitions[1].id, value: "false" },
-      { taskId: own.task.id, fieldId: definitions[2].id, value: null },
+      { taskId: own.task.id, fieldId: "estimate", value: "5" },
+      { taskId: own.task.id, fieldId: "approved", value: "false" },
+      { taskId: own.task.id, fieldId: "note", value: null },
     ]);
     const { project: otherProject } = await createProjectFixture({
       workspaceId: own.workspace.id,
     });
-    const [foreignField] = await db
-      .insert(schema.customFieldDefinitionTable)
-      .values({ projectId: otherProject.id, name: "Foreign", type: "text" })
-      .returning();
+    const foreignField = await insertFixture(
+      schema.customFieldDefinitionTable,
+      { projectId: otherProject.id, name: "Foreign", type: "text" },
+    );
     await db.insert(schema.customFieldValueTable).values({
       taskId: own.task.id,
       fieldId: foreignField.id,
@@ -595,10 +692,10 @@ describe("API integration: task duplication", () => {
     });
     expect(new Map(values.map((v) => [v.fieldId, v.value]))).toEqual(
       new Map([
-        [definitions[0].id, "5"],
-        [definitions[1].id, "false"],
-        [definitions[2].id, ""],
-        [definitions[3].id, "Work"],
+        ["estimate", "5"],
+        ["approved", "false"],
+        ["note", ""],
+        ["category", "Work"],
       ]),
     );
     await db
@@ -629,15 +726,12 @@ describe("API integration: task duplication", () => {
 
   it("rejects an obsolete custom-field dropdown value", async () => {
     const own = await fixture();
-    const [field] = await db
-      .insert(schema.customFieldDefinitionTable)
-      .values({
-        projectId: own.project.id,
-        name: "Category",
-        type: "dropdown",
-        options: ["new"],
-      })
-      .returning();
+    const field = await insertFixture(schema.customFieldDefinitionTable, {
+      projectId: own.project.id,
+      name: "Category",
+      type: "dropdown",
+      options: ["new"],
+    });
     await db
       .insert(schema.customFieldValueTable)
       .values({ taskId: own.task.id, fieldId: field.id, value: "old" });
@@ -696,20 +790,84 @@ describe("API integration: task duplication", () => {
     const labels = await db.query.labelTable.findMany({
       where: eq(schema.labelTable.taskId, copy.id),
     });
-    expect(labels).toHaveLength(1);
-    expect(labels[0].name).toBe("Local");
-    const relationEvents = publishEvent.mock.calls.filter(
-      ([name]) => name === "task-relation.created",
-    );
-    expect(relationEvents).toHaveLength(1);
-    expect(relationEvents[0][1]).toMatchObject({
-      sourceTaskId: parent.id,
-      projectId: siblingProject.id,
-    });
+    expect(labels).toMatchObject([{ name: "Local" }]);
+    const relationEvents = publishEvent.mock.calls
+      .filter(([name]) => name === "task-relation.created")
+      .map(([, data]) => data);
+    expect(relationEvents).toMatchObject([
+      {
+        sourceTaskId: parent.id,
+        projectId: siblingProject.id,
+      },
+    ]);
   });
 
-  it("allocates distinct task numbers and positions for simultaneous copies", async () => {
+  it("copies the current catalog label and skips pending or foreign definitions", async () => {
     const own = await fixture();
+    const other = await createWorkspaceMember();
+    const workspaceId = own.workspace.id;
+    const [active, pending, foreign] = await db
+      .insert(schema.labelTable)
+      .values([
+        { workspaceId, name: "Renamed", color: "green" },
+        { workspaceId, name: "Retired", color: "red" },
+        { workspaceId: other.workspace.id, name: "Private", color: "gold" },
+      ])
+      .returning();
+    assert(active && pending && foreign);
+    const source = { workspaceId, taskId: own.task.id, color: "blue" };
+    await db.insert(schema.labelTable).values([
+      { ...source, name: "Old name", workspaceLabelId: active.id },
+      { ...source, name: pending.name, workspaceLabelId: pending.id },
+      { ...source, name: foreign.name, workspaceLabelId: foreign.id },
+    ]);
+    await db
+      .update(schema.labelTable)
+      .set({ deletionStartedAt: new Date() })
+      .where(eq(schema.labelTable.id, pending.id));
+
+    const response = await requestDuplicate(own.app, own.task.id);
+    expect(response.status).toBe(200);
+    const copy = (await response.json()) as { id: string };
+    const labels = await db.query.labelTable.findMany({
+      where: eq(schema.labelTable.taskId, copy.id),
+    });
+    expect(labels).toMatchObject([
+      {
+        workspaceId,
+        name: "Renamed",
+        color: "green",
+        workspaceLabelId: active.id,
+      },
+    ]);
+  });
+
+  it("rejects a catalog rename colliding with an independent assignment", async () => {
+    const own = await fixture();
+    const workspaceId = own.workspace.id;
+    const active = await insertFixture(schema.labelTable, {
+      workspaceId,
+      name: "Renamed",
+      color: "green",
+    });
+    const source = { workspaceId, taskId: own.task.id, color: "blue" };
+    await db.insert(schema.labelTable).values([
+      { ...source, name: "Old name", workspaceLabelId: active.id },
+      { ...source, name: active.name },
+    ]);
+
+    const response = await requestDuplicate(own.app, own.task.id);
+    expect(response.status).toBe(409);
+    expect(await db.query.taskTable.findMany()).toHaveLength(1);
+    expect(publishEvent).not.toHaveBeenCalled();
+  });
+
+  it("repairs an overflowed position and allocates distinct numbers and positions for simultaneous copies", async () => {
+    const own = await fixture();
+    await db
+      .update(schema.taskTable)
+      .set({ position: 2_147_483_647 })
+      .where(eq(schema.taskTable.id, own.task.id));
     const responses = await Promise.all([
       requestDuplicate(own.app, own.task.id),
       requestDuplicate(own.app, own.task.id),
@@ -721,17 +879,6 @@ describe("API integration: task duplication", () => {
     }[];
     expect(copies.map((c) => c.number).sort()).toEqual([2, 3]);
     expect(copies.map((c) => c.position).sort()).toEqual([2, 3]);
-  });
-
-  it("repairs a full position range before appending the copy", async () => {
-    const own = await fixture();
-    await db
-      .update(schema.taskTable)
-      .set({ position: 2147483647 })
-      .where(eq(schema.taskTable.id, own.task.id));
-    const response = await requestDuplicate(own.app, own.task.id);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ position: 2 });
   });
 
   it("does not carry a foreign assignee into a new task", async () => {

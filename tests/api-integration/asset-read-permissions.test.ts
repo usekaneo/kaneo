@@ -5,7 +5,11 @@ import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import type { PermissionMap } from "../../apps/api/src/utils/role-permissions";
 import { resetTestDatabase } from "./helpers/database";
-import { createProjectFixture } from "./helpers/fixtures";
+import {
+  createProjectFixture,
+  createWorkspaceMember,
+} from "./helpers/fixtures";
+import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { createReadSurfaceReader } from "./helpers/read-surface-reader";
 
 const { readObject } = vi.hoisted(() => ({
@@ -51,11 +55,39 @@ async function fixture(
   return { ...reader, project, assets, ...createApp() };
 }
 
+it("serves public descriptions but keeps comment access and caching private", async () => {
+  const { app, project, user, assets } = await fixture("custom-role", {
+    task: ["read"],
+  });
+  await db
+    .update(schema.projectTable)
+    .set({ isPublic: true })
+    .where(eq(schema.projectTable.id, project.id));
+  const description = assets.find((asset) => asset.surface === "description")!;
+  const comment = assets.find((asset) => asset.surface === "comment")!;
+  mockAnonymousSession();
+  const publicResponse = await app.request(`/api/asset/${description.id}`);
+  expect(publicResponse.status).toBe(200);
+  expect(publicResponse.headers.get("cache-control")).toMatch(/^public,/);
+  expect((await app.request(`/api/asset/${comment.id}`)).status).toBe(401);
+  expect(readObject).toHaveBeenCalledOnce();
+
+  const outsider = await createWorkspaceMember();
+  mockAuthenticatedSession(outsider.user);
+  expect((await app.request(`/api/asset/${comment.id}`)).status).toBe(404);
+  expect(readObject).toHaveBeenCalledOnce();
+
+  mockAuthenticatedSession(user);
+  const privateResponse = await app.request(`/api/asset/${comment.id}`);
+  expect(privateResponse.status).toBe(200);
+  expect(privateResponse.headers.get("cache-control")).toMatch(/^private,/);
+  expect(readObject).toHaveBeenCalledTimes(2);
+});
+
 describe("private asset current grants", () => {
   for (const authentication of ["api-key", "custom-role"] as const) {
     it.each<PermissionMap>([
       {},
-      { label: ["read"] },
       { project: ["read"] },
       { task: ["read"] },
       { task: ["create"] },

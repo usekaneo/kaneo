@@ -8,20 +8,13 @@ import { emit, note } from "../../output/emit.js";
 import { Output } from "../../output/output.js";
 import { withSpinner } from "../../output/spinner.js";
 import { pick } from "../../prompts/pick.js";
+import { displayHost } from "../../render/links.js";
 import { Session } from "../../services/session.js";
 import { ApiLayer } from "../api-layer.js";
 import { matchWorkspace } from "./match-workspace.js";
 import { overrideNotice } from "./override-notice.js";
 import { rememberWorkspace } from "./remember-workspace.js";
 import { renderWorkspaceUsed } from "./render-workspace-used.js";
-
-function host(url: string): string {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-}
 
 const chooseWorkspace = Effect.fn("workspace.use.choose")(function* (
   workspaces: ReadonlyArray<Workspace>,
@@ -66,66 +59,65 @@ const chooseWorkspace = Effect.fn("workspace.use.choose")(function* (
   );
 });
 
-export const runWorkspaceUse = Effect.fn("command.workspace.use")(
-  function* (options: { readonly workspace: Option.Option<string> }) {
-    const session = yield* Session;
-    const output = yield* Output;
-    const store = yield* ConfigStore;
+const runWorkspaceUse = Effect.fn("command.workspace.use")(function* (options: {
+  readonly workspace: Option.Option<string>;
+}) {
+  const session = yield* Session;
+  const output = yield* Output;
+  const store = yield* ConfigStore;
 
-    if (Option.isSome(session.configProblem)) {
-      return yield* Effect.fail(session.configProblem.value);
-    }
-    if (Option.isNone(options.workspace) && !output.interactive) {
-      return yield* new InvalidArgument({
-        message: "Which workspace should be the default?",
-        hint: "Pass its slug, name or id, for example kaneo workspace use acme-studio. Run kaneo workspace list to see them.",
-      });
-    }
+  if (Option.isSome(session.configProblem)) {
+    return yield* Effect.fail(session.configProblem.value);
+  }
+  if (Option.isNone(options.workspace) && !output.interactive) {
+    return yield* new InvalidArgument({
+      message: "Which workspace should be the default?",
+      hint: "Pass its slug, name or id, for example kaneo workspace use acme-studio. Run kaneo workspace list to see them.",
+    });
+  }
 
-    const workspaces =
-      yield* withSpinner("Loading workspaces")(listWorkspaces());
-    const workspace = yield* chooseWorkspace(workspaces, options.workspace);
+  const workspaces = yield* withSpinner("Loading workspaces")(listWorkspaces());
+  const workspace = yield* chooseWorkspace(workspaces, options.workspace);
 
-    const remembered = rememberWorkspace(
-      yield* store.load,
-      session.profileName,
-      session.apiUrl,
-      workspace.id,
-    );
-    if (remembered.kind === "other-server") {
-      return yield* new InvalidArgument({
-        message: `The profile "${session.profileName}" belongs to ${host(remembered.profileApiUrl)}, not ${host(session.apiUrl)}.`,
-        hint: "Pass --profile with another name to keep a default for this server.",
-      });
-    }
-    yield* store.save(remembered.config);
+  const remembered = rememberWorkspace(
+    yield* store.load,
+    session.profileName,
+    session.apiUrl,
+    workspace.id,
+  );
+  if (remembered.kind === "other-server") {
+    return yield* new InvalidArgument({
+      message: `The profile "${session.profileName}" belongs to ${displayHost(remembered.profileApiUrl)}, not ${displayHost(session.apiUrl)}.`,
+      hint: "Pass --profile with another name to keep a default for this server.",
+    });
+  }
+  yield* store.save(remembered.config);
 
-    yield* emit(
-      {
-        workspace: {
-          id: workspace.id,
-          name: workspace.name,
-          slug: workspace.slug,
-          role: workspace.role,
-          description: workspace.description,
-        },
+  yield* emit(
+    {
+      workspace: {
+        id: workspace.id,
+        name: workspace.name,
+        slug: workspace.slug,
+        role: workspace.role,
+        description: workspace.description,
       },
-      renderWorkspaceUsed,
-    );
+    },
+    renderWorkspaceUsed,
+  );
 
-    const notice = overrideNotice(
-      session.workspace,
-      session.repo?.path,
-      workspace.id,
-    );
-    if (notice) {
-      yield* note((ui) => [
-        `  ${ui.theme.warning(ui.glyphs.warning)} ${notice}`,
-        "",
-      ]);
-    }
-  },
-);
+  const notice = overrideNotice(
+    session.workspace,
+    session.repo?.path,
+    workspace.id,
+  );
+  if (notice) {
+    yield* note((ui) => [
+      `  ${ui.theme.warning(ui.glyphs.warning)} ${notice}`,
+      "",
+    ]);
+  }
+});
 
 export const workspaceUse = Command.make(
   "use",
@@ -135,7 +127,7 @@ export const workspaceUse = Command.make(
       Argument.optional,
     ),
   },
-  (options) => runWorkspaceUse(options),
+  runWorkspaceUse,
 ).pipe(
   Command.withDescription("Choose the default workspace for your commands"),
   Command.provide(ApiLayer),

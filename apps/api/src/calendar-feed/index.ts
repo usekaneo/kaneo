@@ -6,12 +6,10 @@ import {
   jsonResponse,
   z,
 } from "../openapi";
-import {
-  hasWorkspacePermission,
-  requireWorkspacePermission,
-} from "../utils/require-workspace-permission";
+import { requireWorkspacePermission } from "../utils/require-workspace-permission";
 import { workspaceAccess } from "../utils/workspace-access-middleware";
 import { calendarFeedSchema } from "./response";
+import { listCalendarLabels } from "./labels";
 import {
   calendarFeedDeleteParam,
   calendarFeedProjectParam,
@@ -94,13 +92,50 @@ const calendarFeed = apiRouter<BaseVariables & { workspaceId: string }>()
   )
   .openapi(
     createRoute({
+      method: "get",
+      path: "/project/{projectId}/labels",
+      operationId: "listCalendarFeedLabels",
+      tags: ["Calendar feeds"],
+      summary: "List available calendar labels",
+      description:
+        "Workspace labels follow their definition. Project-only labels match unlinked assignments with the same name in this project.",
+      middleware: sharingMiddleware,
+      request: { params: calendarFeedProjectParam },
+      responses: {
+        200: jsonResponse(
+          "Calendar labels",
+          z.array(
+            z.object({
+              id: z.string(),
+              name: z.string(),
+              color: z.string(),
+              scope: z.enum(["workspace", "project"]),
+            }),
+          ),
+        ),
+        ...managementErrors,
+      },
+    }),
+    async (c) => {
+      c.header("Cache-Control", "private, no-store");
+      return c.json(
+        await listCalendarLabels(
+          c.req.valid("param").projectId,
+          c.get("workspaceId"),
+        ),
+        200,
+      );
+    },
+  )
+  .openapi(
+    createRoute({
       method: "post",
       path: "/project/{projectId}",
       operationId: "createCalendarFeed",
       tags: ["Calendar feeds"],
       summary: "Create a calendar feed",
       description:
-        "Create a calendar subscription matching any selected label, or all project tasks when no labels are selected. Tasks need a start or due date. All-day dates use the supplied time zone. Creating a missing workspace label definition also requires label:create permission.",
+        "Create a calendar subscription matching any selected label, or all project tasks when no labels are selected. Tasks need a start or due date. All-day dates use the supplied time zone. Use label IDs from the project calendar label list.",
       middleware: sharingMiddleware,
       request: {
         params: calendarFeedProjectParam,
@@ -112,9 +147,6 @@ const calendarFeed = apiRouter<BaseVariables & { workspaceId: string }>()
       responses: {
         201: jsonResponse("Calendar feed created", calendarFeedSchema),
         ...managementErrors,
-        403: errorResponse(
-          "No access to the project, missing project:share permission, or missing label:create permission for a new workspace label definition",
-        ),
       },
     }),
     async (c) => {
@@ -126,7 +158,7 @@ const calendarFeed = apiRouter<BaseVariables & { workspaceId: string }>()
           c.get("workspaceId"),
           labelIds,
           timeZone,
-          await hasWorkspacePermission(c, { label: ["create"] }),
+          c.get("userId"),
         ),
         201,
       );

@@ -45,6 +45,11 @@ it("cancels unknown project settings reads when membership is revoked", async ()
   const client = new QueryClient();
   for (const prefix of [
     "github-integration",
+    "tangled-integration",
+    "tangled-outcome",
+    "integration-sync",
+    "integration-sync-preview",
+    "integration-sync-review",
     "github-repositories",
     "gitea-repositories",
     "gitlab-projects",
@@ -142,3 +147,44 @@ it.each(["revocation", "snapshot"])(
     client.clear();
   },
 );
+
+it("removes stale workspace summaries and import history on reconnect", () => {
+  const client = new QueryClient();
+  for (const prefix of [
+    "assigned-tasks",
+    "workspace-activity",
+    "workspace-board",
+    "import-run",
+    "import-runs",
+    "import-trello-authorize-url",
+  ]) {
+    client.setQueryData([prefix, "revoked"], { title: "private" });
+    client.setQueryData([prefix, "active"], { title: "retained" });
+  }
+  evictInaccessibleWorkspaceCache(client, ["active"]);
+  expect(
+    client
+      .getQueryCache()
+      .getAll()
+      .map((query) => query.queryKey[1]),
+  ).toEqual(Array(6).fill("active"));
+  client.clear();
+});
+
+it("cancels a pending cross-workspace board when access changes", async () => {
+  const client = new QueryClient();
+  const key = ["workspace-board", "active", { scope: "all" }];
+  let finish!: (value: string) => void;
+  const pending = client.fetchQuery({
+    queryKey: key,
+    queryFn: () =>
+      new Promise<string>((resolve) => {
+        finish = resolve;
+      }),
+  });
+  evictWorkspaceCache(client, "revoked");
+  finish("private");
+  await pending.catch(() => undefined);
+  expect(client.getQueryData(key)).toBeUndefined();
+  client.clear();
+});

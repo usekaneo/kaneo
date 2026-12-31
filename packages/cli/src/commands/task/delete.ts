@@ -8,31 +8,32 @@ import { renderTaskDeleted } from "../../tasks/render-task-deleted.js";
 import { resolveTask } from "../../tasks/resolve-task.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runTaskDelete = Effect.fn("command.task.delete")(
-  function* (options: { readonly task: string; readonly yes: boolean }) {
-    const resolved = yield* withSpinner(`Loading ${options.task}`)(
-      resolveTask(options.task),
-    );
-    const label = resolved.ticketId ?? resolved.task.id.slice(0, 8);
+const runTaskDelete = Effect.fn("command.task.delete")(function* (options: {
+  readonly task: string;
+  readonly yes: boolean;
+}) {
+  const resolved = yield* withSpinner(`Loading ${options.task}`)(
+    resolveTask(options.task),
+  );
+  const label = resolved.ticketId ?? resolved.task.id.slice(0, 8);
 
-    yield* confirmDestructive({
-      yes: options.yes,
-      action: `Deleting ${label}`,
-      question: `Delete ${label} · ${resolved.task.title}? This cannot be undone.`,
-    });
+  yield* confirmDestructive({
+    yes: options.yes,
+    action: `Deleting ${label}`,
+    question: `Delete ${label} · ${resolved.task.title}? This cannot be undone.`,
+  });
 
-    yield* withSpinner(`Deleting ${label}`)(deleteTask(resolved.task.id));
-    yield* emit(
-      {
-        id: resolved.task.id,
-        ticketId: resolved.ticketId,
-        title: resolved.task.title,
-        deleted: true,
-      },
-      (ui) => renderTaskDeleted(ui, { label, title: resolved.task.title }),
-    );
-  },
-);
+  yield* withSpinner(`Deleting ${label}`)(deleteTask(resolved.task.id));
+  yield* emit(
+    {
+      id: resolved.task.id,
+      ticketId: resolved.ticketId,
+      title: resolved.task.title,
+      deleted: true,
+    },
+    (ui) => renderTaskDeleted(ui, { label, title: resolved.task.title }),
+  );
+});
 
 export const taskDelete = Command.make(
   "delete",
@@ -46,7 +47,7 @@ export const taskDelete = Command.make(
       Flag.withDefault(false),
     ),
   },
-  (options) => runTaskDelete(options),
+  runTaskDelete,
 ).pipe(
   Command.withDescription(
     "Permanently delete a task with its comments and time entries",

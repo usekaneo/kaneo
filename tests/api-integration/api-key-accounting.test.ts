@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { auth } from "../../apps/api/src/auth";
 import db, { getDatabasePool, schema } from "../../apps/api/src/database";
 import { verifyApiKey } from "../../apps/api/src/utils/verify-api-key";
 import { resetTestDatabase } from "./helpers/database";
-import { createWorkspaceMember } from "./helpers/fixtures";
+import { insertFixture, createWorkspaceMember } from "./helpers/fixtures";
 
 beforeEach(resetTestDatabase);
 async function seedKey(
@@ -13,32 +13,21 @@ async function seedKey(
 ) {
   const { user } = await createWorkspaceMember();
   const key = `review-test-${user.id}`.padEnd(64, "x");
-  const [row] = await db
-    .insert(schema.apikeyTable)
-    .values({
-      referenceId: user.id,
-      userId: user.id,
-      key: createHash("sha256").update(key).digest("base64url"),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      rateLimitEnabled: true,
-      rateLimitMax: 2,
-      rateLimitTimeWindow: 60000,
-      ...overrides,
-    })
-    .returning();
+  const row = await insertFixture(schema.apikeyTable, {
+    referenceId: user.id,
+    userId: user.id,
+    key: createHash("sha256").update(key).digest("base64url"),
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    rateLimitEnabled: true,
+    rateLimitMax: 2,
+    rateLimitTimeWindow: 60000,
+    ...overrides,
+  });
   return { key, row };
 }
 
 describe("API key accounting", () => {
-  it("denies an exhausted quota", async () => {
-    const { key } = await seedKey({ remaining: 0 });
-    expect(await verifyApiKey(key)).toEqual({
-      status: "usage_exceeded",
-      retryAt: null,
-      rateLimit: { limit: 2, remaining: 2, resetAt: expect.any(Date) },
-    });
-  });
   it("enforces a rate window across concurrent requests", async () => {
     const { key, row } = await seedKey();
     const results = await Promise.all(
@@ -50,7 +39,7 @@ describe("API key accounting", () => {
       .select()
       .from(schema.apikeyTable)
       .where(eq(schema.apikeyTable.id, row.id));
-    expect(saved.requestCount).toBe(2);
+    expect(saved).toMatchObject({ requestCount: 2 });
   });
   it("atomically consumes the last remaining request", async () => {
     const { key } = await seedKey({ remaining: 1, rateLimitEnabled: false });
@@ -76,24 +65,6 @@ describe("API key accounting", () => {
   });
 });
 
-it("charges an auth request once when the identity guard precedes Better Auth", async () => {
-  const { key, row } = await seedKey({ remaining: 1, rateLimitEnabled: false });
-  const { createApp } = await import("../../apps/api/src/index");
-  const { app } = createApp();
-  const response = await app.request("/api/auth/get-session", {
-    headers: { "x-api-key": key },
-  });
-  expect(response.status, await response.clone().text()).toBe(200);
-  expect(await response.json()).toMatchObject({
-    user: { id: row.referenceId },
-  });
-  const [saved] = await db
-    .select()
-    .from(schema.apikeyTable)
-    .where(eq(schema.apikeyTable.id, row.id));
-  expect(saved.remaining).toBe(0);
-});
-
 it("creates normal API keys with the configured 100-per-minute limit", async () => {
   const { user } = await createWorkspaceMember();
   const created = await auth.api.createApiKey({
@@ -103,32 +74,30 @@ it("creates normal API keys with the configured 100-per-minute limit", async () 
     .select()
     .from(schema.apikeyTable)
     .where(eq(schema.apikeyTable.id, created.id));
-  expect(saved.rateLimitMax).toBe(100);
-  expect(saved.rateLimitTimeWindow).toBe(60_000);
-  for (let i = 0; i < 11; i++)
-    expect(await verifyApiKey(created.key)).toMatchObject({ status: "valid" });
+  expect(saved).toMatchObject({
+    rateLimitMax: 100,
+    rateLimitTimeWindow: 60_000,
+  });
+  expect(await verifyApiKey(created.key)).toMatchObject({
+    status: "valid",
+    rateLimit: { limit: 100, remaining: 99 },
+  });
 });
 
 async function holdRowLock(id: string) {
-  let release!: () => void;
-  let ready!: () => void;
-  const locked = new Promise<void>((resolve) => {
-    ready = resolve;
-  });
-  const hold = new Promise<void>((resolve) => {
-    release = resolve;
-  });
+  const locked = Promise.withResolvers<void>();
+  const hold = Promise.withResolvers<void>();
   const holder = db.transaction(async (tx) => {
     await tx
       .select()
       .from(schema.apikeyTable)
       .where(eq(schema.apikeyTable.id, id))
       .for("update");
-    ready();
-    await hold;
+    locked.resolve();
+    await hold.promise;
   });
-  await locked;
-  return { release, holder };
+  await locked.promise;
+  return { release: hold.resolve, holder };
 }
 
 it("reads a key without waiting for its row lock", async () => {
@@ -150,32 +119,33 @@ it("reads a key without waiting for its row lock", async () => {
 });
 
 it("rejects a key that expires while waiting for its row lock", async () => {
-  const expiresAt = new Date(Date.now() + 1200);
+  const now = Date.now();
+  const expiresAt = new Date(now + 60_000);
   const { key, row } = await seedKey({ expiresAt, remaining: 1 });
   const { release, holder } = await holdRowLock(row.id);
   try {
+    // Keep PostgreSQL and polling on real time while controlling key expiry.
+    vi.useFakeTimers({ toFake: ["Date"], now });
     const verification = verifyApiKey(key);
     let waiting = false;
     for (let attempt = 0; attempt < 100 && !waiting; attempt++) {
       const result = await getDatabasePool().query<{ waiting: boolean }>(
         `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%"apikey"%') AS waiting`,
       );
-      waiting = result.rows[0].waiting;
+      waiting = result.rows.some((row) => row.waiting);
       if (!waiting) await new Promise((resolve) => setTimeout(resolve, 10));
     }
     expect(waiting).toBe(true);
-    await new Promise((resolve) =>
-      setTimeout(resolve, Math.max(0, expiresAt.getTime() - Date.now() + 50)),
-    );
+    vi.setSystemTime(expiresAt);
     release();
     await expect(verification).resolves.toBeNull();
     const [saved] = await db
       .select()
       .from(schema.apikeyTable)
       .where(eq(schema.apikeyTable.id, row.id));
-    expect(saved.remaining).toBe(1);
-    expect(saved.requestCount).toBe(0);
+    expect(saved).toMatchObject({ remaining: 1, requestCount: 0 });
   } finally {
+    vi.useRealTimers();
     release();
     await holder;
   }

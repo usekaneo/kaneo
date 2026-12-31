@@ -3,7 +3,7 @@ import { listProjectRecords } from "../api/project-writes.js";
 import { type Conflict, InvalidArgument } from "../errors/errors.js";
 import { suggestProjectKey } from "./project-key.js";
 
-export function keyConflictHint(
+function keyConflictHint(
   suggestion: string | undefined,
   retry: string | undefined,
 ): string {

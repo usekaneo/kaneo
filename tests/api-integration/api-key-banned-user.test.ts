@@ -33,24 +33,15 @@ async function createUserWithKey(
 }
 
 describe("API integration: API keys of banned users", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
-
-  it("accepts the key of a user who is not banned", async () => {
-    const { userId, key } = await createUserWithKey({ banned: false });
-
-    const result = await verifyApiKey(key);
-
-    expect(result?.key.userId).toBe(userId);
-  });
+  beforeEach(resetTestDatabase);
 
   it("accepts the key when the banned flag was never set", async () => {
     const { userId, key } = await createUserWithKey({ banned: null });
 
-    const result = await verifyApiKey(key);
-
-    expect(result?.key.userId).toBe(userId);
+    expect(await verifyApiKey(key)).toMatchObject({
+      status: "valid",
+      key: { userId },
+    });
   });
 
   it("does not consume the window counter while rate limits are disabled", async () => {
@@ -59,8 +50,11 @@ describe("API integration: API keys of banned users", () => {
       .update(schema.apikeyTable)
       .set({ rateLimitEnabled: false, rateLimitMax: 1, requestCount: 0 })
       .where(eq(schema.apikeyTable.userId, userId));
-    for (let i = 0; i < 3; i++)
-      expect(await verifyApiKey(key)).toMatchObject({ status: "valid" });
+    for (let i = 0; i < 2; i++)
+      expect(await verifyApiKey(key)).toMatchObject({
+        status: "valid",
+        key: { userId },
+      });
     expect(
       (
         await db.query.apikeyTable.findFirst({
@@ -74,12 +68,6 @@ describe("API integration: API keys of banned users", () => {
       .where(eq(schema.apikeyTable.userId, userId));
     expect(await verifyApiKey(key)).toMatchObject({ status: "valid" });
     expect(await verifyApiKey(key)).toMatchObject({ status: "rate_limited" });
-  });
-
-  it("rejects the key of a banned user", async () => {
-    const { key } = await createUserWithKey({ banned: true });
-
-    expect(await verifyApiKey(key)).toBeNull();
   });
 
   it("rejects the key while a temporary ban is still active", async () => {
@@ -97,9 +85,10 @@ describe("API integration: API keys of banned users", () => {
       banExpires: new Date(Date.now() - 60 * 60 * 1000),
     });
 
-    const result = await verifyApiKey(key);
-
-    expect(result?.key.userId).toBe(userId);
+    expect(await verifyApiKey(key)).toMatchObject({
+      status: "valid",
+      key: { userId },
+    });
   });
 
   describe("through Better Auth routes", () => {
@@ -136,6 +125,7 @@ describe("API integration: API keys of banned users", () => {
       expect(body.user?.id).toBe(userId);
 
       await ban(userId);
+      expect(await verifyApiKey(key)).toBeNull();
 
       const banned = await app.request("/api/auth/get-session", { headers });
       expect(banned.status).toBe(401);

@@ -1,8 +1,6 @@
+import { configValidator } from "../config-validator";
 import * as v from "valibot";
 import { type SyncRules, syncRulesSchema } from "../sync/rules";
-import { branchPatterns } from "../github/config";
-
-export { branchPatterns };
 
 export const giteaConfigSchema = v.object({
   baseUrl: v.pipe(v.string(), v.url()),
@@ -27,25 +25,7 @@ export const giteaConfigSchema = v.object({
 
 export type GiteaConfig = v.InferOutput<typeof giteaConfigSchema>;
 
-export async function validateGiteaConfig(
-  config: unknown,
-): Promise<{ valid: boolean; errors?: string[] }> {
-  try {
-    v.parse(giteaConfigSchema, config);
-    return { valid: true };
-  } catch (error) {
-    if (error instanceof v.ValiError) {
-      return {
-        valid: false,
-        errors: error.issues.map((issue) => issue.message),
-      };
-    }
-    return {
-      valid: false,
-      errors: [error instanceof Error ? error.message : "Invalid config"],
-    };
-  }
-}
+export const validateGiteaConfig = configValidator(giteaConfigSchema);
 
 export const defaultGiteaConfig: Partial<GiteaConfig> = {
   branchPattern: "{slug}-{number}",

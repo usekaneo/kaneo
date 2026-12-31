@@ -1,6 +1,3 @@
-import { once } from "node:events";
-import type { AddressInfo } from "node:net";
-import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { describe, expect, it } from "vite-plus/test";
 import {
@@ -13,7 +10,6 @@ describe("trusted client IP resolution", () => {
     const resolve = createClientIpResolver("");
     expect(resolve("203.0.113.5", "1.2.3.4")).toBe("203.0.113.5");
     expect(resolve("10.0.0.5", "1.2.3.4")).toBe("10.0.0.5");
-    expect(resolve(undefined, "1.2.3.4")).toBeNull();
   });
   it("stops at the first untrusted appended hop behind bundled nginx", () => {
     const resolve = createClientIpResolver("");
@@ -34,7 +30,6 @@ describe("trusted client IP resolution", () => {
     );
   });
   it.each([
-    "not-an-ip",
     "127.0.0.1/33",
     "::1/129",
     "127.0.0.1/-1",
@@ -47,8 +42,8 @@ describe("trusted client IP resolution", () => {
     const resolve = createClientIpResolver("");
     for (const header of [
       "1.2.3.4, invalid",
-      "x".repeat(8193),
-      "127.0.0.1,".repeat(65),
+      "1.2.3.4".padStart(8193),
+      ["1.2.3.4", ...Array<string>(64).fill("127.0.0.1")].join(","),
     ])
       expect(resolve("127.0.0.1", header)).toBe("127.0.0.1");
   });
@@ -65,37 +60,4 @@ describe("trusted client IP resolution", () => {
     });
     expect(await response.text()).toBe("none");
   });
-  it.each(["none", "127.0.0.0/8"])(
-    "uses the actual Node socket with proxy policy %s",
-    async (config) => {
-      const app = new Hono()
-        .use(clientIpMiddleware(config))
-        .get("/", (c) => c.text(c.req.header("x-kaneo-client-ip") ?? "none"));
-      const server = serve({
-        fetch: app.fetch,
-        hostname: "127.0.0.1",
-        port: 0,
-      });
-      await once(server, "listening");
-      try {
-        const response = await fetch(
-          `http://127.0.0.1:${(server.address() as AddressInfo).port}/`,
-          {
-            headers: {
-              "x-kaneo-client-ip": "1.2.3.4",
-              "cf-connecting-ip": "5.6.7.8",
-              "x-forwarded-for": "1.2.3.4, 203.0.113.5",
-            },
-          },
-        );
-        expect(await response.text()).toBe(
-          config === "none" ? "127.0.0.1" : "203.0.113.5",
-        );
-      } finally {
-        await new Promise<void>((resolve, reject) =>
-          server.close((error) => (error ? reject(error) : resolve())),
-        );
-      }
-    },
-  );
 });

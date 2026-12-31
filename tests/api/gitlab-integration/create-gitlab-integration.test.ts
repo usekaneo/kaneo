@@ -13,7 +13,7 @@ vi.mock("../../../apps/api/src/database", () => ({
         findFirst: async () => ({ id: "project-1" }),
       },
       integrationTable: {
-        findFirst: () => mocks.existingIntegration(),
+        findFirst: mocks.existingIntegration,
         findMany: async () => [],
       },
     },
@@ -40,7 +40,7 @@ vi.mock("../../../apps/api/src/database", () => ({
 
 vi.mock("../../../apps/api/src/plugins/gitlab/utils/gitlab-api", () => ({
   GitlabApiError: class GitlabApiError extends Error {},
-  verifyGitlabToken: (...args: unknown[]) => mocks.verifyToken(...args),
+  verifyGitlabToken: mocks.verifyToken,
   createGitlabClient: () => ({ getProject: async () => ({ id: 1 }) }),
 }));
 
@@ -58,7 +58,7 @@ beforeEach(() => {
 });
 
 describe("createGitlabIntegration on an existing integration", () => {
-  it("keeps the settings saved for the integration", async () => {
+  it("keeps stored settings and uses only the new token at a new destination", async () => {
     mocks.existingIntegration.mockResolvedValue({
       id: "integration-1",
       config: JSON.stringify({
@@ -76,12 +76,17 @@ describe("createGitlabIntegration on an existing integration", () => {
 
     await createGitlabIntegration({
       projectId: "project-1",
-      baseUrl: "https://gitlab.com",
+      baseUrl: "https://other.example",
       accessToken: "new-token",
       tokenType: "private",
       projectPath: "acme/web",
     });
 
+    expect(mocks.verifyToken).toHaveBeenCalledExactlyOnceWith(
+      "https://other.example",
+      "new-token",
+      "private",
+    );
     expect(savedConfig()).toMatchObject({
       accessToken: "new-token",
       webhookSecret: "existing-secret",
@@ -89,33 +94,6 @@ describe("createGitlabIntegration on an existing integration", () => {
       customBranchRegex: "^feature/(\\d+)",
       commentTaskLinkOnGitlabIssue: false,
       statusTransitions: { onPROpen: "review", onPRMerge: "shipped" },
-    });
-  });
-
-  it("reuses the stored token and fills defaults for settings never saved", async () => {
-    mocks.existingIntegration.mockResolvedValue({
-      id: "integration-1",
-      config: JSON.stringify({
-        baseUrl: "https://gitlab.com",
-        accessToken: "old-token",
-        projectPath: "acme/web",
-        webhookSecret: "existing-secret",
-      }),
-    });
-
-    await createGitlabIntegration({
-      projectId: "project-1",
-      baseUrl: "https://gitlab.com",
-      accessToken: undefined,
-      tokenType: "private",
-      projectPath: "acme/web",
-    });
-
-    expect(savedConfig()).toMatchObject({
-      accessToken: "old-token",
-      branchPattern: "{slug}-{number}",
-      commentTaskLinkOnGitlabIssue: true,
-      statusTransitions: { onPROpen: "in-review" },
     });
   });
 });
@@ -174,25 +152,18 @@ describe("saved GitLab credential destination", () => {
     },
   );
 
-  it("allows normalized equivalents of the saved destination", async () => {
+  it("reuses the normalized destination and fills missing settings", async () => {
     await createGitlabIntegration({ ...input, baseUrl: `${input.baseUrl}/` });
     expect(mocks.verifyToken).toHaveBeenCalledWith(
       input.baseUrl,
       "saved-secret",
       "private",
     );
-  });
-
-  it("uses only the freshly supplied token for a changed destination", async () => {
-    await createGitlabIntegration({
-      ...input,
-      baseUrl: "https://other.example",
-      accessToken: "new-token",
+    expect(savedConfig()).toMatchObject({
+      accessToken: "saved-secret",
+      branchPattern: "{slug}-{number}",
+      commentTaskLinkOnGitlabIssue: true,
+      statusTransitions: { onPROpen: "in-review" },
     });
-    expect(mocks.verifyToken).toHaveBeenCalledWith(
-      "https://other.example",
-      "new-token",
-      "private",
-    );
   });
 });

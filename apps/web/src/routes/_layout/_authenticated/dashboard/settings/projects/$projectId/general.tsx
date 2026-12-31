@@ -5,4 +5,5 @@ export const Route = createFileRoute(
   "/_layout/_authenticated/dashboard/settings/projects/$projectId/general",
 )({
   component: ProjectGeneralPage,
+  remountDeps: ({ params }) => params.projectId,
 });

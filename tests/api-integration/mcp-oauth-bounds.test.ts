@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, count, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import db from "../../apps/api/src/database";
 import { mcpOauthStateTable } from "../../apps/api/src/database/schema";
@@ -18,15 +18,9 @@ const redirectUri = "https://client.example/callback";
 const challenge = createHash("sha256")
   .update("test-verifier")
   .digest("base64url");
-beforeEach(async () => {
-  await resetTestDatabase();
-});
-async function total(kind: string) {
-  const [row] = await db
-    .select({ total: count() })
-    .from(mcpOauthStateTable)
-    .where(eq(mcpOauthStateTable.kind, kind));
-  return row.total;
+beforeEach(resetTestDatabase);
+function total(kind: string) {
+  return db.$count(mcpOauthStateTable, eq(mcpOauthStateTable.kind, kind));
 }
 function post(
   path: string,
@@ -42,16 +36,22 @@ function post(
 
 describe("MCP OAuth HTTP resource bounds", () => {
   it.each([
-    { redirect_uris: Array.from({ length: 11 }, () => redirectUri) },
-    { redirect_uris: [redirectUri], client_name: "x".repeat(101) },
-    { redirect_uris: [`https://example.com/${"x".repeat(2048)}`] },
-  ])(
-    "rejects oversized registration fields before storing them: %j",
-    async (body) => {
-      expect((await post("/mcp/register", body)).status).toBe(400);
-      expect(await total("client")).toBe(0);
-    },
-  );
+    [
+      "too many redirect URIs",
+      { redirect_uris: Array.from({ length: 11 }, () => redirectUri) },
+    ],
+    [
+      "an oversized client name",
+      { redirect_uris: [redirectUri], client_name: "x".repeat(101) },
+    ],
+    [
+      "an oversized redirect URI",
+      { redirect_uris: [`https://example.com/${"x".repeat(2048)}`] },
+    ],
+  ])("rejects %s without storing the client", async (_, body) => {
+    expect((await post("/mcp/register", body)).status).toBe(400);
+    expect(await total("client")).toBe(0);
+  });
 
   it("rejects a large actual body even with a misleading Content-Length", async () => {
     const response = await post(
@@ -83,16 +83,6 @@ describe("MCP OAuth HTTP resource bounds", () => {
       );
     }
     expect(await total("request")).toBe(0);
-    const query = new URLSearchParams({
-      response_type: "code",
-      client_id: client.clientId,
-      redirect_uri: redirectUri,
-      code_challenge: challenge,
-      code_challenge_method: "S256",
-      state: "s".repeat(6000),
-    });
-    expect((await mcp.request(`/mcp/authorize?${query}`)).status).toBe(302);
-    expect(await total("request")).toBe(1);
   });
 
   it.each([true, false])(
@@ -101,7 +91,7 @@ describe("MCP OAuth HTTP resource bounds", () => {
       const { user } = await createWorkspaceMember();
       mockAuthenticatedSession(user);
       const client = await registerClient({ redirectUris: [redirectUri] });
-      const state = `${"s".repeat(2048)}+/%=& ü`;
+      const state = `${"s".repeat(6000)}+/%=& ü`;
       const query = new URLSearchParams({
         response_type: "code",
         client_id: client.clientId,
@@ -112,6 +102,7 @@ describe("MCP OAuth HTTP resource bounds", () => {
       });
       const response = await mcp.request(`/mcp/authorize?${query}`);
       expect(response.status).toBe(302);
+      expect(await total("request")).toBe(1);
       const consentUrl = new URL(response.headers.get("location")!);
       const id = consentUrl.searchParams.get("request_id");
       expect(await getAuthorizationRequest(id!)).toHaveProperty("state", state);
@@ -133,16 +124,16 @@ describe("MCP OAuth HTTP resource bounds", () => {
     },
   );
 
-  it("returns a retryable JSON error at the durable registration limit", async () => {
+  it("returns a retryable error and reuses the expired registration counter", async () => {
     await db.insert(mcpOauthStateTable).values({
       kind: "rate",
       key: "client",
       payload: { count: OAUTH_STATE_LIMITS.client.perMinute },
       expiresAt: new Date(Date.now() + 60_000),
     });
-    const response = await post("/mcp/register", {
-      redirect_uris: [redirectUri],
-    });
+    const register = () =>
+      post("/mcp/register", { redirect_uris: [redirectUri] });
+    const response = await register();
     expect(response.status).toBe(429);
     expect(response.headers.get("retry-after")).toBe("60");
     expect(await response.json()).toHaveProperty(
@@ -150,6 +141,13 @@ describe("MCP OAuth HTTP resource bounds", () => {
       "temporarily_unavailable",
     );
     expect(await total("client")).toBe(0);
+    await db
+      .update(mcpOauthStateTable)
+      .set({ expiresAt: new Date(0) })
+      .where(eq(mcpOauthStateTable.kind, "rate"));
+    expect((await register()).status).toBe(200);
+    expect(await total("rate")).toBe(1);
+    expect(await total("client")).toBe(1);
   });
 
   it("allows retrying consent after capacity recovers without issuing multiple codes", async () => {
@@ -199,7 +197,7 @@ describe("MCP OAuth HTTP resource bounds", () => {
       code_verifier: "x",
       redirect_uri: redirectUri,
     },
-  ])("returns400 for malformed token inputs: %j", async (input) => {
+  ])("returns 400 for malformed token inputs: %j", async (input) => {
     expect((await post("/mcp/token", input)).status).toBe(400);
   });
 });

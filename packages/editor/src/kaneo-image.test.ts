@@ -34,155 +34,57 @@ afterEach(() => {
 });
 
 describe("KaneoImage", () => {
-  it("keeps an unresized image as plain markdown", () => {
+  it("round-trips an unresized image with brackets and parentheses as Markdown", () => {
     const instance = createEditor();
-    setImage(instance, { alt: "Diagram" });
+    const src = "https://kaneo.app/diagram(1).png";
+    const alt = "report].png";
+    setImage(instance, { src, alt });
 
     const markdown = instance.getMarkdown();
-
-    expect(markdown).toContain(`![Diagram](${SRC})`);
-    expect(markdown).not.toContain("<img");
-  });
-
-  it("serializes a resized image as html so the width survives", () => {
-    const instance = createEditor();
-    setImage(instance, { alt: "Diagram", width: 640 });
-
-    const markdown = instance.getMarkdown();
-
-    expect(markdown).toContain("<img");
-    expect(markdown).toContain(`src="${SRC}"`);
-    expect(markdown).toContain('width="640"');
-  });
-
-  it("restores the width when a resized image round-trips through markdown", () => {
-    const instance = createEditor();
-    setImage(instance, { alt: "Diagram", width: 640 });
-
-    // Reload from the serialized markdown, exactly like the task view does.
-    instance.commands.setContent(instance.getMarkdown(), {
-      contentType: "markdown",
+    expect(markdown).toContain(`![report\\].png](${src})`);
+    instance.commands.setContent(markdown, { contentType: "markdown" });
+    expect(instance.getJSON().content?.[0]).toMatchObject({
+      type: "image",
+      attrs: { src, alt },
     });
-
-    const image = instance.getJSON().content?.[0];
-
-    expect(image?.attrs?.src).toBe(SRC);
-    expect(image?.attrs?.width).toBe(640);
   });
 
-  it("escapes html-unsafe values when serializing a resized image", () => {
+  it("escapes unsafe alt text and restores the resized image from Markdown", () => {
     const instance = createEditor();
     setImage(instance, { alt: '"><script>alert(1)</script>', width: 320 });
 
     const markdown = instance.getMarkdown();
-
     expect(markdown).not.toContain("<script>");
     expect(markdown).toContain("&quot;&gt;&lt;script&gt;");
-  });
-
-  it("reads a width back off plain html", () => {
-    const instance = createEditor();
-    instance.commands.setContent(
-      `<img src="${SRC}" alt="Diagram" width="240">`,
-    );
-
-    expect(instance.getJSON().content?.[0]?.attrs?.width).toBe(240);
-  });
-
-  it("reads a pixel width off an inline style", () => {
-    const instance = createEditor();
-    instance.commands.setContent(`<img src="${SRC}" style="width: 320px">`);
-
-    expect(instance.getJSON().content?.[0]?.attrs?.width).toBe(320);
-  });
-
-  it("ignores a percentage width, which is not a pixel count", () => {
-    const instance = createEditor();
-    instance.commands.setContent(`<img src="${SRC}" style="width: 50%">`);
-
-    expect(instance.getJSON().content?.[0]?.attrs?.width).toBeNull();
-  });
-
-  it("ignores a non-positive width", () => {
-    const instance = createEditor();
-    instance.commands.setContent(`<img src="${SRC}" alt="Diagram" width="0">`);
-
-    expect(instance.getJSON().content?.[0]?.attrs?.width).toBeNull();
-  });
-
-  it.each(["9".repeat(400), "9007199254740993"])(
-    "ignores an overflowing or imprecise HTML width: %s",
-    (width) => {
-      const instance = createEditor();
-      instance.commands.setContent(`<img src="${SRC}" width="${width}">`);
-      expect(instance.getJSON().content?.[0]?.attrs?.width).toBeNull();
-    },
-  );
-
-  it.each([Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1])(
-    "does not serialize an invalid numeric width: %s",
-    (width) => {
-      const instance = createEditor();
-      setImage(instance, { alt: "Diagram", width });
-      expect(instance.getMarkdown()).toContain(`![Diagram](${SRC})`);
-    },
-  );
-
-  it("ignores a percentage in the width attribute", () => {
-    const instance = createEditor();
-    instance.commands.setContent(`<img src="${SRC}" width="50%">`);
-
-    expect(instance.getJSON().content?.[0]?.attrs?.width).toBeNull();
-  });
-
-  it("accepts an explicit px suffix on the width attribute", () => {
-    const instance = createEditor();
-    instance.commands.setContent(`<img src="${SRC}" width="320px">`);
-
-    expect(instance.getJSON().content?.[0]?.attrs?.width).toBe(320);
-  });
-
-  it("ignores a width attribute in a unit that is not pixels", () => {
-    const instance = createEditor();
-    instance.commands.setContent(`<img src="${SRC}" width="20em">`);
-
-    expect(instance.getJSON().content?.[0]?.attrs?.width).toBeNull();
-  });
-
-  it("falls back to the inline style when the width attribute is unusable", () => {
-    const instance = createEditor();
-    instance.commands.setContent(
-      `<img src="${SRC}" width="50%" style="width: 320px">`,
-    );
-
-    expect(instance.getJSON().content?.[0]?.attrs?.width).toBe(320);
-  });
-
-  it("escapes brackets in the alt text of an unresized image", () => {
-    const instance = createEditor();
-    setImage(instance, { alt: "report].png" });
-
-    const markdown = instance.getMarkdown();
     instance.commands.setContent(markdown, { contentType: "markdown" });
-
-    const image = instance.getJSON().content?.[0];
-
-    expect(image?.type).toBe("image");
-    expect(image?.attrs?.src).toBe(SRC);
-    expect(image?.attrs?.alt).toBe("report].png");
-  });
-
-  it("keeps a parenthesised src parseable for an unresized image", () => {
-    const instance = createEditor();
-    const parenSrc = "https://kaneo.app/diagram(1).png";
-    instance.commands.setContent({
-      type: "doc",
-      content: [{ type: "image", attrs: { src: parenSrc, alt: "Diagram" } }],
+    expect(instance.getJSON().content?.[0]?.attrs).toMatchObject({
+      src: SRC,
+      width: 320,
     });
+  });
 
-    const markdown = instance.getMarkdown();
-    instance.commands.setContent(markdown, { contentType: "markdown" });
+  it.each([
+    ['width="50%" style="width: 320px"', 320],
+    ['style="width: 50%"', null],
+    ['width="9007199254740993"', null],
+    ['width="0"', null],
+  ])("reads only pixel widths from %s", (attrs, expected) => {
+    const instance = createEditor();
+    instance.commands.setContent(`<img src="${SRC}" ${attrs}>`);
+    expect(instance.getJSON().content?.[0]?.attrs?.width).toBe(expected);
+  });
 
-    expect(instance.getJSON().content?.[0]?.attrs?.src).toBe(parenSrc);
+  it("ignores an overflowing HTML width", () => {
+    const instance = createEditor();
+    instance.commands.setContent(
+      `<img src="${SRC}" width="${"9".repeat(400)}">`,
+    );
+    expect(instance.getJSON().content?.[0]?.attrs?.width).toBeNull();
+  });
+
+  it("falls back to plain Markdown for an unsafe numeric width", () => {
+    const instance = createEditor();
+    setImage(instance, { alt: "Diagram", width: Number.MAX_SAFE_INTEGER + 1 });
+    expect(instance.getMarkdown()).toContain(`![Diagram](${SRC})`);
   });
 });

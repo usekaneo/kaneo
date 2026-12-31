@@ -16,20 +16,23 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
 import { readErrorBody } from "./helpers/error-body";
+
+const oversized = { ContentLength: 65, ContentType: "image/png" };
 
 async function fixture() {
   const member = await createWorkspaceMember();
   const { project } = await createProjectFixture({
     workspaceId: member.workspace.id,
   });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({ title: "Upload task", projectId: project.id })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    title: "Upload task",
+    projectId: project.id,
+  });
   mockAuthenticatedSession(member.user);
   const { app } = createApp();
   const body = {
@@ -89,8 +92,10 @@ describe("asset finalization proof", () => {
       code: "BAD_REQUEST",
     });
     expect(await db.select().from(schema.assetTable)).toHaveLength(0);
-    expect(send).toHaveBeenCalledOnce();
-    expect(send.mock.calls[0][0]).toBeInstanceOf(HeadObjectCommand);
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      expect.any(HeadObjectCommand),
+      expect.objectContaining({ abortSignal: expect.any(AbortSignal) }),
+    );
   });
 
   it.each([
@@ -103,7 +108,7 @@ describe("asset finalization proof", () => {
     async (metadata) => {
       const send = vi
         .spyOn(S3Client.prototype, "send")
-        .mockResolvedValue(metadata);
+        .mockImplementation(async () => metadata);
       const { finalize } = await fixture();
       const response = await finalize();
       expect(response.status).toBe(400);
@@ -115,16 +120,16 @@ describe("asset finalization proof", () => {
   it("removes an oversized object left by an old upload URL without creating an asset", async () => {
     const send = vi
       .spyOn(S3Client.prototype, "send")
-      .mockResolvedValueOnce({ ContentLength: 65, ContentType: "image/png" })
-      .mockResolvedValueOnce({});
+      .mockImplementationOnce(async () => oversized)
+      .mockImplementationOnce(async () => ({}));
     const { key, finalize } = await fixture();
     const response = await finalize();
     expect(response.status).toBe(400);
     expect(send).toHaveBeenCalledTimes(2);
-    expect(send.mock.calls[1][0]).toBeInstanceOf(DeleteObjectCommand);
-    expect(send.mock.calls[1][0].input).toMatchObject({
-      Key: key,
-      Bucket: "local-test-bucket",
+    const deleted = send.mock.lastCall?.[0];
+    expect(deleted).toBeInstanceOf(DeleteObjectCommand);
+    expect(deleted).toMatchObject({
+      input: { Key: key, Bucket: "local-test-bucket" },
     });
     expect(await db.select().from(schema.assetTable)).toHaveLength(0);
   });
@@ -134,10 +139,7 @@ describe("asset finalization proof", () => {
     async (stage) => {
       const send = vi.spyOn(S3Client.prototype, "send");
       if (stage === "delete")
-        send.mockResolvedValueOnce({
-          ContentLength: 65,
-          ContentType: "image/png",
-        });
+        send.mockImplementationOnce(async () => oversized);
       send.mockRejectedValueOnce(
         new Error("https://storage.example.test/?credential=secret"),
       );
@@ -157,13 +159,14 @@ describe("asset finalization proof", () => {
       .spyOn(S3Client.prototype, "send")
       .mockRejectedValue(new Error("must not run"));
     const { finalize } = await fixture();
-    expect(
-      (
-        await finalize({
-          key: "workspace/foreign/project/foreign/task/foreign/descriptions/x.png",
-        })
-      ).status,
-    ).toBe(400);
+    const response = await finalize({
+      key: "workspace/foreign/project/foreign/task/foreign/descriptions/x.png",
+    });
+    expect(response.status).toBe(400);
+    expect(await readErrorBody(response)).toMatchObject({
+      message: "Image upload key does not match the task context.",
+      code: "BAD_REQUEST",
+    });
     expect(send).not.toHaveBeenCalled();
     expect(await db.select().from(schema.assetTable)).toHaveLength(0);
   });
@@ -171,14 +174,22 @@ describe("asset finalization proof", () => {
   it("persists verified metadata and preserves an existing record on failed refinalization", async () => {
     const send = vi
       .spyOn(S3Client.prototype, "send")
-      .mockResolvedValue({ ContentLength: 12, ContentType: "image/png" });
+      .mockImplementation(async () => ({
+        ContentLength: 12,
+        ContentType: "image/png",
+      }));
+    vi.stubEnv("KANEO_API_URL", "https://proxy.kaneo.internal");
     const { key, finalize } = await fixture();
     const first = await finalize();
     expect(first.status).toBe(200);
     const second = await finalize();
     expect(second.status).toBe(200);
-    expect(await second.json()).toEqual(await first.json());
+    const payload = await first.json();
+    expect(await second.json()).toEqual(payload);
     const [asset] = await db.select().from(schema.assetTable);
+    expect(payload.url).toBe(
+      `https://proxy.kaneo.internal/api/asset/${asset?.id}`,
+    );
     expect(asset).toMatchObject({
       objectKey: key,
       size: 12,

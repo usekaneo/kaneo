@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
 import { useState, useSyncExternalStore } from "react";
+import { isSecureServerUrl } from "./secure-server-url";
 
 export type CredentialType = "bearer" | "apiKey";
 
@@ -13,7 +14,7 @@ export type Session = {
   userEmail: string;
 };
 
-export type AppPreferences = {
+type AppPreferences = {
   lastWorkspaceId: string | null;
   lastServerUrl: string | null;
   recentServers: string[];
@@ -22,13 +23,6 @@ export type AppPreferences = {
 
 const SESSION_KEY = "kaneo.session";
 const PREFS_KEY = "kaneo.prefs";
-
-/** The token lives in the Keychain/Keystore. */
-const secure = {
-  get: (key: string) => SecureStore.getItemAsync(key),
-  set: (key: string, value: string) => SecureStore.setItemAsync(key, value),
-  remove: (key: string) => SecureStore.deleteItemAsync(key),
-};
 
 const defaultPrefs: AppPreferences = {
   lastWorkspaceId: null,
@@ -54,11 +48,10 @@ function subscribe(listener: () => void) {
 
 export const sessionStore = {
   get: () => state,
-  subscribe,
 
   async hydrate() {
     const [rawSession, rawPrefs] = await Promise.all([
-      secure.get(SESSION_KEY),
+      SecureStore.getItemAsync(SESSION_KEY),
       AsyncStorage.getItem(PREFS_KEY),
     ]);
     let session: Session | null = null;
@@ -78,11 +71,16 @@ export const sessionStore = {
     } catch {
       prefs = defaultPrefs;
     }
+    if (session && !isSecureServerUrl(session.serverUrl)) {
+      session = null;
+      prefs = { ...prefs, lastWorkspaceId: null };
+      await SecureStore.deleteItemAsync(SESSION_KEY).catch(() => {});
+    }
     set({ ready: true, session, prefs });
   },
 
   async save(session: Session) {
-    await secure.set(SESSION_KEY, JSON.stringify(session));
+    await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session));
     const recent = [
       session.serverUrl,
       ...state.prefs.recentServers.filter((s) => s !== session.serverUrl),
@@ -100,7 +98,7 @@ export const sessionStore = {
   },
 
   async clear() {
-    await secure.remove(SESSION_KEY);
+    await SecureStore.deleteItemAsync(SESSION_KEY);
     await this.updatePrefs({ lastWorkspaceId: null });
     set({ session: null });
   },

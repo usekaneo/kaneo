@@ -34,7 +34,7 @@ const createExternalLinkRoute = createRoute({
   description:
     'Add a resource link to a task. Pass `resourceType: "pull_request"` with `metadata` to show the link as a pull request with its status.',
   middleware: [
-    workspaceAccess.fromTaskId("taskId"),
+    workspaceAccess.fromTask("taskId"),
     requireWorkspacePermission({ task: ["update"] }),
   ] as const,
   request: {
@@ -69,7 +69,7 @@ const updateExternalLinkRoute = createRoute({
   description:
     "Change the title of a manually added link, or the status of a manually added pull request link. Integration-managed links cannot be changed through this endpoint.",
   middleware: [
-    workspaceAccess.fromTaskId("taskId"),
+    workspaceAccess.fromTask("taskId"),
     requireWorkspacePermission({ task: ["update"] }),
   ] as const,
   request: {
@@ -97,7 +97,7 @@ const deleteExternalLinkRoute = createRoute({
   description:
     "Remove a manually added link from a task. Integration-managed links cannot be removed through this endpoint.",
   middleware: [
-    workspaceAccess.fromTaskId("taskId"),
+    workspaceAccess.fromTask("taskId"),
     requireWorkspacePermission({ task: ["update"] }),
   ] as const,
   request: { params: deleteExternalLinkParam },
@@ -119,7 +119,7 @@ const getExternalLinksByTaskRoute = createRoute({
   description:
     "Get manually added resource links and links from connected integrations, such as GitHub or Gitea issues.",
   middleware: [
-    workspaceAccess.fromTaskId("taskId"),
+    workspaceAccess.fromTask("taskId"),
     requireWorkspacePermission({ task: ["read"] }),
   ] as const,
   request: { params: taskIdParam },

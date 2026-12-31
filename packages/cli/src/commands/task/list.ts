@@ -22,11 +22,12 @@ import {
   toTaskSort,
 } from "../../tasks/list-query.js";
 import { loadBoard } from "../../tasks/load-board.js";
+import { PRIORITIES } from "../../tasks/priority.js";
 import { renderTaskList } from "../../tasks/render-task-list.js";
 import { toTaskJson } from "../../tasks/task-json.js";
 import { ApiLayer } from "../api-layer.js";
-
-const PRIORITIES = ["no-priority", "low", "medium", "high", "urgent"] as const;
+import { checkLimit } from "../check-limit.js";
+import { projectFlag } from "../project-flag.js";
 
 const dueFlag = (
   input: Option.Option<string>,
@@ -38,7 +39,7 @@ const dueFlag = (
     onSome: (value) => Effect.fromResult(dueBound(value, now, edge)),
   });
 
-export const runTaskList = Effect.fn("command.task.list")(function* (options: {
+const runTaskList = Effect.fn("command.task.list")(function* (options: {
   readonly project: Option.Option<string>;
   readonly status: Option.Option<string>;
   readonly priority: Option.Option<string>;
@@ -53,6 +54,7 @@ export const runTaskList = Effect.fn("command.task.list")(function* (options: {
   readonly all: boolean;
   readonly limit: number;
 }) {
+  yield* checkLimit(options.limit);
   const session = yield* Session;
   if (options.mine && Option.isSome(options.assignee)) {
     return yield* new InvalidArgument({
@@ -132,11 +134,7 @@ export const runTaskList = Effect.fn("command.task.list")(function* (options: {
 export const taskList = Command.make(
   "list",
   {
-    project: Flag.String("project").pipe(
-      Flag.withAlias("p"),
-      Flag.withDescription("Project key or id, for example KAN"),
-      Flag.optional,
-    ),
+    project: projectFlag,
     status: Flag.String("status").pipe(
       Flag.withAlias("s"),
       Flag.withDescription(
@@ -202,7 +200,7 @@ export const taskList = Command.make(
       Flag.withDefault(50),
     ),
   },
-  (options) => runTaskList(options),
+  runTaskList,
 ).pipe(
   Command.withDescription("List tasks in a project, grouped by column"),
   Command.provide(ApiLayer),

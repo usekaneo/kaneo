@@ -9,7 +9,8 @@ import { Input } from "@/components/ui/input";
 import { getColumnIcon } from "@/lib/column";
 import { getPriorityIcon } from "@/lib/priority";
 import messages from "../../../../../i18n/en-US.json";
-import type { PreviewTaskDetails, TaskWithExtras } from "./mock-data";
+import type Task from "@/types/task";
+import type { PreviewTaskDetails } from "./mock-data";
 
 // An embedded, non-modal version of the app's task sheet, confined to the preview.
 export function PreviewTaskDetailsPanel({
@@ -20,7 +21,7 @@ export function PreviewTaskDetailsPanel({
   onChange,
   onClose,
 }: {
-  task: TaskWithExtras;
+  task: Task;
   projectSlug: string;
   statusName: string;
   details?: PreviewTaskDetails;
@@ -129,7 +130,7 @@ export function PreviewTaskDetailsPanel({
               </label>
             </div>
           ))}
-          <PublicTaskLabels labels={task.labels ?? []} />
+          <PublicTaskLabels labels={task.labels} />
         </div>
         {!!details?.fields.length && (
           <details

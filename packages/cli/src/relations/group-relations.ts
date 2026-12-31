@@ -37,7 +37,7 @@ export type TaskContext = {
   readonly webUrl: string;
 };
 
-export function relatedTaskJson(
+function relatedTaskJson(
   task: RelatedTask,
   context: TaskContext,
 ): RelatedTaskJson {

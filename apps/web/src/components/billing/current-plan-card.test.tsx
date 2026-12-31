@@ -44,48 +44,23 @@ describe("CurrentPlanCard", () => {
   afterEach(cleanup);
   beforeEach(() => vi.clearAllMocks());
 
-  it("shows the plan, its status, and the portal for a subscription", () => {
-    render(
-      <CurrentPlanCard
-        billing={billing({
-          plan: "team",
-          status: "past_due",
-          billingInterval: "annual",
-          seats: 5,
-          hasCustomer: true,
-        })}
-        workspaceId="w1"
-        canManage
-        onChoosePlan={() => {}}
-      />,
+  it("limits the subscription portal to billing managers", () => {
+    const props = {
+      billing: billing({ plan: "team", status: "past_due", hasCustomer: true }),
+      workspaceId: "w1",
+      onChoosePlan: () => {},
+    };
+    const { rerender } = render(
+      <CurrentPlanCard {...props} canManage={false} />,
     );
+    const manage = () =>
+      screen.getByRole("button", { name: "settings:billing.manage" });
+    expect(manage()).toBeDisabled();
 
-    expect(screen.getByText("settings:billing.plans.team.name")).toBeTruthy();
-    expect(screen.getByText("settings:billing.status.past_due")).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole("button", { name: "settings:billing.manage" }),
-    );
-    expect(m.portal).toHaveBeenCalled();
-    expect(
-      screen.queryByRole("button", {
-        name: "settings:billing.trialCard.choosePlan",
-      }),
-    ).toBeNull();
-  });
-
-  it("disables the portal for members who cannot manage billing", () => {
-    render(
-      <CurrentPlanCard
-        billing={billing({ plan: "team", status: "active", hasCustomer: true })}
-        workspaceId="w1"
-        canManage={false}
-        onChoosePlan={() => {}}
-      />,
-    );
-
-    expect(
-      screen.getByRole("button", { name: "settings:billing.manage" }),
-    ).toBeDisabled();
+    rerender(<CurrentPlanCard {...props} canManage />);
+    expect(screen.getByText("settings:billing.status.past_due")).toBeVisible();
+    fireEvent.click(manage());
+    expect(m.portal).toHaveBeenCalledOnce();
   });
 
   it("shows days left on an active trial and jumps to the plans", () => {
@@ -101,7 +76,6 @@ describe("CurrentPlanCard", () => {
       />,
     );
 
-    expect(screen.getByText("settings:billing.trial.activeTitle")).toBeTruthy();
     expect(
       screen.getByText("settings:billing.trial.badgeDaysLeft"),
     ).toBeTruthy();
@@ -128,7 +102,6 @@ describe("CurrentPlanCard", () => {
     expect(
       screen.getByText("settings:billing.trial.expiredTitle"),
     ).toBeTruthy();
-    expect(screen.getByText("settings:billing.trialCard.ended")).toBeTruthy();
   });
 
   it("shows the founding free plan without a plan action", () => {

@@ -1,10 +1,10 @@
-import { toIsoDate } from "../markdown.js";
+import { byCreatedAt, toIsoDate } from "../dates.js";
 import type { ImportedComment } from "../types.js";
 import type { JiraComment } from "./api-types.js";
 import type { HtmlToMarkdown } from "./html.js";
 import { toPerson } from "./people.js";
 
-export const FALLBACK_AUTHOR = "Jira user";
+const FALLBACK_AUTHOR = "Jira user";
 
 export function mapComments(
   comments: JiraComment[],
@@ -25,7 +25,7 @@ export function mapComments(
       ...(createdAt ? { createdAt } : {}),
     });
   }
-  return mapped.sort((a, b) => timestamp(a.createdAt) - timestamp(b.createdAt));
+  return mapped.sort(byCreatedAt);
 }
 
 function commentBody(comment: JiraComment, toMarkdown: HtmlToMarkdown): string {
@@ -33,9 +33,4 @@ function commentBody(comment: JiraComment, toMarkdown: HtmlToMarkdown): string {
     return toMarkdown(comment.renderedBody);
   }
   return typeof comment.body === "string" ? comment.body.trim() : "";
-}
-
-function timestamp(value: string | undefined): number {
-  const parsed = value ? Date.parse(value) : Number.NaN;
-  return Number.isNaN(parsed) ? 0 : parsed;
 }

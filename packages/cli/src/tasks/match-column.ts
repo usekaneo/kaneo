@@ -4,18 +4,18 @@ export type ColumnRef = {
   readonly name: string;
 };
 
-const ALIASES: Readonly<Record<string, ReadonlyArray<string>>> = {
-  doing: ["inprogress"],
-  started: ["inprogress"],
-  wip: ["inprogress"],
-  progress: ["inprogress"],
-  review: ["inreview"],
-  reviewing: ["inreview"],
-  complete: ["done"],
-  completed: ["done"],
-  finished: ["done"],
-  closed: ["done"],
-};
+const ALIASES = new Map([
+  ["doing", "inprogress"],
+  ["started", "inprogress"],
+  ["wip", "inprogress"],
+  ["progress", "inprogress"],
+  ["review", "inreview"],
+  ["reviewing", "inreview"],
+  ["complete", "done"],
+  ["completed", "done"],
+  ["finished", "done"],
+  ["closed", "done"],
+]);
 
 function lower(value: string): string {
   return value.normalize("NFKC").trim().toLowerCase();
@@ -38,20 +38,17 @@ export function matchColumn<C extends ColumnRef>(
   const key = compact(reference);
   if (key === "") return undefined;
   const compactOf = (column: C) => [compact(column.slug), compact(column.name)];
-  const exact =
-    columns.find((column) => column.id === trimmed) ??
-    columns.find((column) => lower(column.slug) === wanted) ??
-    only(columns.filter((column) => lower(column.name) === wanted));
-  if (exact) return exact;
+  const byId = columns.find((column) => column.id === trimmed);
+  if (byId) return byId;
+  const bySlug = columns.filter((column) => lower(column.slug) === wanted);
+  if (bySlug.length) return only(bySlug);
+  const byName = columns.filter((column) => lower(column.name) === wanted);
+  if (byName.length) return only(byName);
   const loose = only(
     columns.filter((column) => compactOf(column).includes(key)),
   );
   if (loose) return loose;
-  const targets = ALIASES[key];
-  if (!targets) return undefined;
-  return only(
-    columns.filter((column) =>
-      compactOf(column).some((form) => targets.includes(form)),
-    ),
-  );
+  const target = ALIASES.get(key);
+  if (!target) return undefined;
+  return only(columns.filter((column) => compactOf(column).includes(target)));
 }

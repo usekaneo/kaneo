@@ -10,9 +10,8 @@ import {
 } from "node:fs/promises";
 import { createServer } from "node:net";
 import path from "node:path";
-import pixelmatch from "pixelmatch";
+import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "playwright";
-import { PNG } from "pngjs";
 import { auditAccessibility } from "./accessibility.mjs";
 import {
   command,
@@ -26,7 +25,7 @@ import {
 } from "./core.mjs";
 import { installFixtures } from "./fixtures.mjs";
 import { captureFrame, targetLocator } from "./framing.mjs";
-import { readScreenshot } from "./images.mjs";
+import { compareScreenshots, readScreenshot } from "./images.mjs";
 import { ATTRIBUTION } from "./publish.mjs";
 import {
   checkSupportedSurface,
@@ -34,7 +33,6 @@ import {
   timeTrackingPlan,
 } from "./scenarios.mjs";
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const exists = (p) =>
   access(p).then(
     () => true,
@@ -53,7 +51,7 @@ async function port() {
   });
 }
 
-export async function fetchRevisions(pr, log, signal) {
+async function fetchRevisions(pr, log, signal) {
   log("prepare", "Fetching the PR and its base revision");
   await command(
     "git",
@@ -74,13 +72,16 @@ export async function fetchRevisions(pr, log, signal) {
   return { before: base, after: pr.headRefOid };
 }
 
-export async function prepare(pr, log, signal) {
+async function prepare(pr, log, signal) {
   const revisions = await fetchRevisions(pr, log, signal);
   const snapshots = {};
-  for (const [side, sha] of [
-    ["before", revisions.before],
-    ["after", pr.headRefOid],
-  ]) {
+  const env = {
+    PATH: process.env.PATH,
+    HOME: process.env.HOME,
+    TMPDIR: process.env.TMPDIR || "/tmp",
+    CI: "true",
+  };
+  for (const [side, sha] of Object.entries(revisions)) {
     signal.throwIfAborted();
     const dir = path.join(DATA, "snapshots", sha);
     await mkdir(path.dirname(dir), { recursive: true });
@@ -123,17 +124,7 @@ export async function prepare(pr, log, signal) {
           "--filter",
           "@kaneo/web...",
         ],
-        {
-          cwd: dir,
-          signal,
-          timeout: 240_000,
-          env: {
-            PATH: process.env.PATH,
-            HOME: process.env.HOME,
-            TMPDIR: process.env.TMPDIR || "/tmp",
-            CI: "true",
-          },
-        },
+        { cwd: dir, signal, timeout: 240_000, env },
       );
       await writeFile(path.join(dir, ".ui-review-deps-ready"), sha);
     }
@@ -146,28 +137,23 @@ export async function prepare(pr, log, signal) {
       await command("pnpm", ["--filter", `@kaneo/${name}`, "exec", "tsc"], {
         cwd: dir,
         signal,
-        env: {
-          PATH: process.env.PATH,
-          HOME: process.env.HOME,
-          TMPDIR: process.env.TMPDIR || "/tmp",
-          CI: "true",
-        },
+        env,
       });
     }
-    snapshots[side] = { sha, dir };
+    snapshots[side] = dir;
   }
   return snapshots;
 }
 
-export async function launchApp(snapshot, signal) {
+async function launchApp(dir, signal) {
   const p = await port();
   const origin = `http://127.0.0.1:${p}`;
-  const vp = path.join(snapshot.dir, "apps/web/node_modules/vite-plus/bin/vp");
+  const vp = path.join(dir, "apps/web/node_modules/vite-plus/bin/vp");
   const usesVitePlus = await exists(vp);
   // Base snapshots can predate the Vite+ migration.
   const bin = usesVitePlus
     ? vp
-    : path.join(snapshot.dir, "apps/web/node_modules/vite/bin/vite.js");
+    : path.join(dir, "apps/web/node_modules/vite/bin/vite.js");
   // Only the process essentials are inherited; provider/GitHub credentials stay out of PR processes.
   const env = {
     PATH: process.env.PATH,
@@ -190,7 +176,7 @@ export async function launchApp(snapshot, signal) {
       "--strictPort",
     ],
     {
-      cwd: path.join(snapshot.dir, "apps/web"),
+      cwd: path.join(dir, "apps/web"),
       env,
       stdio: ["ignore", "pipe", "pipe"],
       detached: true,
@@ -244,7 +230,7 @@ async function settle(page) {
   await page.waitForTimeout(500);
 }
 
-export async function capture(
+async function capture(
   browser,
   origin,
   scenario,
@@ -390,25 +376,7 @@ export async function capture(
   }
 }
 
-export async function compare(before, after, output) {
-  const a = await readScreenshot(before);
-  const b = await readScreenshot(after);
-  if (a.width !== b.width || a.height !== b.height)
-    throw new Error("Screenshot dimensions do not match.");
-  const diff = new PNG({ width: a.width, height: a.height });
-  const pixels = pixelmatch(a.data, b.data, diff.data, a.width, a.height, {
-    threshold: 0.15,
-    diffColor: [227, 80, 46],
-    alpha: 0.35,
-  });
-  await writeFile(output, PNG.sync.write(diff));
-  return {
-    pixels,
-    percent: +((100 * pixels) / (a.width * a.height)).toFixed(2),
-  };
-}
-
-async function planningContext(pr, snapshots, signal) {
+async function planningContext(pr, revisions, signal) {
   const files = pr.files
     .map((f) => f.path)
     .filter(
@@ -419,8 +387,8 @@ async function planningContext(pr, snapshots, signal) {
     "git",
     [
       "diff",
-      snapshots.before.sha,
-      snapshots.after.sha,
+      revisions.before,
+      revisions.after,
       "--",
       ...files,
       "i18n/en-US.json",
@@ -434,7 +402,7 @@ async function planningContext(pr, snapshots, signal) {
         file +
           "\n" +
           (
-            await command("git", ["show", `${snapshots.after.sha}:${file}`], {
+            await command("git", ["show", `${revisions.after}:${file}`], {
               signal,
             })
           ).slice(0, 10_000),
@@ -453,14 +421,7 @@ export async function planRun(run, token, signal, log) {
     );
   checkSupportedSurface(run.pr.files);
   const revisions = await fetchRevisions(run.pr, log, signal);
-  const snapshots = {
-    before: { sha: revisions.before },
-    after: { sha: revisions.after },
-  };
-  run.revisions = {
-    before: snapshots.before.sha,
-    after: snapshots.after.sha,
-  };
+  run.revisions = revisions;
   run.limitations = [
     "Synthetic account, project, task, and time-entry data; backend behavior is not tested.",
     "Each revision uses its locked dependencies with install scripts disabled.",
@@ -497,8 +458,8 @@ export async function planRun(run, token, signal, log) {
     log("plan", "Using fixture-backed time-tracking scenarios");
     return;
   }
-  const context = await planningContext(run.pr, snapshots, signal);
   if (run.mode === "ai") {
+    const context = await planningContext(run.pr, revisions, signal);
     log(
       "plan",
       "AI is reading the diff and choosing up to three browser scenarios",
@@ -522,7 +483,7 @@ export async function planRun(run, token, signal, log) {
   } else run.plan = samplePlan();
 }
 
-export async function captureRun(run, signal, log, folder, update = () => {}) {
+export async function captureRun(run, signal, log, folder, update) {
   const snapshots = await prepare(
     {
       ...run.pr,
@@ -566,7 +527,7 @@ export async function captureRun(run, signal, log, folder, update = () => {}) {
         if (run.fixtureProfile === "custom-fields") {
           const source = await readFile(
             path.join(
-              snapshots[side].dir,
+              snapshots[side],
               "apps/web/src/components/task/task-details-content.tsx",
             ),
             "utf8",
@@ -591,10 +552,14 @@ export async function captureRun(run, signal, log, folder, update = () => {}) {
         );
         item[side].image = `${i}-${side}.png`;
       }
-      item.difference = await compare(files.before, files.after, files.diff);
+      item.difference = await compareScreenshots(
+        await readScreenshot(files.before),
+        await readScreenshot(files.after),
+        files.diff,
+      );
       item.diff = `${i}-diff.png`;
       item.status = item.before.ok && item.after.ok ? "captured" : "incomplete";
-      update();
+      update?.();
     }
   } finally {
     if (browser) await browser.close().catch(() => {});
@@ -685,7 +650,7 @@ export async function executeRun(run, token, signal, update) {
   }
 }
 
-export function markdownReport(run) {
+function markdownReport(run) {
   const lines = [
     `# UI review · PR #${run.prNumber}`,
     "",

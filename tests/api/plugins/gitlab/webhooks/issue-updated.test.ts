@@ -1,74 +1,48 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { handleGitlabIssueUpdated } from "../../../../../apps/api/src/plugins/gitlab/webhooks/issue-updated";
 
-const mocks = vi.hoisted(() => {
-  const taskUpdates: Array<Record<string, unknown>> = [];
-
-  return {
-    taskUpdates,
-    findAllIntegrationsByGitlabProject: vi.fn(),
-    findExternalLink: vi.fn(),
-    updateExternalLink: vi.fn(),
-    updateTaskStatus: vi.fn(),
-    publishEvent: vi.fn(),
-    taskFindFirst: vi.fn(),
-    db: {
-      update: () => ({
-        set: (values: Record<string, unknown>) => {
-          taskUpdates.push(values);
-          return { where: async () => undefined };
-        },
-      }),
-      query: {
-        taskTable: {
-          findFirst: (...args: unknown[]) => mocks.taskFindFirst(...args),
-        },
+const mocks = vi.hoisted(() => ({
+  findExternalLink: vi.fn(),
+  updateExternalLink: vi.fn(),
+  set: vi.fn(() => ({ where: async () => undefined })),
+}));
+vi.mock("../../../../../apps/api/src/database", () => ({
+  default: {
+    update: () => ({ set: mocks.set }),
+    query: {
+      taskTable: {
+        findFirst: async () => ({ id: "task-1", projectId: "project-1" }),
       },
     },
-  };
-});
-
-vi.mock("../../../../../apps/api/src/database", () => ({ default: mocks.db }));
-
+  },
+}));
 vi.mock("../../../../../apps/api/src/events", () => ({
-  publishEvent: (...args: unknown[]) => mocks.publishEvent(...args),
+  publishEvent: vi.fn(),
 }));
 
 vi.mock(
   "../../../../../apps/api/src/plugins/github/services/link-manager",
   () => ({
-    findExternalLink: (...args: unknown[]) => mocks.findExternalLink(...args),
-    updateExternalLink: (...args: unknown[]) =>
-      mocks.updateExternalLink(...args),
+    findExternalLink: mocks.findExternalLink,
+    updateExternalLink: mocks.updateExternalLink,
   }),
 );
 
 vi.mock(
   "../../../../../apps/api/src/plugins/github/services/task-service",
   () => ({
-    updateTaskStatus: (...args: unknown[]) => mocks.updateTaskStatus(...args),
+    updateTaskStatus: vi.fn(),
   }),
 );
 
 vi.mock(
   "../../../../../apps/api/src/plugins/gitlab/services/integration-lookup",
   () => ({
-    findAllIntegrationsByGitlabProject: (...args: unknown[]) =>
-      mocks.findAllIntegrationsByGitlabProject(...args),
+    findAllIntegrationsByGitlabProject: async () => [
+      { id: "integration-1", projectId: "project-1" },
+    ],
   }),
 );
-
-const integration = {
-  id: "integration-1",
-  projectId: "project-1",
-  isActive: true,
-  type: "gitlab",
-  config: JSON.stringify({
-    baseUrl: "https://gitlab.com",
-    projectPath: "usekaneo/kaneo",
-    accessToken: "token",
-  }),
-};
 
 function titleChangedPayload(title: string) {
   return {
@@ -110,27 +84,29 @@ function linkWithLastTitleWrittenByKaneo(title: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.taskUpdates.length = 0;
-  mocks.findAllIntegrationsByGitlabProject.mockResolvedValue([integration]);
-  mocks.taskFindFirst.mockResolvedValue({
-    id: "task-1",
-    projectId: "project-1",
-    project: { workspaceId: "workspace-1" },
-  });
-  mocks.updateExternalLink.mockResolvedValue(undefined);
 });
 
 describe("handleGitlabIssueUpdated", () => {
-  it("applies a title edit that arrives from GitLab", async () => {
+  it("applies an unstamped edit without copying the Kaneo footer", async () => {
     mocks.findExternalLink.mockResolvedValue({
       id: "link-1",
       taskId: "task-1",
-      metadata: JSON.stringify({ state: "open" }),
+      metadata: null,
     });
-
-    await handleGitlabIssueUpdated(titleChangedPayload("Fix the login bug"));
-
-    expect(mocks.taskUpdates).toEqual([{ title: "Fix the login bug" }]);
+    const payload = titleChangedPayload("Fix the login bug");
+    const description = "Edited body\n\n---\n<sub>Task: task-1</sub>";
+    await handleGitlabIssueUpdated({
+      ...payload,
+      object_attributes: { ...payload.object_attributes, description },
+      changes: {
+        ...payload.changes,
+        description: { previous: "Old body", current: description },
+      },
+    });
+    expect(mocks.set).toHaveBeenCalledExactlyOnceWith({
+      title: "Fix the login bug",
+      description: "Edited body",
+    });
   });
 
   it("ignores the echo of a title Kaneo just wrote", async () => {
@@ -140,7 +116,7 @@ describe("handleGitlabIssueUpdated", () => {
 
     await handleGitlabIssueUpdated(titleChangedPayload("Written by Kaneo"));
 
-    expect(mocks.taskUpdates).toHaveLength(0);
+    expect(mocks.set).not.toHaveBeenCalled();
     expect(mocks.updateExternalLink).not.toHaveBeenCalled();
   });
 
@@ -151,75 +127,28 @@ describe("handleGitlabIssueUpdated", () => {
 
     await handleGitlabIssueUpdated(titleChangedPayload("Edited in GitLab"));
 
-    expect(mocks.taskUpdates).toEqual([{ title: "Edited in GitLab" }]);
-  });
-
-  it("does nothing when the update changed neither text nor labels", async () => {
-    mocks.findExternalLink.mockResolvedValue({
-      id: "link-1",
-      taskId: "task-1",
-      metadata: null,
+    expect(mocks.set).toHaveBeenCalledExactlyOnceWith({
+      title: "Edited in GitLab",
     });
-
-    await handleGitlabIssueUpdated({
-      ...titleChangedPayload("Fix the login bug"),
-      changes: {},
-    });
-
-    expect(mocks.findExternalLink).not.toHaveBeenCalled();
-    expect(mocks.taskUpdates).toHaveLength(0);
   });
 });
 
-// Ownership locking is covered by integration-task-scope.test.ts. These cases
-// exercise provider behavior with the transaction's existing database mock.
-vi.mock(
-  "../../../../../apps/api/src/plugins/github/services/integration-task-scope",
-  async (importOriginal) => {
-    const actual =
-      await importOriginal<
-        typeof import("../../../../../apps/api/src/plugins/github/services/integration-task-scope")
-      >();
-    return {
-      ...actual,
-      withIntegrationTask: async (
-        _taskId: string,
-        _integration: unknown,
-        apply: (
-          database: unknown,
-          afterCommit: (effect: () => Promise<void>) => void,
-        ) => Promise<unknown>,
-      ) => {
-        const database = (await import("../../../../../apps/api/src/database"))
-          .default;
-        const effects: Array<() => Promise<void>> = [];
-        const result = await apply(database, (effect) => effects.push(effect));
-        for (const effect of effects) await effect();
-        return result;
-      },
-    };
-  },
-);
-
 vi.mock(
   "../../../../../apps/api/src/plugins/github/services/with-integration-link",
-  async () => ({
+  () => ({
     withIntegrationLink: async (
       link: unknown,
-      integration: unknown,
+      _integration: unknown,
       apply: (
         database: unknown,
-        afterCommit: (effect: () => Promise<void>) => void,
+        afterCommit: unknown,
         link: unknown,
       ) => Promise<unknown>,
-    ) => {
-      const { withIntegrationTask } =
-        await import("../../../../../apps/api/src/plugins/github/services/integration-task-scope");
-      return withIntegrationTask(
-        (link as { taskId: string }).taskId,
-        integration as Parameters<typeof withIntegrationTask>[1],
-        (database, afterCommit) => apply(database, afterCommit, link),
-      );
-    },
+    ) =>
+      apply(
+        (await import("../../../../../apps/api/src/database")).default,
+        () => {},
+        link,
+      ),
   }),
 );

@@ -17,10 +17,10 @@ export default defineConfig({
         "effect",
         "@effect/platform-node",
         "@effect/platform-node-shared",
-        "@kaneo/mcp",
         "@gabrielbryk/jq-ts",
         "pngjs",
         "jpeg-js",
+        "semver",
       ],
     },
   },
@@ -29,7 +29,7 @@ export default defineConfig({
       compile: {
         command: "vp pack",
         dependsOn: [
-          { task: "build", from: ["dependencies", "devDependencies"] },
+          { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         cache: {
           input: [
@@ -47,16 +47,17 @@ export default defineConfig({
         },
       },
       "check:types": {
-        command: "tsc -p tsconfig.json",
+        command:
+          "tsc --noEmit --incremental --checkers 2 --tsBuildInfoFile .cache/typecheck.tsbuildinfo -p tsconfig.json",
         dependsOn: [
-          { task: "build", from: ["dependencies", "devDependencies"] },
+          { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         cache: false,
       },
       "test:run": {
         command: "vp test run --config vitest.config.ts",
         dependsOn: [
-          { task: "build", from: ["dependencies", "devDependencies"] },
+          { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         cache: false,
       },

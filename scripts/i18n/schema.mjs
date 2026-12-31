@@ -1,6 +1,7 @@
 import {
   loadLocales,
   PLURAL_CATEGORIES,
+  pluralBase,
   schemaPath,
   writeJson,
 } from "./shared.mjs";
@@ -23,16 +24,6 @@ const schema = {
 
 await writeJson(schemaPath, schema);
 console.log(`Wrote ${schemaPath}`);
-
-function pluralBase(key) {
-  for (const category of PLURAL_CATEGORIES) {
-    const suffix = `_${category}`;
-    if (key.endsWith(suffix)) {
-      return key.slice(0, -suffix.length);
-    }
-  }
-  return null;
-}
 
 function requiredKeys(value) {
   return Object.keys(value).filter((key) => {

@@ -2,12 +2,12 @@ import { randomBytes } from "node:crypto";
 import {
   type AccountPasswordPurpose,
   type EmailResult,
-  isSmtpConfigured,
   sendAccountPasswordEmail,
   sendEmailVerificationEmail,
 } from "@kaneo/email";
 import { createEmailVerificationToken } from "better-auth/api";
 import { auth } from "../../auth";
+import { isEmailConfigured } from "../../instance-email/is-email-configured";
 import { accountEmailSubject } from "./account-email-subjects";
 import type { AdminTargetUser } from "./find-admin-target-user";
 
@@ -36,7 +36,7 @@ export async function emailPasswordLink(
   user: Recipient,
   purpose: AccountPasswordPurpose,
 ): Promise<EmailResult> {
-  if (!isSmtpConfigured()) return notConfigured;
+  if (!(await isEmailConfigured())) return notConfigured;
   const context = await auth.$context;
   const seconds =
     purpose === "setup"
@@ -67,7 +67,7 @@ export async function emailPasswordLink(
 export async function emailVerificationLink(
   user: Recipient,
 ): Promise<EmailResult> {
-  if (!isSmtpConfigured()) return notConfigured;
+  if (!(await isEmailConfigured())) return notConfigured;
   const context = await auth.$context;
   const token = await createEmailVerificationToken(
     context.secret,

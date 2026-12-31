@@ -18,20 +18,30 @@ export function useUpdateTaskRecurrence() {
       updateTaskRecurrence(task.id, recurrence),
     // The picker edits the rule in place, so it shows each change right away.
     onMutate: async ({ task, recurrence }: Variables) => {
-      markBoardCacheChanged(queryClient, task.projectId, task.id);
+      const version = markBoardCacheChanged(
+        queryClient,
+        task.projectId,
+        task.id,
+      );
       const queryKey = ["task", task.id];
       await queryClient.cancelQueries({ queryKey });
-      const previous = queryClient.getQueryData(queryKey);
-      queryClient.setQueryData<Task>(queryKey, (current) =>
+      if (
+        getBoardCacheVersion(queryClient, task.projectId, task.id) !== version
+      )
+        return { version };
+      const previous = queryClient.getQueryData<Task>(queryKey)?.recurrence;
+      const optimistic = queryClient.setQueryData<Task>(queryKey, (current) =>
         current ? { ...current, recurrence } : current,
       );
-      return {
-        previous,
-        version: getBoardCacheVersion(queryClient, task.projectId, task.id),
-      };
+      return { previous, optimistic: optimistic?.recurrence, version };
     },
     onError: (_error, { task }, context) => {
-      queryClient.setQueryData(["task", task.id], context?.previous);
+      if (!context || !("optimistic" in context)) return;
+      queryClient.setQueryData<Task>(["task", task.id], (current) =>
+        current && current.recurrence === context.optimistic
+          ? { ...current, recurrence: context.previous }
+          : current,
+      );
     },
     onSuccess: (updated, { task }, context) => {
       updateBoardTaskCache(

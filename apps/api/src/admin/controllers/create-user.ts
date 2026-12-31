@@ -20,11 +20,7 @@ type CreateUserInput = {
   role?: string;
 };
 
-export type PasswordSetupEmail =
-  | "sent"
-  | "failed"
-  | "not_configured"
-  | "not_needed";
+type PasswordSetupEmail = "sent" | "failed" | "not_configured" | "not_needed";
 
 function emailTaken() {
   return new ApiError(409, {

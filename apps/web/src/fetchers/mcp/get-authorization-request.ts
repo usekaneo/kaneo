@@ -1,6 +1,6 @@
 import { getApiUrl } from "@/fetchers/get-api-url";
 
-export type McpAuthorizationRequest = {
+type McpAuthorizationRequest = {
   clientName: string;
   redirectUri: string;
 };

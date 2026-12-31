@@ -1,4 +1,4 @@
-export type ApiKeyExpiry =
+type ApiKeyExpiry =
   | { status: "never" }
   | { status: "active" | "expired"; date: Date };
 

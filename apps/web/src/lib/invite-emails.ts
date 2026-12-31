@@ -2,7 +2,7 @@ import { z } from "zod/v4";
 
 const emailSchema = z.email();
 
-export type ParsedInviteEmails =
+type ParsedInviteEmails =
   | { ok: true; emails: string[] }
   | { ok: false; invalidIndexes: number[] };
 

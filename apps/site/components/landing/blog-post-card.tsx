@@ -1,4 +1,4 @@
-import { formatBlogDateShort } from "@/lib/blog/format";
+import { formatDate } from "@/lib/format-date";
 import type { BlogPost } from "@/lib/blog/types";
 import { blogPath } from "@/lib/blog/types";
 import { BlogAvatar } from "./blog-byline";
@@ -26,7 +26,7 @@ export function BlogPostCard({
       href={blogPath(post.slug)}
       meta={[
         <time dateTime={post.date} key="date">
-          {formatBlogDateShort(post.date)}
+          {formatDate(post.date, "short")}
         </time>,
         post.category.name,
       ]}

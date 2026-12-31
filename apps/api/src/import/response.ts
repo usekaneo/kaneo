@@ -5,7 +5,7 @@ import {
   IMPORT_RUN_STATUSES,
 } from "./import-run-project";
 
-export const importSourceProjectSchema = z
+const importSourceProjectSchema = z
   .object({
     id: z.string(),
     name: z.string(),
@@ -33,7 +33,7 @@ const importCountsSchema = z
   })
   .openapi("ImportCounts");
 
-export const importRunProjectSchema = z
+const importRunProjectSchema = z
   .object({
     sourceId: z.string(),
     name: z.string(),
@@ -48,7 +48,7 @@ export const importRunProjectSchema = z
   })
   .openapi("ImportRunProject");
 
-export const importRunSchema = z
+const importRunSchema = z
   .object({
     id: z.string(),
     workspaceId: z.string(),

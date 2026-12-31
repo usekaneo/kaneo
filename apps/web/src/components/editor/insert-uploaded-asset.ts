@@ -5,11 +5,9 @@ export function insertUploadedAsset(
   editor: Editor,
   asset: Awaited<ReturnType<typeof uploadTaskImage>>,
   errorMessage: string,
-  range?: { from: number; to: number },
 ) {
   const chain = editor.chain().focus();
-  if (range) chain.deleteRange(range);
-  else if (!editor.state.selection.empty)
+  if (!editor.state.selection.empty)
     chain.setTextSelection(editor.state.selection.to);
   const ran =
     asset.kind === "image"

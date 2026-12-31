@@ -37,7 +37,6 @@ export function DescriptionToolbar({
     <>
       <FormattingToolbar
         state={format}
-        bottomInset={0}
         uploading={uploading}
         onCommand={editor.run}
         onLink={() => setLinking(true)}

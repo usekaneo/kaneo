@@ -24,37 +24,28 @@ const session: ActiveSession = {
 
 afterEach(cleanup);
 
-describe("SessionRow IP address", () => {
-  it.each([
-    null,
-    "",
-    " ",
-    "::",
-    "0.0.0.0",
-    "0:0:0:0:0:0:0:0",
-    "0000:0000:0000:0000:0000:0000:0000:0000",
-    "0000:0::0000",
-  ])("hides missing or unspecified IP %s", (ipAddress) => {
-    render(
-      <SessionRow session={{ ...session, ipAddress }} onRevoke={() => {}} />,
-    );
-    expect(
-      screen.getByText(
-        "settings:sessions.lastActive / settings:sessions.signedIn",
-      ),
-    ).toBeVisible();
-    expect(screen.getByRole("button")).toBeEnabled();
-  });
-
-  it.each(["192.0.2.4", "2001:db8::1", "::1"])(
-    "shows known IP %s",
+describe("SessionRow", () => {
+  it.each([null, " ", "0.0.0.0", "0000:0::0000"])(
+    "hides missing or unspecified IP %s",
     (ipAddress) => {
       render(<SessionRow session={{ ...session, ipAddress }} />);
-      expect(
-        screen.getByText(
-          `${ipAddress} / settings:sessions.lastActive / settings:sessions.signedIn`,
-        ),
-      ).toBeVisible();
+      expect(screen.getByText(/^settings:sessions.lastActive/)).toBeVisible();
     },
   );
+
+  it("shows a loopback address and only offers revocation for another session", () => {
+    const other = { ...session, ipAddress: "::1", os: null };
+    const onRevoke = vi.fn();
+    const { rerender } = render(
+      <SessionRow session={other} onRevoke={onRevoke} />,
+    );
+    expect(screen.getByText("Firefox")).toBeVisible();
+    expect(screen.getByText(/^::1 /)).toBeVisible();
+    expect(screen.getByRole("button")).toBeEnabled();
+
+    rerender(
+      <SessionRow session={{ ...other, current: true }} onRevoke={onRevoke} />,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+  });
 });

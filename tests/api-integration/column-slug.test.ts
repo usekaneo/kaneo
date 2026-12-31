@@ -6,6 +6,7 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -17,18 +18,14 @@ async function setup() {
   const { project, columns } = await createProjectFixture({
     workspaceId: workspace.id,
   });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "Waiting for review",
-      status: columns.inReview.slug,
-      columnId: columns.inReview.id,
-      userId: user.id,
-      number: 1,
-    })
-    .returning();
-  if (!task) throw new Error("Failed to seed task");
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Waiting for review",
+    status: columns.inReview.slug,
+    columnId: columns.inReview.id,
+    userId: user.id,
+    number: 1,
+  });
   mockAuthenticatedSession(user);
   const { app } = createApp();
   const send = (method: string, path: string, body: object) =>
@@ -41,8 +38,8 @@ async function setup() {
 }
 
 describe("column slugs", () => {
-  it("keeps the slug and task statuses when a column is renamed", async () => {
-    const { columns, task, send } = await setup();
+  it("keeps existing tasks on the original slug and suffixes new collisions after a rename", async () => {
+    const { project, columns, task, send } = await setup();
 
     const response = await send("PUT", `/api/column/${columns.inReview.id}`, {
       name: "Review Queue",
@@ -52,18 +49,6 @@ describe("column slugs", () => {
     expect(await response.json()).toMatchObject({
       name: "Review Queue",
       slug: "in-review",
-    });
-    expect(
-      await db.query.taskTable.findFirst({
-        where: eq(schema.taskTable.id, task.id),
-      }),
-    ).toMatchObject({ status: "in-review", columnId: columns.inReview.id });
-  });
-
-  it("creates a column whose name derives a slug a renamed column still holds", async () => {
-    const { project, columns, task, send } = await setup();
-    await send("PUT", `/api/column/${columns.inReview.id}`, {
-      name: "Review Queue",
     });
 
     const first = await send("POST", `/api/column/${project.id}`, {

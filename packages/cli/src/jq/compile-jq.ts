@@ -13,7 +13,7 @@ const LIMITS = {
   maxOutputs: Number.MAX_SAFE_INTEGER,
 };
 
-export function describeJqError(error: unknown): string {
+function describeJqError(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
   const start = (error as { span?: { start?: unknown } }).span?.start;
   return typeof start === "number" &&

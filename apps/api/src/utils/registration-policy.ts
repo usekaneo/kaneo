@@ -14,7 +14,7 @@ export function normalizeInvitationId(value: unknown): string | undefined {
   return /^[a-z0-9_-]{1,128}$/i.test(normalized) ? normalized : undefined;
 }
 
-export function isOAuthCallbackPath(path: unknown): boolean {
+function isOAuthCallbackPath(path: unknown): boolean {
   return (
     typeof path === "string" &&
     (path.startsWith("/callback/") || path.startsWith("/oauth2/callback/"))
@@ -39,7 +39,7 @@ export async function assertEmailCodeRecipientAllowed(
 }
 
 /** Guests are self-registered accounts, so any registration limit hides them. */
-export async function isGuestAccessAvailable(): Promise<boolean> {
+async function isGuestAccessAvailable(): Promise<boolean> {
   if (
     process.env.DISABLE_GUEST_ACCESS === "true" ||
     process.env.DISABLE_LOGIN_FORM === "true"

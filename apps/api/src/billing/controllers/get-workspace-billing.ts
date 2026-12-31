@@ -20,9 +20,7 @@ const ACTIVE_STATUSES = new Set([
 
 const PAID_THROUGH_PERIOD_STATUSES = new Set(["canceled"]);
 
-export async function resolveTrialEndsAt(
-  workspaceId: string,
-): Promise<Date | null> {
+async function resolveTrialEndsAt(workspaceId: string): Promise<Date | null> {
   const [owner] = await db
     .select({
       userId: workspaceUserTable.userId,

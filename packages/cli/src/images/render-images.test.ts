@@ -7,21 +7,25 @@ import { captureOutput, testSession } from "../testing/test-layers.js";
 import { pngBytes, solid } from "./image-fixtures.js";
 import { showImages } from "./render-images.js";
 
-const stream = { isTTY: true, columns: 80 };
+const stream = { isTTY: true, columns: 40 };
+const png = pngBytes(2, 4, solid(2, 4, [0, 128, 0, 255]));
 
 function run(
   env: Environment,
   options: { readonly mode?: "json" | "human"; readonly max?: number } = {},
 ) {
-  const requested: string[] = [];
-  const output = captureOutput(options.mode ?? "human");
+  const requested: { url: string; authorization: string | undefined }[] = [];
+  const output = captureOutput(options.mode ?? "human", { columns: 40 });
   const client = Layer.succeed(
     HttpClient.HttpClient,
     HttpClient.make((request, url) => {
-      requested.push(url.toString());
+      requested.push({
+        url: url.toString(),
+        authorization: request.headers.authorization,
+      });
       const body = url.pathname.endsWith("/missing")
         ? new Response("", { status: 404 })
-        : new Response(pngBytes(2, 2, solid(2, 2, [0, 128, 0, 255])), {
+        : new Response(png, {
             headers: { "content-type": "image/png" },
           });
       return Effect.succeed(HttpClientResponse.fromWeb(request, body));
@@ -37,9 +41,9 @@ function run(
     stderr: stream,
   });
   const images = [
-    { url: "/api/asset/a1", alt: "Login page" },
+    { url: "/api/asset/a1", alt: "Login page " + "x".repeat(50) },
     { url: "/api/asset/missing", alt: "Gone" },
-    { url: "https://cdn.test/c.png", alt: "" },
+    { url: "//cdn.test/api/asset/c.png", alt: "" },
   ];
   return Effect.runPromise(
     showImages(images, { max: options.max }).pipe(
@@ -54,18 +58,26 @@ describe("showImages", () => {
   it("draws each image with its caption, and placeholders for failures", async () => {
     const { text, requested } = await run({ KANEO_IMAGES: "blocks" });
     expect(requested).toEqual([
-      "https://kaneo.test/api/asset/a1",
-      "https://kaneo.test/api/asset/missing",
-      "https://cdn.test/c.png",
+      {
+        url: "https://kaneo.test/api/asset/a1",
+        authorization: "Bearer test-token",
+      },
+      {
+        url: "https://kaneo.test/api/asset/missing",
+        authorization: "Bearer test-token",
+      },
+      { url: "https://cdn.test/api/asset/c.png", authorization: undefined },
     ]);
     const green = "\u001b[38;2;0;128;0;48;2;0;128;0m▀▀\u001b[39;49m";
     expect(text).toBe(
       [
         `  ${green}`,
-        "  Login page",
+        `  ${green}`,
+        "  Login page " + "x".repeat(26) + "…",
         "",
         "  [image: Gone] · not found",
         "",
+        `  ${green}`,
         `  ${green}`,
         "  Image",
         "",
@@ -79,7 +91,7 @@ describe("showImages", () => {
     expect(requested).toEqual([]);
     expect(text).toBe(
       [
-        "  1. Login page",
+        "  1. Login page " + "x".repeat(23) + "…",
         "     https://kaneo.test/api/asset/a1",
         "  2. Gone",
         "     https://kaneo.test/api/asset/missing",

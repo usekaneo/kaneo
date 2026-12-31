@@ -2,8 +2,9 @@ import { Effect, Option, Redacted, Schema } from "effect";
 import { Command } from "effect/cli";
 import { KaneoApi } from "../api/kaneo-api.js";
 import { ConfigStore } from "../config/config-store.js";
-import { withProfile } from "../config/format.js";
+import { forgetToken } from "../config/forget-token.js";
 import { emit } from "../output/emit.js";
+import { displayHost } from "../render/links.js";
 import type { Ui } from "../render/ui.js";
 import { Session } from "../services/session.js";
 import { ApiLayer } from "./api-layer.js";
@@ -15,9 +16,9 @@ type LogoutResult = {
   readonly apiKeyStillSet: boolean;
 };
 
-export function renderLogout(ui: Ui, result: LogoutResult): string[] {
+function renderLogout(ui: Ui, result: LogoutResult): string[] {
   const { theme, glyphs } = ui;
-  const host = new URL(result.apiUrl).host;
+  const host = displayHost(result.apiUrl);
   const lines = result.loggedOut
     ? [`  ${theme.success(glyphs.tick)} Signed out of ${host}`]
     : [`  ${theme.muted(glyphs.dot)} You were not signed in to ${host}`];
@@ -29,7 +30,7 @@ export function renderLogout(ui: Ui, result: LogoutResult): string[] {
   return lines;
 }
 
-export const runLogout = Effect.fn("command.logout")(function* () {
+const runLogout = Effect.fn("command.logout")(function* () {
   const session = yield* Session;
   const store = yield* ConfigStore;
   const api = yield* KaneoApi;
@@ -42,14 +43,7 @@ export const runLogout = Effect.fn("command.logout")(function* () {
         credentials: { token: Redacted.make(token), source: "profile" },
       })
       .pipe(Effect.ignore);
-    yield* store.save(
-      withProfile(session.config, session.profileName, (profile) => {
-        const { token: _token, ...rest } = profile ?? {
-          apiUrl: session.apiUrl,
-        };
-        return rest;
-      }),
-    );
+    yield* forgetToken(store, session.profileName, token);
   }
 
   yield* emit<LogoutResult>(
@@ -64,7 +58,7 @@ export const runLogout = Effect.fn("command.logout")(function* () {
   );
 });
 
-export const logout = Command.make("logout", {}, () => runLogout()).pipe(
+export const logout = Command.make("logout", {}, runLogout).pipe(
   Command.withDescription("Sign out and forget the stored token"),
   Command.provide(ApiLayer),
 );

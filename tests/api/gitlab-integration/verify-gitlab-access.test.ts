@@ -1,108 +1,76 @@
-import { HTTPException } from "hono/http-exception";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import verifyGitlabAccess from "../../../apps/api/src/gitlab-integration/controllers/verify-gitlab-access";
+import { GitlabApiError } from "../../../apps/api/src/plugins/gitlab/utils/gitlab-api";
 
-const { mockGitlabFetch } = vi.hoisted(() => ({
-  mockGitlabFetch: vi.fn(),
-}));
-
-const { MockGitlabApiError } = vi.hoisted(() => ({
-  MockGitlabApiError: class GitlabApiError extends Error {
-    constructor(
-      message: string,
-      public status: number,
-      public kind: string,
-    ) {
-      super(message);
-    }
-  },
-}));
-
-vi.mock("../../../apps/api/src/plugins/gitlab/utils/gitlab-api", () => ({
-  GitlabApiError: MockGitlabApiError,
-  verifyGitlabToken: (...args: unknown[]) => mockGitlabFetch(...args),
-  createGitlabClient: () => ({
-    getProject: (...args: unknown[]) => mockGitlabFetch(...args),
+const m = vi.hoisted(() => ({ verify: vi.fn(), project: vi.fn() }));
+vi.mock(
+  "../../../apps/api/src/plugins/gitlab/utils/gitlab-api",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("../../../apps/api/src/plugins/gitlab/utils/gitlab-api")
+    >()),
+    verifyGitlabToken: m.verify,
+    createGitlabClient: () => ({ getProject: m.project }),
   }),
-}));
+);
 
-const { default: verifyGitlabAccess } =
-  await import("../../../apps/api/src/gitlab-integration/controllers/verify-gitlab-access");
-
-async function statusOf(promise: Promise<unknown>) {
-  try {
-    await promise;
-    return null;
-  } catch (error) {
-    return error instanceof HTTPException ? error.status : "not-http";
-  }
-}
+const input = {
+  baseUrl: "https://gitlab.com/",
+  accessToken: "token",
+  tokenType: "private" as const,
+  projectPath: "/acme/web/",
+};
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
-describe("verifyGitlabAccess input", () => {
-  it("rejects a base URL with a query string as a bad request", async () => {
-    const status = await statusOf(
-      verifyGitlabAccess({
-        baseUrl: "https://gitlab.example.com/?next=/admin",
-        accessToken: "token",
-        tokenType: "private",
-        projectPath: "acme/web",
-      }),
-    );
-
-    expect(status).toBe(400);
-    expect(mockGitlabFetch).not.toHaveBeenCalled();
-  });
-
-  it("rejects a project path without a namespace as a bad request", async () => {
-    const status = await statusOf(
-      verifyGitlabAccess({
-        baseUrl: "https://gitlab.com",
-        accessToken: "token",
-        tokenType: "private",
-        projectPath: "web",
-      }),
-    );
-
-    expect(status).toBe(400);
-    expect(mockGitlabFetch).not.toHaveBeenCalled();
-  });
-
-  it("asks GitLab for the normalized project path", async () => {
-    mockGitlabFetch
-      .mockResolvedValueOnce({ id: 1 })
-      .mockResolvedValueOnce({ id: 2, visibility: "private" });
-
-    const result = await verifyGitlabAccess({
-      baseUrl: "https://gitlab.com/",
-      accessToken: "token",
-      tokenType: "private",
-      projectPath: "/acme/web/",
+describe("verifyGitlabAccess", () => {
+  it.each([
+    { baseUrl: "https://gitlab.example.com/?next=/admin" },
+    { projectPath: "web" },
+  ])("rejects %j before sending credentials", async (change) => {
+    await expect(
+      verifyGitlabAccess({ ...input, ...change }),
+    ).rejects.toMatchObject({
+      status: 400,
     });
-
-    expect(result.projectExists).toBe(true);
-    expect(mockGitlabFetch).toHaveBeenLastCalledWith("acme/web");
+    expect(m.verify).not.toHaveBeenCalled();
+    expect(m.project).not.toHaveBeenCalled();
   });
-});
 
-describe("verifyGitlabAccess token rejection", () => {
+  it("uses the normalized project and checks group access", async () => {
+    m.project.mockResolvedValue({
+      visibility: "private",
+      permissions: {
+        project_access: { access_level: 20 },
+        group_access: { access_level: 30 },
+      },
+    });
+    expect(await verifyGitlabAccess(input)).toMatchObject({
+      projectExists: true,
+      hasRequiredPermissions: true,
+    });
+    expect(m.project).toHaveBeenCalledWith("acme/web");
+  });
+
+  it("requires Developer access when a project reports a lower role", async () => {
+    m.project.mockResolvedValue({
+      permissions: { project_access: { access_level: 20 } },
+    });
+    expect(await verifyGitlabAccess(input)).toMatchObject({
+      hasRequiredPermissions: false,
+      missingPermissions: ["Developer"],
+    });
+  });
+
   it.each([401, 403])(
-    "reports GitLab HTTP %i as an integration auth failure",
+    "reports HTTP %i as an integration auth failure",
     async (status) => {
-      mockGitlabFetch.mockRejectedValueOnce(
-        new MockGitlabApiError("GitLab API error", status, "HTTP_ERROR"),
+      m.verify.mockRejectedValue(
+        new GitlabApiError("Rejected", status, "HTTP_ERROR"),
       );
-
-      await expect(
-        verifyGitlabAccess({
-          baseUrl: "https://gitlab.com",
-          accessToken: "token",
-          tokenType: "private",
-          projectPath: "acme/web",
-        }),
-      ).rejects.toMatchObject({
+      await expect(verifyGitlabAccess(input)).rejects.toMatchObject({
         status: 401,
         code: "INTEGRATION_AUTH_FAILED",
       });

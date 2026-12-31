@@ -1,3 +1,4 @@
+import "./lib/plugins/install-shared-modules";
 import "./instrument";
 
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -7,7 +8,7 @@ import { createRoot } from "react-dom/client";
 import { useTranslation } from "react-i18next";
 import queryClient from "@/query-client";
 import "@/index.css";
-import { useAuth } from "@/components/providers/auth-provider/hooks/use-auth";
+import useAuth from "@/components/providers/auth-provider/hooks/use-auth";
 import { SequenceHint } from "./components/shortcuts/sequence-hint";
 import { ShortcutsPanel } from "./components/shortcuts/shortcuts-panel";
 import { BootFrame } from "./components/common/boot-frame";
@@ -18,11 +19,13 @@ import { ShortcutListener } from "./lib/shortcuts/shortcut-listener";
 import { captureCheckoutIntent } from "./lib/checkout-intent";
 import { preloadRouteComponents } from "./lib/preload-route-components";
 import { AppI18nProvider } from "./lib/i18n/provider";
+import { installPluginHost } from "./lib/plugins/host/plugin-host";
 import { routeTree } from "./routeTree.gen";
 
 // Capture a pricing-page `?checkout=<plan>-<interval>` deep link before the
 // router runs and strips it across the sign-up → onboarding redirect chain.
 captureCheckoutIntent();
+installPluginHost();
 
 console.log(`
                      ////////  

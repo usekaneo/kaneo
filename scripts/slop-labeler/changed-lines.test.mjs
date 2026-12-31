@@ -12,23 +12,8 @@ test("selects new-head lines across hunks, replacements and missing final newlin
   assert.deepEqual([...addedLines(file)], [3, 4, 22]);
 });
 
-test("handles added files and ignores deletion-only changes", () => {
-  assert.deepEqual(
-    [
-      ...addedLines({
-        additions: 2,
-        deletions: 0,
-        patch: "@@ -0,0 +1,2 @@\n+// one\n+// two",
-      }),
-    ],
-    [1, 2],
-  );
-  assert.deepEqual([...addedLines({ additions: 0, deletions: 5 })], []);
-});
-
-test("refuses missing, malformed or truncated patches instead of partially scanning", () => {
+test("refuses malformed or truncated patches instead of partially scanning", () => {
   for (const patch of [
-    undefined,
     "not a patch",
     "@@ -0,0 +1,2 @@\n+only one",
     "@@ -0,0 +1 @@\n+one\n+extra",

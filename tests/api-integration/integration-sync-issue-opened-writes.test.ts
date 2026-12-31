@@ -7,6 +7,7 @@ import { handleGiteaIssueOpened } from "../../apps/api/src/plugins/gitea/webhook
 import { handleGitlabIssueOpened } from "../../apps/api/src/plugins/gitlab/webhooks/issue-opened";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -40,7 +41,7 @@ vi.mock("../../apps/api/src/plugins/gitea/utils/labels", () => ({
   },
 }));
 vi.mock("../../apps/api/src/plugins/gitlab/utils/labels", () => ({
-  addLabelsToIssueGitlab: async (...args: unknown[]) => {
+  updateIssueLabelsGitlab: async (...args: unknown[]) => {
     const write = args.at(-1);
     const send = () => provider.labels();
     return typeof write === "function" ? write(send) : send();
@@ -54,58 +55,48 @@ beforeEach(async () => {
   provider.comment.mockReset().mockResolvedValue({ id: 123 });
 });
 
-it.each(
-  (["github", "gitea", "gitlab"] as const).flatMap((type) =>
-    (
-      [
-        "excluded",
-        "eligible",
-        "before-write",
-        "after-label",
-        "failure",
-      ] as const
-    ).map((phase) => ({ type, phase })),
+it.each([
+  ...(["github", "gitea", "gitlab"] as const).flatMap((type) =>
+    ["excluded", "before-write", "after-label", "failure"].map((phase) => ({
+      type,
+      phase,
+    })),
   ),
-)(
+  { type: "gitlab", phase: "eligible" } as const,
+])(
   "guards $type issue-opened writes in the $phase case",
   async ({ type, phase }) => {
     const { workspace } = await createWorkspaceMember();
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [label] = await db
-      .insert(schema.labelTable)
-      .values({
-        workspaceId: workspace.id,
-        name: "export",
-        color: "#123456",
-      })
-      .returning();
+    const label = await insertFixture(schema.labelTable, {
+      workspaceId: workspace.id,
+      name: "export",
+      color: "#123456",
+    });
     const baseUrl =
       type === "github" ? "https://github.com" : `https://${type}.example`;
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type,
-        isActive: true,
-        config: JSON.stringify({
-          baseUrl,
-          repositoryOwner: "team",
-          repositoryName: "repo",
-          repositoryId: 1,
-          installationId: 2,
-          verifiedGithubAccountId: "3",
-          verifiedByUserId: "test-user",
-          accessToken: "test-only",
-          projectPath: "team/repo",
-          syncRules: {
-            outgoing: { mode: "labels", match: "any", labels: [label!.id] },
-            incoming: { mode: "all" },
-          },
-        }),
-      })
-      .returning();
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type,
+      isActive: true,
+      config: JSON.stringify({
+        baseUrl,
+        repositoryOwner: "team",
+        repositoryName: "repo",
+        repositoryId: 1,
+        installationId: 2,
+        verifiedGithubAccountId: "3",
+        verifiedByUserId: "test-user",
+        accessToken: "test-only",
+        projectPath: "team/repo",
+        syncRules: {
+          outgoing: { mode: "labels", match: "any", labels: [label!.id] },
+          incoming: { mode: "all" },
+        },
+      }),
+    });
     const removeQualifyingLabel = async () => {
       const task = await db.query.taskTable.findFirst({
         where: eq(schema.taskTable.projectId, project.id),
@@ -221,6 +212,8 @@ it.each(
       ["excluded", "before-write"].includes(phase) ? 0 : 1,
     );
     expect(provider.comment).toHaveBeenCalledTimes(paused ? 0 : 1);
+    if (phase === "eligible")
+      expect(JSON.parse(link!.metadata!).syncedNoteIds).toEqual([123]);
     expect(JSON.stringify(log.mock.calls)).not.toContain(
       "private-provider-write",
     );

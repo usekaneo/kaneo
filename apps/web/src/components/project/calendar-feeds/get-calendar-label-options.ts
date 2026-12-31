@@ -1,8 +1,7 @@
-type LabelSource = {
+export type CalendarLabel = {
   id: string;
   name: string;
   color: string;
-  taskId: string | null;
 };
 
 export type CalendarLabelOption = {
@@ -12,16 +11,9 @@ export type CalendarLabelOption = {
 };
 
 export function getCalendarLabelOptions(
-  labels: LabelSource[],
+  labels: CalendarLabel[],
 ): CalendarLabelOption[] {
-  const byName = new Map<string, LabelSource>();
-  for (const label of labels) {
-    if (!byName.has(label.name) || label.taskId === null) {
-      byName.set(label.name, label);
-    }
-  }
-
-  return [...byName.values()]
+  return labels
     .map((label) => ({
       value: label.id,
       label: label.name,

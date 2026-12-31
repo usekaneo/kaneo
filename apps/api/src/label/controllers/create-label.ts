@@ -1,12 +1,9 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
-import { HTTPException } from "hono/http-exception";
-import db from "../../database";
-import { labelTable, projectTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
-import { syncLabelToGitea } from "../../plugins/gitea/utils/sync-label-to-gitea";
-import { syncLabelToGitHub } from "../../plugins/github/utils/sync-label-to-github";
-import { syncLabelToGitlab } from "../../plugins/gitlab/utils/sync-label-to-gitlab";
-import { assertProjectAccess } from "../../project-access/assert-project-access";
+import { ensureWorkspaceLabel } from "../ensure-workspace-label";
+import { insertTaskLabel } from "../insert-task-label";
+import { lockLabelTask } from "../lock-label-task";
+import { syncNewTaskLabel } from "../sync-new-task-label";
+import { withLabelTransaction } from "../with-label-transaction";
 
 async function createLabel(
   name: string,
@@ -14,105 +11,51 @@ async function createLabel(
   taskId: string | undefined,
   workspaceId: string,
   userId: string,
+  canUpdateLabel: boolean,
 ) {
-  const deleting = await db.query.labelTable.findFirst({
-    where: and(
-      eq(labelTable.workspaceId, workspaceId),
-      eq(labelTable.name, name),
-      isNull(labelTable.taskId),
-    ),
-  });
-  if (deleting?.deletionStartedAt)
-    throw new HTTPException(409, { message: "This label is being deleted" });
+  const { task, label, created, inserted, recolored } =
+    await withLabelTransaction(async (tx) => {
+      const task = taskId
+        ? await lockLabelTask(tx, taskId, userId, workspaceId)
+        : null;
+      const { definition, created } = await ensureWorkspaceLabel(
+        tx,
+        name,
+        color,
+        workspaceId,
+      );
+      if (!task)
+        return {
+          task,
+          label: definition,
+          created,
+          inserted: false,
+          recolored: false,
+        };
+      const assignment = await insertTaskLabel(
+        tx,
+        task,
+        definition,
+        canUpdateLabel,
+      );
+      return { task, created, ...assignment };
+    });
 
-  if (taskId) {
-    const [task] = await db
-      .select({
-        id: taskTable.id,
-        projectId: taskTable.projectId,
-        workspaceId: projectTable.workspaceId,
-      })
-      .from(taskTable)
-      .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
-      .where(eq(taskTable.id, taskId))
-      .limit(1);
-
-    if (!task) {
-      throw new HTTPException(404, {
-        message: "Task not found",
-      });
-    }
-
-    if (task.workspaceId !== workspaceId) {
-      throw new HTTPException(404, {
-        message: "Task not found",
-      });
-    }
-
-    await assertProjectAccess(userId, task.projectId);
-
-    const [inserted] = await db
-      .insert(labelTable)
-      .values({ name, color, taskId, workspaceId: task.workspaceId })
-      .onConflictDoNothing({
-        target: [labelTable.taskId, labelTable.name],
-      })
-      .returning();
-
-    const label =
-      inserted ??
-      (await db.query.labelTable.findFirst({
-        where: and(eq(labelTable.taskId, taskId), eq(labelTable.name, name)),
-      }));
-
-    if (!label) {
-      throw new Error("Failed to create or resolve label");
-    }
-
-    if (inserted) {
-      syncLabelToGitHub(taskId, name, color).catch((error) => {
-        console.error("Failed to sync label to GitHub:", error);
-      });
-      syncLabelToGitea(taskId, name, color).catch((error) => {
-        console.error("Failed to sync label to Gitea:", error);
-      });
-      syncLabelToGitlab(taskId, name, color).catch((error) => {
-        console.error("Failed to sync label to GitLab:", error);
-      });
-
-      await publishEvent("task.label_created", {
-        projectId: task.projectId,
-        taskId: task.id,
-        userId: userId,
-        type: "label_created",
-      });
-    }
-    return label;
+  if (created) await publishEvent("workspace.labels_updated", { workspaceId });
+  if (task && inserted) {
+    syncNewTaskLabel(task.id, label);
+    await publishEvent("task.label_created", {
+      projectId: task.projectId,
+      taskId: task.id,
+      userId,
+      type: "label_created",
+    });
+  } else if (task && recolored) {
+    await publishEvent("task.labels_updated", {
+      projectId: task.projectId,
+      taskId: task.id,
+    });
   }
-
-  const [inserted] = await db
-    .insert(labelTable)
-    .values({ name, color, taskId: null, workspaceId })
-    .onConflictDoNothing({
-      target: [labelTable.workspaceId, labelTable.name],
-      where: sql`${labelTable.taskId} is null`,
-    })
-    .returning();
-
-  const label =
-    inserted ??
-    (await db.query.labelTable.findFirst({
-      where: and(
-        eq(labelTable.workspaceId, workspaceId),
-        eq(labelTable.name, name),
-        isNull(labelTable.taskId),
-      ),
-    }));
-
-  if (!label) {
-    throw new Error("Failed to create or resolve label");
-  }
-
   return label;
 }
 

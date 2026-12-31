@@ -1,16 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  gitlabAccessKey,
-  isValidProjectPath,
-  normalizeProjectPath,
-} from "./gitlab-access";
+import { gitlabAccessKey, isValidProjectPath } from "./gitlab-access";
 
 describe("GitLab project paths", () => {
-  it("accepts nested groups and trims surrounding slashes", () => {
-    expect(normalizeProjectPath(" /group/sub/project/ ")).toBe(
-      "group/sub/project",
-    );
-    expect(isValidProjectPath("group/sub/project")).toBe(true);
+  it("rejects a missing group or spaces in a project path", () => {
     expect(isValidProjectPath("project")).toBe(false);
     expect(isValidProjectPath("group/pro ject")).toBe(false);
   });

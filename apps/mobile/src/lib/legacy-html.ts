@@ -2,6 +2,7 @@
  * Older task descriptions were saved as editor HTML. The web editor still reads it, but the
  * app's Markdown renderer shows tags as text, so such descriptions are converted for display.
  */
+const MAX_LEGACY_HTML_DEPTH = 64;
 const legacyHtmlStart = /^\s*<(p|h[1-6]|ul|ol|blockquote|pre|div|table)\b/i;
 const tagToken = /(<\/?[a-zA-Z][^>]*>)/;
 const tagParts = /^<(\/?)([a-zA-Z][\w-]*)([^>]*)>$/;
@@ -67,7 +68,13 @@ function attr(raw: string, name: string): string | undefined {
 }
 
 function longestBackticks(text: string): number {
-  return Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  let longest = 0;
+  let length = 0;
+  for (const char of text) {
+    length = char === "`" ? length + 1 : 0;
+    if (length > longest) longest = length;
+  }
+  return longest;
 }
 
 function finish(frame: Frame, parent: Frame): string {
@@ -154,6 +161,7 @@ export function legacyHtmlToMarkdown(html: string): string {
     } else if (framed.has(name)) {
       if (name === "pre") pre = Math.max(0, pre + (closing ? -1 : 1));
       if (!closing) {
+        if (stack.length > MAX_LEGACY_HTML_DEPTH) return escapeText(html);
         stack.push({ tag: name, attrs: rawAttrs, out: "", items: 0 });
       } else if (stack.some((frame, i) => i > 0 && frame.tag === name)) {
         let frame: Frame;

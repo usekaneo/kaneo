@@ -1,4 +1,8 @@
 import {
+  INSTANCE_PERMISSIONS,
+  type InstancePermission,
+} from "@kaneo/permissions";
+import {
   act,
   cleanup,
   fireEvent,
@@ -20,32 +24,13 @@ import useAdminUsers, {
 } from "@/hooks/queries/admin/use-admin-users";
 import UserManagementPanel from "./user-management-panel";
 
-vi.mock("@/hooks/queries/admin/use-admin-access", () => {
-  const permissions = [
-    "users:read",
-    "users:create",
-    "users:update",
-    "users:disable",
-    "users:delete",
-    "users:credentials",
-    "users:sessions",
-    "users:api_keys",
-    "workspaces:read",
-    "workspaces:manage",
-    "workspaces:archive",
-    "workspaces:delete",
-    "audit:read",
-    "system:read",
-    "instance:settings",
-    "roles:manage",
-  ];
-  return {
-    default: () => ({
-      permissions,
-      can: (permission: string) => permissions.includes(permission),
-    }),
-  };
-});
+vi.mock("@/hooks/queries/admin/use-admin-access", () => ({
+  default: () => ({
+    permissions: INSTANCE_PERMISSIONS,
+    can: (permission: InstancePermission) =>
+      INSTANCE_PERMISSIONS.includes(permission),
+  }),
+}));
 vi.mock("@/hooks/queries/admin/use-admin-roles", () => ({
   default: () => ({ data: [] }),
 }));
@@ -191,16 +176,12 @@ function openRowMenu() {
 function openEditDialog() {
   openRowMenu();
   fireEvent.click(screen.getByText("settings:adminUsers.actions.edit"));
-  const trigger = document.getElementById("admin-user-role");
-  expect(trigger).not.toBeNull();
-  return trigger as HTMLElement;
+  return screen.getByLabelText("settings:adminUsers.edit.role");
 }
 
-async function selectRole(trigger: HTMLElement, role: "admin" | "user") {
+async function selectOption(trigger: HTMLElement, name: string) {
   fireEvent.click(trigger, { detail: 1 });
-  const option = await screen.findByRole("option", {
-    name: `settings:adminUsers.roles.${role}`,
-  });
+  const option = await screen.findByRole("option", { name });
   fireEvent.pointerDown(option);
   fireEvent.mouseDown(option);
   fireEvent.pointerUp(option);
@@ -236,60 +217,41 @@ afterEach(() => {
 });
 
 describe("UserManagementPanel", () => {
-  it("keeps the current page when the query fails", () => {
-    useAdminUsersMock.mockReturnValue(success(60));
+  it("keeps the page on failure and clamps it after a successful retry", () => {
+    useAdminUsersMock.mockReturnValue(success(41));
     const view = render(<UserManagementPanel />);
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
     goToThirdPage();
 
-    useAdminUsersMock.mockReturnValue(failure());
+    const failed = failure();
+    useAdminUsersMock.mockReturnValue(failed);
     view.rerender(<UserManagementPanel />);
-
-    expect(screen.getByText("settings:adminUsers.loadError")).toBeTruthy();
     expect(lastPageArgument()).toBe(2);
-  });
-
-  it("clamps an out-of-range page once a smaller result set arrives", () => {
-    useAdminUsersMock.mockReturnValue(success(60));
-    const view = render(<UserManagementPanel />);
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
-    goToThirdPage();
+    fireEvent.click(
+      screen.getByRole("button", { name: "settings:adminUsers.retry" }),
+    );
+    expect(failed.refetch).toHaveBeenCalledOnce();
 
     useAdminUsersMock.mockReturnValue(success(20));
     view.rerender(<UserManagementPanel />);
-
     expect(lastPageArgument()).toBe(0);
   });
 
-  it("treats a comma-separated role containing admin as an instance admin", () => {
-    useAdminUsersMock.mockReturnValue(
-      success(1, [user({ role: "user,admin" })]),
-    );
-    render(<UserManagementPanel />);
-
-    const badges = screen.getAllByText("settings:adminUsers.roles.admin");
-    expect(badges.length).toBeGreaterThan(0);
-    for (const badge of badges) {
-      expect(badge.closest('[data-slot="badge"]')).not.toBeNull();
-    }
-
-    const trigger = openEditDialog();
-    expect(trigger.textContent).toContain("settings:adminUsers.roles.admin");
-    expect(trigger.textContent).not.toContain("settings:adminUsers.roles.user");
-  });
-
-  it("omits the role when a multi-role account is edited without changing it", async () => {
+  it("shows sign-in methods and preserves an admin’s other roles on save", async () => {
     vi.useRealTimers();
+    configMock.data.customOAuthName = "Acme ID";
     useAdminUsersMock.mockReturnValue(
-      success(1, [user({ role: "user,admin" })]),
+      success(1, [
+        user({ role: "user,admin", signInMethods: ["custom", "magic-link"] }),
+      ]),
     );
     render(<UserManagementPanel />);
 
-    openEditDialog();
+    expect(
+      screen.getAllByText("settings:adminUsers.roles.admin").length,
+    ).toBeGreaterThan(0);
+    const trigger = openEditDialog();
+    expect(trigger).toHaveTextContent("settings:adminUsers.roles.admin");
+    expect(screen.getByText(/Acme ID.*magic-link/)).toBeTruthy();
     submitEdit();
 
     await waitFor(() => expect(updateUserMock).toHaveBeenCalledTimes(1));
@@ -309,7 +271,7 @@ describe("UserManagementPanel", () => {
     render(<UserManagementPanel />);
 
     const trigger = openEditDialog();
-    await selectRole(trigger, "user");
+    await selectOption(trigger, "settings:adminUsers.roles.user");
     submitEdit();
 
     await waitFor(() => expect(updateUserMock).toHaveBeenCalledTimes(1));
@@ -323,11 +285,12 @@ describe("UserManagementPanel", () => {
 
   it("gives a promoted user the admin role", async () => {
     vi.useRealTimers();
-    useAdminUsersMock.mockReturnValue(success(1, [user({ role: "user" })]));
+    useAdminUsersMock.mockReturnValue(success(1, [user({ role: null })]));
     render(<UserManagementPanel />);
 
     const trigger = openEditDialog();
-    await selectRole(trigger, "admin");
+    expect(trigger).toHaveTextContent("settings:adminUsers.roles.user");
+    await selectOption(trigger, "settings:adminUsers.roles.admin");
     submitEdit();
 
     await waitFor(() => expect(updateUserMock).toHaveBeenCalledTimes(1));
@@ -339,72 +302,34 @@ describe("UserManagementPanel", () => {
     });
   });
 
-  it("shows the total next to the title and the match count while searching", () => {
-    useAdminUsersMock.mockReturnValue(success(128));
+  it("submits a debounced search and lets you clear an empty result", () => {
+    useAdminUsersMock.mockReturnValue(success(0, []));
     render(<UserManagementPanel />);
-    expect(screen.getByText("128")).toBeTruthy();
-
-    fireEvent.change(
-      screen.getByRole("searchbox", {
-        name: "settings:adminUsers.searchLabel",
-      }),
-      { target: { value: "ada" } },
-    );
+    const search = screen.getByRole("searchbox", {
+      name: "settings:adminUsers.searchLabel",
+    });
+    fireEvent.change(search, { target: { value: "nobody" } });
     act(() => {
       vi.advanceTimersByTime(300);
     });
-
-    expect(screen.getByText("settings:adminUsers.searchCount")).toBeTruthy();
-    expect(useAdminUsersMock.mock.calls.at(-1)?.[0]).toBe("ada");
-  });
-
-  it("offers to clear an empty search", () => {
-    useAdminUsersMock.mockReturnValue(success(0, []));
-    render(<UserManagementPanel />);
-    fireEvent.change(
-      screen.getByRole("searchbox", {
-        name: "settings:adminUsers.searchLabel",
-      }),
-      { target: { value: "nobody" } },
-    );
-
-    expect(screen.getByText("settings:adminUsers.emptyTitle")).toBeTruthy();
+    expect(useAdminUsersMock.mock.calls.at(-1)?.[0]).toBe("nobody");
     expect(
       screen.queryByRole("button", { name: "settings:adminUsers.next" }),
     ).toBeNull();
     fireEvent.click(
       screen.getByRole("button", { name: "settings:adminUsers.clearSearch" }),
     );
-
-    expect(
-      (
-        screen.getByRole("searchbox", {
-          name: "settings:adminUsers.searchLabel",
-        }) as HTMLInputElement
-      ).value,
-    ).toBe("");
+    expect(search).toHaveValue("");
+    expect(lastPageArgument()).toBe(0);
   });
 
-  it("retries after a failed load", () => {
-    const result = failure();
-    useAdminUsersMock.mockReturnValue(result);
-    render(<UserManagementPanel />);
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "settings:adminUsers.retry" }),
-    );
-
-    expect(result.refetch).toHaveBeenCalledTimes(1);
-  });
-
-  it("only offers editing on your own account", async () => {
+  it("lets you edit your own account without disabling or deleting it", async () => {
     vi.useRealTimers();
     useAdminUsersMock.mockReturnValue(
       success(1, [user({ id: "current-user" })]),
     );
     render(<UserManagementPanel />);
 
-    expect(screen.getByText("settings:adminUsers.you")).toBeTruthy();
     openRowMenu();
 
     expect(
@@ -456,9 +381,6 @@ describe("UserManagementPanel", () => {
     useAdminUsersMock.mockReturnValue(success(1, [user({ banned: true })]));
     render(<UserManagementPanel />);
 
-    expect(
-      screen.getAllByText("settings:adminUsers.status.deactivated").length,
-    ).toBeGreaterThan(0);
     openRowMenu();
     fireEvent.click(
       await screen.findByRole("menuitem", {
@@ -490,6 +412,7 @@ describe("UserManagementPanel", () => {
       await screen.findByRole("menuitem", { name: "common:actions.delete" }),
     );
     const confirm = await screen.findByRole("alertdialog");
+    expect(deleteUserMock).not.toHaveBeenCalled();
     fireEvent.click(
       within(confirm).getByRole("button", {
         name: "settings:adminUsers.confirm.delete.action",
@@ -506,11 +429,20 @@ describe("UserManagementPanel", () => {
     render(<UserManagementPanel />);
 
     openRowMenu();
-    fireEvent.click(
-      await screen.findByRole("menuitem", {
-        name: "settings:adminUsers.actions.sendPasswordReset",
+    const reset = await screen.findByRole("menuitem", {
+      name: "settings:adminUsers.actions.sendPasswordReset",
+    });
+    expect(
+      screen.queryByRole("menuitem", {
+        name: "settings:adminUsers.actions.sendVerification",
       }),
-    );
+    ).toBeNull();
+    expect(
+      screen.queryByRole("menuitem", {
+        name: "settings:adminUsers.actions.markEmailVerified",
+      }),
+    ).toBeNull();
+    fireEvent.click(reset);
     expect(credentialMocks.sendPasswordReset).not.toHaveBeenCalled();
     const confirm = await screen.findByRole("alertdialog");
     fireEvent.click(
@@ -550,7 +482,6 @@ describe("UserManagementPanel", () => {
     );
     render(<UserManagementPanel />);
 
-    expect(screen.getByText("settings:adminUsers.unverified")).toBeTruthy();
     openRowMenu();
     expect(
       await screen.findByRole("menuitem", {
@@ -579,83 +510,51 @@ describe("UserManagementPanel", () => {
 
   it("passes filters to the query and returns to the first page", async () => {
     useAdminUsersMock.mockReturnValue(success(60));
-    render(<UserManagementPanel />);
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
+    render(<UserManagementPanel initialRole="admin" />);
+    expect(useAdminUsersMock.mock.calls.at(-1)?.[2]).toEqual({ role: "admin" });
+    expect(
+      screen.getByRole("button", { name: "settings:adminUsers.filters.clear" }),
+    ).toBeTruthy();
     goToThirdPage();
     vi.useRealTimers();
 
-    fireEvent.click(
+    await selectOption(
       screen.getByRole("combobox", {
-        name: "settings:adminUsers.filters.status",
+        name: "settings:adminUsers.filters.email",
       }),
-      { detail: 1 },
+      "settings:adminUsers.filters.unverified",
     );
-    const option = await screen.findByRole("option", {
-      name: "settings:adminUsers.status.deactivated",
-    });
-    fireEvent.pointerDown(option);
-    fireEvent.mouseDown(option);
-    fireEvent.pointerUp(option);
-    fireEvent.mouseUp(option);
-    fireEvent.click(option, { detail: 1 });
 
     await waitFor(() =>
       expect(useAdminUsersMock.mock.calls.at(-1)?.[2]).toEqual({
-        status: "deactivated",
+        role: "admin",
+        emailVerified: "false",
       }),
     );
     expect(lastPageArgument()).toBe(0);
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "settings:adminUsers.filters.clear",
+      }),
+    );
+    expect(useAdminUsersMock.mock.calls.at(-1)?.[2]).toEqual({});
   });
 
-  it("creates a user without asking for a password", async () => {
+  it("creates a user without a password after correcting a blank name", async () => {
     vi.useRealTimers();
     useAdminUsersMock.mockReturnValue(success(1));
     render(<UserManagementPanel />);
-
     fireEvent.click(
       screen.getByRole("button", { name: "settings:adminUsers.create.open" }),
     );
     const dialog = await screen.findByRole("dialog");
     expect(dialog.querySelector('input[type="password"]')).toBeNull();
-    fireEvent.change(
-      within(dialog).getByLabelText("settings:adminUsers.edit.name"),
-      { target: { value: " Nora New " } },
-    );
-    fireEvent.change(
-      within(dialog).getByLabelText("settings:adminUsers.edit.email"),
-      { target: { value: "Nora@Example.com" } },
-    );
-    fireEvent.click(
-      within(dialog).getByRole("button", {
-        name: "settings:adminUsers.create.submit",
-      }),
-    );
-
-    await waitFor(() =>
-      expect(credentialMocks.createUser).toHaveBeenCalledWith({
-        name: "Nora New",
-        email: "nora@example.com",
-        role: "user",
-      }),
-    );
-  });
-
-  it("shows an inline error for a whitespace-only name and clears it on correction", async () => {
-    vi.useRealTimers();
-    useAdminUsersMock.mockReturnValue(success(1));
-    render(<UserManagementPanel />);
-    fireEvent.click(
-      screen.getByRole("button", { name: "settings:adminUsers.create.open" }),
-    );
-    const dialog = await screen.findByRole("dialog");
     const name = within(dialog).getByLabelText("settings:adminUsers.edit.name");
     fireEvent.change(name, { target: { value: "   " } });
     fireEvent.change(
       within(dialog).getByLabelText("settings:adminUsers.edit.email"),
       {
-        target: { value: "nora@example.com" },
+        target: { value: "Nora@Example.com" },
       },
     );
     fireEvent.click(
@@ -668,9 +567,9 @@ describe("UserManagementPanel", () => {
         "settings:adminUsers.create.nameRequired",
       ),
     ).toBeTruthy();
-    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(name).toHaveAttribute("aria-invalid", "true");
     expect(credentialMocks.createUser).not.toHaveBeenCalled();
-    fireEvent.change(name, { target: { value: "Nora New" } });
+    fireEvent.change(name, { target: { value: " Nora New " } });
     expect(
       within(dialog).queryByText("settings:adminUsers.create.nameRequired"),
     ).toBeNull();

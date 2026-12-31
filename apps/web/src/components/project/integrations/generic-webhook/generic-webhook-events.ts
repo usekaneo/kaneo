@@ -1,19 +1,18 @@
 import type { EventChecklistItem } from "@/components/project/integrations/event-checklist/event-checklist-item";
 
-export type GenericWebhookEvents = {
-  taskCreated: boolean;
-  taskStatusChanged: boolean;
-  taskPriorityChanged: boolean;
-  taskTitleChanged: boolean;
-  taskDescriptionChanged: boolean;
-  taskCommentCreated: boolean;
-  taskDeleted: boolean;
-  taskMoved: boolean;
-  taskDueDateChanged: boolean;
-  taskAssigneeChanged: boolean;
-  taskUnassigned: boolean;
-  dueDateReminder: boolean;
-};
+import { z } from "zod/v4";
+import { chatEventsSchema, toChatEvents } from "../chat-webhook/chat-events";
+
+export const genericWebhookEventsSchema = chatEventsSchema.extend({
+  taskDeleted: z.boolean(),
+  taskMoved: z.boolean(),
+  taskDueDateChanged: z.boolean(),
+  taskAssigneeChanged: z.boolean(),
+  taskUnassigned: z.boolean(),
+  dueDateReminder: z.boolean(),
+});
+
+type GenericWebhookEvents = z.infer<typeof genericWebhookEventsSchema>;
 
 export const GENERIC_WEBHOOK_EVENT_ITEMS: EventChecklistItem<
   keyof GenericWebhookEvents
@@ -73,12 +72,7 @@ export function toGenericWebhookEvents(
   events?: Partial<GenericWebhookEvents> | null,
 ): GenericWebhookEvents {
   return {
-    taskCreated: events?.taskCreated ?? true,
-    taskStatusChanged: events?.taskStatusChanged ?? true,
-    taskPriorityChanged: events?.taskPriorityChanged ?? false,
-    taskTitleChanged: events?.taskTitleChanged ?? false,
-    taskDescriptionChanged: events?.taskDescriptionChanged ?? false,
-    taskCommentCreated: events?.taskCommentCreated ?? true,
+    ...toChatEvents(events),
     taskDeleted: events?.taskDeleted ?? false,
     taskMoved: events?.taskMoved ?? false,
     taskDueDateChanged: events?.taskDueDateChanged ?? false,

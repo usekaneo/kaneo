@@ -22,14 +22,22 @@ describe("renderBlocks", () => {
     ]);
   });
 
-  it("uses the nearest 256 colors at level 2", () => {
-    const lines = renderBlocks(image(1, 2, [RED, BLUE]), {
-      columns: 1,
+  it("uses the color cube and gray ramp for 256-color cells", () => {
+    const pixels = [
+      [0, 0, 0, 255],
+      [95, 135, 175, 255],
+      [255, 255, 255, 255],
+      [118, 118, 118, 255],
+    ];
+    const lines = renderBlocks(image(2, 2, pixels), {
+      columns: 2,
       rows: 1,
       level: 2,
       background: null,
     });
-    expect(lines).toEqual(["\u001b[38;5;196;48;5;21m▀\u001b[39;49m"]);
+    expect(lines).toEqual([
+      "\u001b[38;5;16;48;5;231m▀\u001b[38;5;67;48;5;243m▀\u001b[39;49m",
+    ]);
   });
 
   it("leaves transparent pixels to the terminal background", () => {
@@ -40,16 +48,6 @@ describe("renderBlocks", () => {
     expect(lines).toEqual([
       " \u001b[38;2;255;0;0m▀\u001b[38;2;0;0;255m▄\u001b[39;49m",
     ]);
-  });
-
-  it("only changes colors when the next cell needs different ones", () => {
-    const lines = renderBlocks(image(2, 2, [RED, RED, BLUE, BLUE]), {
-      columns: 2,
-      rows: 1,
-      level: 3,
-      background: null,
-    });
-    expect(lines).toEqual(["\u001b[38;2;255;0;0;48;2;0;0;255m▀▀\u001b[39;49m"]);
   });
 
   it("scales the picture to the requested cells", () => {

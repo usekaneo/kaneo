@@ -53,12 +53,19 @@ it("refreshes authorized workspace tabs after archive and restore", async () => 
       role: "project-reader",
       joinedAt: new Date(),
     });
-    await db.insert(schema.workspaceMemberAccessTable).values({
-      workspaceId,
-      userId: restricted.user.id,
-      projectAccess: "selected",
-    });
+    await db.insert(schema.workspaceMemberAccessTable).values(
+      [restricted, projectReader].map(({ user }) => ({
+        workspaceId,
+        userId: user.id,
+        projectAccess: "selected" as const,
+      })),
+    );
     const { project, columns } = await createProjectFixture({ workspaceId });
+    await db.insert(schema.workspaceMemberProjectTable).values({
+      workspaceId,
+      userId: projectReader.user.id,
+      projectId: project.id,
+    });
     await db.insert(schema.taskTable).values({
       projectId: project.id,
       title: "Assigned work",
@@ -91,6 +98,11 @@ it("refreshes authorized workspace tabs after archive and restore", async () => 
       ["archive", 0, 1],
       ["unarchive", 1, 2],
     ] as const) {
+      mockAuthenticatedSession(projectReader.user);
+      const denied = await app.request(`/api/project/${project.id}/${action}`, {
+        method: "PUT",
+      });
+      expect(denied.status).toBe(403);
       mockAuthenticatedSession(owner.user);
       const response = await app.request(
         `/api/project/${project.id}/${action}`,
@@ -105,6 +117,23 @@ it("refreshes authorized workspace tabs after archive and restore", async () => 
       expect(projectReaderSend).toHaveBeenLastCalledWith(expectedMessage);
       expect(restrictedSend).not.toHaveBeenCalled();
       expect(outsiderSend).not.toHaveBeenCalled();
+      mockAuthenticatedSession(projectReader.user);
+      const list = `/api/project?workspaceId=${workspaceId}`;
+      const active = await app.request(list);
+      expect(active.status).toBe(200);
+      expect(await active.json()).toHaveLength(total);
+      const all = await app.request(`${list}&includeArchived=true`);
+      expect(all.status).toBe(200);
+      expect(await all.json()).toMatchObject([
+        {
+          id: project.id,
+          archivedAt: action === "archive" ? expect.any(String) : null,
+          statistics: { totalTasks: 1 },
+        },
+      ]);
+      mockAuthenticatedSession(restricted.user);
+      const hidden = await app.request(`${list}&includeArchived=true`);
+      expect(await hidden.json()).toEqual([]);
       expect(await readAssignedTotal(false)).toBe(total);
       expect(await readAssignedTotal(true)).toBe(total);
     }

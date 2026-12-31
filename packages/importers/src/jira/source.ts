@@ -57,7 +57,7 @@ export async function connectJira(
   };
 }
 
-export function projectDetail(project: JiraProject): string {
+function projectDetail(project: JiraProject): string {
   const type = PROJECT_TYPES.get(project.projectTypeKey ?? "");
   return type ? `${project.key} · ${type}` : project.key;
 }

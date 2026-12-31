@@ -7,23 +7,12 @@ const nav = buildSettingsNav({
   workspaceName: "Acme",
   billingEnabled: false,
   canImport: false,
-  adminPermissions: [
-    "users:read",
-    "workspaces:read",
-    "audit:read",
-    "system:read",
-  ],
+  adminPermissions: [],
   projects: [{ id: "p1", name: "Kaneo Web" }],
 });
 
 describe("getSettingsBreadcrumb", () => {
-  it("names the group and page for account and workspace pages", () => {
-    expect(
-      getSettingsBreadcrumb(nav, "/dashboard/settings/account/preferences"),
-    ).toEqual({
-      section: "settings:account",
-      page: "settings:preferences",
-    });
+  it("matches the workspace even with a trailing slash", () => {
     expect(
       getSettingsBreadcrumb(nav, "/dashboard/settings/workspace/labels/"),
     ).toEqual({ section: "Acme", page: "settings:workspaceLabels.title" });

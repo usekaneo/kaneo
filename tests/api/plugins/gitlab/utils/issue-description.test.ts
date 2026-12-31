@@ -5,21 +5,8 @@ import { taskDescriptionFromIssue } from "../../../../../apps/api/src/plugins/gi
 const taskId = "uhapfwllr062kqj36fd7k1eq";
 
 describe("taskDescriptionFromIssue", () => {
-  it("removes the footer Kaneo appended to a description", () => {
-    expect(
-      taskDescriptionFromIssue(formatIssueBody("Ten attempts per IP.", taskId)),
-    ).toBe("Ten attempts per IP.");
-  });
-
   it("returns an empty description when the body is only the footer", () => {
     expect(taskDescriptionFromIssue(formatIssueBody("", taskId))).toBe("");
-  });
-
-  it("keeps a multi-line description intact", () => {
-    const description = "First line.\n\n- a list item\n- another";
-    expect(taskDescriptionFromIssue(formatIssueBody(description, taskId))).toBe(
-      description,
-    );
   });
 
   it("leaves a description written in GitLab untouched", () => {
@@ -33,10 +20,11 @@ describe("taskDescriptionFromIssue", () => {
   });
 
   it("keeps a single footer across a GitLab edit followed by a Kaneo edit", () => {
+    const description = "Edited in GitLab.\n\n- a list item\n- another";
     const written = formatIssueBody("Original.", taskId);
-    const editedInGitlab = written.replace("Original.", "Edited in GitLab.");
-
+    const editedInGitlab = written.replace("Original.", description);
     const taskDescription = taskDescriptionFromIssue(editedInGitlab);
+    expect(taskDescription).toBe(description);
     const writtenAgain = formatIssueBody(`${taskDescription} More.`, taskId);
 
     expect(writtenAgain.match(/<sub>Task:/g)).toHaveLength(1);

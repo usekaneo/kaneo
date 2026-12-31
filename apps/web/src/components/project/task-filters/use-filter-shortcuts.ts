@@ -6,6 +6,7 @@ import { trackFilterOrder } from "./track-filter-order";
 export function useFilterShortcuts(
   subjects: FilterSubject[],
   clearFilters: () => void,
+  hasActiveFilters = false,
 ) {
   const order = useRef<string[]>([]);
   const activeIds = subjects
@@ -20,14 +21,15 @@ export function useFilterShortcuts(
     );
   }, [activeKey]);
 
-  const enabled = { enabled: activeIds.length > 0 };
-  useShortcut("clearAllFilters", clearFilters, enabled);
+  useShortcut("clearAllFilters", clearFilters, {
+    enabled: activeIds.length > 0 || hasActiveFilters,
+  });
   useShortcut(
     "clearLastFilter",
     () => {
       const last = order.current.at(-1);
       subjects.find((subject) => subject.id === last)?.onClear();
     },
-    enabled,
+    { enabled: activeIds.length > 0 },
   );
 }

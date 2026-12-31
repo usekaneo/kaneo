@@ -1,7 +1,7 @@
 import { inspect } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { OutboundRequestError } from "../../utils/outbound-request";
-import { handleTaskCreated } from "./events";
+import { discordPlugin } from "./index";
 
 const mocks = vi.hoisted(() => ({ select: vi.fn(), post: vi.fn() }));
 
@@ -54,26 +54,25 @@ describe("Discord delivery error logging", () => {
       // JSON.stringify alone would miss those disclosures.
       error.stack = `private-stack ${webhookUrl}`;
       mocks.post.mockRejectedValueOnce(error);
-      mocks.select
-        .mockReturnValueOnce(
-          selectChain([
-            {
-              title: "Task",
-              number: 1,
-              status: "to-do",
-              priority: "low",
-              columnName: "To do",
-              projectName: "Project",
-              workspaceId: "workspace",
-              projectId: "project",
-            },
-          ]),
-        )
-        .mockReturnValueOnce(selectChain([{ name: "User" }]));
+      mocks.select.mockReturnValueOnce(
+        selectChain([
+          {
+            title: "Task",
+            actorName: "User",
+            number: 1,
+            status: "to-do",
+            priority: "low",
+            columnName: "To do",
+            projectName: "Project",
+            workspaceId: "workspace",
+            projectId: "project",
+          },
+        ]),
+      );
       const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
       await expect(
-        handleTaskCreated(event, {
+        discordPlugin.onTaskCreated(event, {
           integrationId: "integration",
           projectId: "project",
           config: { webhookUrl, channelName: webhookUrl },

@@ -18,6 +18,7 @@ type ProjectDangerZoneProps = {
   isCurrentProject: boolean;
   workspaceId: string | undefined;
   canArchive: boolean;
+  flushPendingSave: () => Promise<boolean>;
   canDelete: boolean;
 };
 
@@ -26,6 +27,7 @@ export function ProjectDangerZone({
   isCurrentProject,
   workspaceId,
   canArchive,
+  flushPendingSave,
   canDelete,
 }: ProjectDangerZoneProps) {
   const { t } = useTranslation();
@@ -34,13 +36,11 @@ export function ProjectDangerZone({
   const [open, setOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const { mutateAsync: deleteProject, isPending } = useDeleteProject();
-  const { mutateAsync: archiveProject, isPending: isArchiving } =
-    useArchiveProject();
+  const [isArchiving, setIsArchiving] = useState(false);
+  const { mutateAsync: archiveProject } = useArchiveProject();
   const name = project?.name ?? "";
 
-  const leaveProject = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["projects"] });
-
+  const leaveProject = () => {
     navigate({
       to: "/dashboard/workspace/$workspaceId",
       params: { workspaceId: workspaceId || "" },
@@ -48,21 +48,45 @@ export function ProjectDangerZone({
   };
 
   const handleArchive = async () => {
-    if (!isCurrentProject || !project?.id) return;
+    if (
+      !canArchive ||
+      !isCurrentProject ||
+      !project?.id ||
+      !workspaceId ||
+      isArchiving
+    )
+      return;
 
+    setIsArchiving(true);
     try {
-      await archiveProject({ id: project.id });
+      if (!(await flushPendingSave())) {
+        setArchiveOpen(false);
+        toast.error(t("settings:projectGeneral.toastArchiveError"));
+        return;
+      }
+      await archiveProject({ id: project.id, action: "archive" });
       toast.success(t("settings:projectGeneral.toastArchived"), {
         icon: ArchiveIcon,
+        action: {
+          label: t("workspace:projects.archived"),
+          onClick: () =>
+            void navigate({
+              to: "/dashboard/workspace/$workspaceId/projects",
+              params: { workspaceId },
+              search: { archived: true },
+            }),
+        },
       });
       setArchiveOpen(false);
-      await leaveProject();
+      leaveProject();
     } catch (error) {
       toast.error(
         error instanceof Error
           ? error.message
           : t("settings:projectGeneral.toastArchiveError"),
       );
+    } finally {
+      setIsArchiving(false);
     }
   };
 
@@ -75,7 +99,8 @@ export function ProjectDangerZone({
         icon: Trash2Icon,
       });
       setOpen(false);
-      await leaveProject();
+      await queryClient.invalidateQueries({ queryKey: ["projects"] });
+      leaveProject();
     } catch (error) {
       toast.error(
         error instanceof Error
@@ -103,7 +128,9 @@ export function ProjectDangerZone({
               type="button"
               variant="destructive-outline"
               size="sm"
-              disabled={!project || !isCurrentProject}
+              disabled={
+                !project || !isCurrentProject || !workspaceId || isArchiving
+              }
               onClick={() => setArchiveOpen(true)}
             >
               {t("settings:projectGeneral.archiveProject")}
@@ -131,7 +158,7 @@ export function ProjectDangerZone({
         ) : null}
       </SettingsCard>
       <ConfirmDialog
-        open={archiveOpen}
+        open={archiveOpen && canArchive}
         onOpenChange={setArchiveOpen}
         title={t("settings:projectGeneral.archiveModalTitle")}
         description={t("settings:projectGeneral.archiveModalDescription", {
@@ -140,6 +167,7 @@ export function ProjectDangerZone({
         confirmLabel={t("settings:projectGeneral.archiveModalConfirm")}
         pendingLabel={t("settings:projectGeneral.archiving")}
         pending={isArchiving}
+        confirmDisabled={!isCurrentProject || !workspaceId}
         onConfirm={handleArchive}
       />
       {canDelete ? (

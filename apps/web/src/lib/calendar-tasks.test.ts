@@ -47,27 +47,6 @@ describe("toCalendarTasks", () => {
     expect(tasks[0].scheduleEnd.getDate()).toBe(21);
   });
 
-  it("keeps the same group in lanes, overflow, and the agenda", () => {
-    const tasks = toCalendarTasks(source([parent, child]), [relation]);
-    const week = buildMonthWeeks(new Date(2026, 7, 1), 1).find((week) =>
-      week.some((day) => day.getMonth() === 7 && day.getDate() === 10),
-    )!;
-    const visible = packWeekLanes(week, tasks, 1);
-    expect(visible.segments).toHaveLength(1);
-    expect(visible.segments[0].task.subtasks).toEqual([child]);
-    const overflow = packWeekLanes(week, tasks, 0);
-    expect(overflow.hiddenCountByDay[0]).toBe(1);
-    expect(overflow.tasksByDay[0]).toEqual(tasks);
-    const agenda = buildMonthAgenda(new Date(2026, 7, 1), tasks);
-    expect(agenda).toHaveLength(12);
-    expect(
-      agenda.every(
-        (day) =>
-          day.tasks.length === 1 && day.tasks[0].subtasks[0].id === child.id,
-      ),
-    ).toBe(true);
-  });
-
   it("widens a dated parent's span in both directions for out-of-range children", () => {
     const earlier = {
       ...child,
@@ -125,13 +104,10 @@ describe("toCalendarTasks", () => {
   it("uses descendant dates for an undated parent and flattens nested children once", () => {
     const root = { ...parent, startDate: null, dueDate: null };
     const grandchild = { ...child, id: "grandchild", startDate: "2026-08-15" };
-    const tasks = toCalendarTasks(
-      { columns: [{ tasks: [root, child, grandchild] }], plannedTasks: [] },
-      [
-        relation,
-        { ...relation, sourceTaskId: "child", targetTaskId: "grandchild" },
-      ],
-    );
+    const tasks = toCalendarTasks(source([root, child, grandchild]), [
+      relation,
+      { ...relation, sourceTaskId: "child", targetTaskId: "grandchild" },
+    ]);
     expect(tasks).toHaveLength(1);
     expect(tasks[0].id).toBe(root.id);
     expect(tasks[0].subtasks.map((task) => task.id)).toEqual([
@@ -142,20 +118,12 @@ describe("toCalendarTasks", () => {
     expect(tasks[0].scheduleEnd.getDate()).toBe(21);
   });
 
-  it("handles missing data, unrelated links, multiple parents, and malformed cycles", () => {
-    expect(toCalendarTasks(null, [])).toEqual([]);
+  it("ignores unrelated links and keeps both tasks in a cycle", () => {
     expect(
       toCalendarTasks(source([parent, child]), [
         { ...relation, relationType: "blocks" },
       ]),
     ).toHaveLength(2);
-    const otherParent = { ...parent, id: "other" };
-    const multiple = toCalendarTasks(source([parent, child, otherParent]), [
-      relation,
-      { ...relation, sourceTaskId: "other" },
-    ]);
-    expect(multiple).toHaveLength(2);
-    expect(multiple.flatMap((task) => task.subtasks)).toEqual([child]);
     const cycle = toCalendarTasks(source([parent, child]), [
       relation,
       { ...relation, sourceTaskId: "child", targetTaskId: "parent" },

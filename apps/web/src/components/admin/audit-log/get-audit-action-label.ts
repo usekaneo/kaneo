@@ -56,6 +56,22 @@ const ACTION_LABEL_KEYS = new Map([
     "instance.settings_updated",
     "settings:adminAuditLog.actions.instanceSettingsUpdated",
   ],
+  [
+    "instance.email_updated",
+    "settings:adminAuditLog.actions.instanceEmailUpdated",
+  ],
+  [
+    "instance.email_removed",
+    "settings:adminAuditLog.actions.instanceEmailRemoved",
+  ],
+  [
+    "instance.email_code_sign_in_updated",
+    "settings:adminAuditLog.actions.instanceEmailCodeSignInUpdated",
+  ],
+  [
+    "instance.plugin_data_purged",
+    "settings:adminAuditLog.actions.pluginDataPurged",
+  ],
 ]);
 
 /** Human wording for an action; actions this client doesn't know show as-is. */

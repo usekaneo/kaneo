@@ -1,35 +1,39 @@
 import { publishEvent } from "../../events";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { columnTable } from "../../database/schema";
+import {
+  lockPositionRows,
+  updatePositions,
+} from "../../database/update-positions";
 
 async function reorderColumns(
   projectId: string,
   columns: Array<{ id: string; position: number }>,
 ) {
   const updated = await db.transaction(async (tx) => {
-    for (const col of [...columns].sort((left, right) =>
-      left.id.localeCompare(right.id),
-    )) {
-      const [updated] = await tx
-        .update(columnTable)
-        .set({ position: col.position })
-        .where(
-          and(eq(columnTable.id, col.id), eq(columnTable.projectId, projectId)),
-        )
-        .returning({ id: columnTable.id });
-
-      if (!updated) {
-        throw new HTTPException(400, {
-          message: `Column ${col.id} does not belong to this project`,
-        });
-      }
+    const scope = eq(columnTable.projectId, projectId);
+    const positions = new Map(
+      columns.map(({ id, position }) => [id, position]),
+    );
+    const locked = await lockPositionRows(tx, columnTable, scope, [
+      ...positions.keys(),
+    ]);
+    // Keep the database's validation order for invalid positions.
+    const changes = new Map(locked.map(({ id }) => [id, positions.get(id)!]));
+    const missing = columns.find(({ id }) => !changes.has(id));
+    if (missing) {
+      throw new HTTPException(400, {
+        message: `Column ${missing.id} does not belong to this project`,
+      });
     }
 
+    await updatePositions(tx, columnTable, scope, changes);
+
     return tx.query.columnTable.findMany({
-      where: eq(columnTable.projectId, projectId),
-      orderBy: (columns, { asc }) => [asc(columns.position)],
+      where: scope,
+      orderBy: (columns, { asc }) => [asc(columns.position), asc(columns.id)],
     });
   });
 

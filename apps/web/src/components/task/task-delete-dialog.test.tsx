@@ -115,16 +115,6 @@ describe("TaskDeleteDialog", () => {
     expect(onDeleted).toHaveBeenCalledTimes(1);
   });
 
-  it("opens the confirmation from the keyboard shortcut", async () => {
-    mocks.deleteTask.mockResolvedValue({ id: "task-1" });
-    renderTaskDelete();
-
-    fireEvent.keyDown(document, { key: "Backspace", ctrlKey: true });
-
-    expect(await screen.findByText("tasks:delete.title")).toBeTruthy();
-    expect(mocks.deleteTask).not.toHaveBeenCalled();
-  });
-
   it.each([
     ["an input", () => document.createElement("input")],
     ["a textarea", () => document.createElement("textarea")],
@@ -161,11 +151,12 @@ describe("TaskDeleteDialog", () => {
     expect(screen.queryByText("tasks:delete.title")).toBeNull();
   });
 
-  it("closes the confirmation when the view switches to another task", async () => {
+  it("opens confirmation by shortcut and closes it when the task changes", async () => {
     const { switchTask } = renderTaskDelete();
 
     fireEvent.keyDown(document, { key: "Backspace", ctrlKey: true });
     expect(await screen.findByText("tasks:delete.title")).toBeTruthy();
+    expect(mocks.deleteTask).not.toHaveBeenCalled();
 
     switchTask("task-2");
 

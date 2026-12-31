@@ -59,8 +59,9 @@ export function disconnectSockets() {
   for (const disconnect of connected.splice(0)) disconnect();
 }
 
-export function meStatus(app: App, cookies: string) {
-  return app
-    .request("/api/user/me", { headers: { cookie: cookies } })
-    .then((response) => response.status);
+export async function meStatus(app: App, cookies: string) {
+  const response = await app.request("/api/user/me", {
+    headers: { cookie: cookies },
+  });
+  return response.status;
 }

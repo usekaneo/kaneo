@@ -2,20 +2,17 @@ import { client } from "@kaneo/libs";
 import type { InferRequestType } from "hono/client";
 import { HttpError } from "@/lib/http-error";
 
-export type ArchiveProjectRequest = InferRequestType<
+type ArchiveProjectRequest = InferRequestType<
   (typeof client)["project"][":id"]["archive"]["$put"]
->["param"];
+>["param"] & { action: "archive" | "unarchive" };
 
-async function archiveProject({ id }: ArchiveProjectRequest) {
-  const response = await client.project[":id"].archive.$put({ param: { id } });
+export default async function archiveProject({
+  id,
+  action,
+}: ArchiveProjectRequest) {
+  const response = await client.project[":id"][action].$put({ param: { id } });
 
-  if (!response.ok) {
-    throw await HttpError.fromResponse(response);
-  }
+  if (!response.ok) throw await HttpError.fromResponse(response);
 
-  const data = await response.json();
-
-  return data;
+  return response.json();
 }
-
-export default archiveProject;

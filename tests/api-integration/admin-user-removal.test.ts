@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import {
   afterAll,
@@ -7,34 +6,16 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
-import { signUpWithSession } from "./helpers/auth-session";
+import { signInWithRole } from "./helpers/admin/instance-roles";
+import { addWorkspaceMember } from "./helpers/project-access/add-workspace-member";
 import { resetTestDatabase } from "./helpers/database";
 import { createWorkspaceMember } from "./helpers/fixtures";
 
 type App = ReturnType<typeof createApp>["app"];
-
-async function addMember(workspaceId: string, role: string) {
-  const userId = `user-${randomUUID()}`;
-  const [user] = await db
-    .insert(schema.userTable)
-    .values({
-      id: userId,
-      email: `${userId}@example.com`,
-      emailVerified: true,
-      name: "Other Member",
-    })
-    .returning();
-  await db.insert(schema.workspaceUserTable).values({
-    workspaceId,
-    userId: user.id,
-    role,
-    joinedAt: new Date(),
-  });
-  return user;
-}
 
 async function seedCredentials(userId: string) {
   const now = new Date();
@@ -87,17 +68,11 @@ async function countRows(userId: string, workspaceId: string) {
 }
 
 describe("API integration: admin user removal", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
+  beforeEach(resetTestDatabase);
 
   it("deletes the workspace a sole member owned together with the user", async () => {
     const { app } = createApp();
-    const admin = await signUpWithSession(app, {
-      email: "admin@example.com",
-      name: "Instance Admin",
-      role: "admin",
-    });
+    const admin = await signInWithRole(app, "admin");
     const target = await createWorkspaceMember({ role: "owner" });
     await seedCredentials(target.user.id);
 
@@ -115,16 +90,12 @@ describe("API integration: admin user removal", () => {
 
   it("refuses to remove the only owner of a shared workspace and keeps the account intact", async () => {
     const { app } = createApp();
-    const admin = await signUpWithSession(app, {
-      email: "admin@example.com",
-      name: "Instance Admin",
-      role: "admin",
-    });
+    const admin = await signInWithRole(app, "admin");
     const target = await createWorkspaceMember({
       role: "owner",
       workspaceName: "Acme",
     });
-    await addMember(target.workspace.id, "member");
+    await addWorkspaceMember(target.workspace.id);
     await seedCredentials(target.user.id);
 
     const response = await removeUser(app, admin.cookies, target.user.id);
@@ -142,16 +113,7 @@ describe("API integration: admin user removal", () => {
 
   it("rejects callers who are not instance administrators without touching data", async () => {
     const { app } = createApp();
-    await signUpWithSession(app, {
-      email: "admin@example.com",
-      name: "Instance Admin",
-      role: "admin",
-    });
-    const caller = await signUpWithSession(app, {
-      email: "member@example.com",
-      name: "Regular Member",
-      role: "user",
-    });
+    const caller = await signInWithRole(app, "user");
     const target = await createWorkspaceMember({ role: "owner" });
     await seedCredentials(target.user.id);
 
@@ -181,11 +143,7 @@ describe("API integration: admin user removal", () => {
 
   it("does not let an administrator remove their own account through the admin endpoint", async () => {
     const { app } = createApp();
-    const admin = await signUpWithSession(app, {
-      email: "admin@example.com",
-      name: "Instance Admin",
-      role: "admin",
-    });
+    const admin = await signInWithRole(app, "admin");
 
     const response = await removeUser(app, admin.cookies, admin.userId);
 
@@ -198,37 +156,16 @@ describe("API integration: admin user removal", () => {
   });
 
   describe("with billing enabled", () => {
-    const cloudEnv = {
-      KANEO_CLOUD: "true",
-      CREEM_API_KEY: "creem_test_dummy",
-      CREEM_WEBHOOK_SECRET: "whsec_dummy",
-    };
-    const saved: Record<string, string | undefined> = {};
-
     beforeAll(() => {
-      for (const [key, value] of Object.entries(cloudEnv)) {
-        saved[key] = process.env[key];
-        process.env[key] = value;
-      }
+      vi.stubEnv("KANEO_CLOUD", "true");
+      vi.stubEnv("CREEM_API_KEY", "creem_test_dummy");
+      vi.stubEnv("CREEM_WEBHOOK_SECRET", "whsec_dummy");
     });
-
-    afterAll(() => {
-      for (const key of Object.keys(cloudEnv)) {
-        if (saved[key] === undefined) {
-          delete process.env[key];
-        } else {
-          process.env[key] = saved[key];
-        }
-      }
-    });
+    afterAll(() => vi.unstubAllEnvs());
 
     it("refuses to remove the only member of a workspace with an active subscription", async () => {
       const { app } = createApp();
-      const admin = await signUpWithSession(app, {
-        email: "admin@example.com",
-        name: "Instance Admin",
-        role: "admin",
-      });
+      const admin = await signInWithRole(app, "admin");
       const owner = await createWorkspaceMember({
         role: "owner",
         workspaceName: "Paid Space",

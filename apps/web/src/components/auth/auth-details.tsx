@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-export type AuthDetail = {
+type AuthDetail = {
   label: string;
   value: ReactNode;
   mono?: boolean;

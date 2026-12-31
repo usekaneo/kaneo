@@ -5,6 +5,7 @@ import deleteLabel from "../../apps/api/src/label/controllers/delete-label";
 import updateLabel from "../../apps/api/src/label/controllers/update-label";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createWorkspaceMember,
   createProjectFixture,
 } from "./helpers/fixtures";
@@ -15,11 +16,12 @@ beforeEach(async () => {
   publish.mockReset();
 });
 async function task(projectId: string, number: number) {
-  const [row] = await db
-    .insert(schema.taskTable)
-    .values({ projectId, number, title: `Task ${number}`, status: "to-do" })
-    .returning();
-  return row;
+  return insertFixture(schema.taskTable, {
+    projectId,
+    number,
+    title: `Task ${number}`,
+    status: "to-do",
+  });
 }
 it("announces committed workspace label edits once per affected board", async () => {
   const { workspace } = await createWorkspaceMember();
@@ -39,13 +41,15 @@ it("announces committed workspace label edits once per affected board", async ()
     task(second.id, 1),
     task(foreign.id, 1),
   ]);
-  const [root] = await db
-    .insert(schema.labelTable)
-    .values({ workspaceId: workspace.id, name: "Old", color: "#000000" })
-    .returning();
+  const root = await insertFixture(schema.labelTable, {
+    workspaceId: workspace.id,
+    name: "Old",
+    color: "#000000",
+  });
   await db.insert(schema.labelTable).values(
     [a, b, c].map((row) => ({
       taskId: row.id,
+      workspaceLabelId: root.id,
       workspaceId: workspace.id,
       name: "Old",
       color: "#000000",
@@ -89,6 +93,7 @@ it("announces committed workspace label edits once per affected board", async ()
   await updateLabel(root.id, "Renamed", "#123456");
   expect(publish.mock.calls.map((call) => call)).toEqual(
     expect.arrayContaining([
+      ["workspace.labels_updated", { workspaceId: workspace.id }],
       ["project.updated", { projectId: first.id }],
       ["project.updated", { projectId: second.id }],
       [
@@ -97,7 +102,7 @@ it("announces committed workspace label edits once per affected board", async ()
       ],
     ]),
   );
-  expect(publish).toHaveBeenCalledTimes(3);
+  expect(publish).toHaveBeenCalledTimes(4);
   const labels = await db.query.labelTable.findMany();
   expect(
     labels
@@ -112,15 +117,12 @@ it("announces a direct task label recolor and emits nothing for a failed edit", 
   const { workspace } = await createWorkspaceMember();
   const { project } = await createProjectFixture({ workspaceId: workspace.id });
   const row = await task(project.id, 1);
-  const [label] = await db
-    .insert(schema.labelTable)
-    .values({
-      taskId: row.id,
-      workspaceId: workspace.id,
-      name: "Bug",
-      color: "#000000",
-    })
-    .returning();
+  const label = await insertFixture(schema.labelTable, {
+    taskId: row.id,
+    workspaceId: workspace.id,
+    name: "Bug",
+    color: "#000000",
+  });
   await updateLabel(label.id, "Bug", "#123456");
   expect(publish.mock.calls).toEqual([
     ["project.updated", { projectId: project.id }],
@@ -142,10 +144,11 @@ it("announces an unassigned workspace label edit to every local board's choices"
   });
   const { workspace: foreign } = await createWorkspaceMember();
   await createProjectFixture({ workspaceId: foreign.id });
-  const [label] = await db
-    .insert(schema.labelTable)
-    .values({ workspaceId: workspace.id, name: "Unassigned", color: "red" })
-    .returning();
+  const label = await insertFixture(schema.labelTable, {
+    workspaceId: workspace.id,
+    name: "Unassigned",
+    color: "red",
+  });
   publish.mockImplementation(async () => {
     expect(
       await db.query.labelTable.findFirst({
@@ -156,11 +159,12 @@ it("announces an unassigned workspace label edit to every local board's choices"
   await updateLabel(label.id, "Renamed", "blue");
   expect(publish.mock.calls).toEqual(
     expect.arrayContaining([
+      ["workspace.labels_updated", { workspaceId: workspace.id }],
       ["project.updated", { projectId: first.id }],
       ["project.updated", { projectId: second.id }],
     ]),
   );
-  expect(publish).toHaveBeenCalledTimes(2);
+  expect(publish).toHaveBeenCalledTimes(3);
 });
 
 it("refreshes sync label choices on deletion without requiring changed task links", async () => {
@@ -175,23 +179,21 @@ it("refreshes sync label choices on deletion without requiring changed task link
   const { project: foreign } = await createProjectFixture({
     workspaceId: foreignWorkspace.id,
   });
-  const [label] = await db
-    .insert(schema.labelTable)
-    .values({ workspaceId: workspace.id, name: "Unassigned", color: "red" })
-    .returning();
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: first.id,
-      type: "gitea",
-      config: JSON.stringify({
-        syncRules: {
-          outgoing: { mode: "labels", match: "any", labels: [label.id] },
-          incoming: { mode: "all" },
-        },
-      }),
-    })
-    .returning();
+  const label = await insertFixture(schema.labelTable, {
+    workspaceId: workspace.id,
+    name: "Unassigned",
+    color: "red",
+  });
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: first.id,
+    type: "gitea",
+    config: JSON.stringify({
+      syncRules: {
+        outgoing: { mode: "labels", match: "any", labels: [label.id] },
+        incoming: { mode: "all" },
+      },
+    }),
+  });
   await db.insert(schema.integrationTable).values([
     {
       projectId: second.id,
@@ -206,6 +208,7 @@ it("refreshes sync label choices on deletion without requiring changed task link
 
   expect(publish.mock.calls).toEqual(
     expect.arrayContaining([
+      ["workspace.labels_updated", { workspaceId: workspace.id }],
       [
         "integration.sync_labels_changed",
         { projectId: first.id, integrationId: integration.id },
@@ -214,7 +217,7 @@ it("refreshes sync label choices on deletion without requiring changed task link
       ["project.updated", { projectId: second.id }],
     ]),
   );
-  expect(publish).toHaveBeenCalledTimes(3);
+  expect(publish).toHaveBeenCalledTimes(4);
   expect(
     await db.query.labelTable.findFirst({
       where: eq(schema.labelTable.id, label.id),

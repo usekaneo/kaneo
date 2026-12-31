@@ -1,14 +1,13 @@
 import {
+  addDays,
   eachDayOfInterval,
   endOfMonth,
-  isAfter,
-  isBefore,
   startOfDay,
   startOfMonth,
 } from "date-fns";
 import type { PackableTask } from "./month-grid-model";
 
-export type AgendaDay<TTask extends PackableTask> = {
+type AgendaDay<TTask extends PackableTask> = {
   day: Date;
   tasks: TTask[];
 };
@@ -26,15 +25,29 @@ export function buildMonthAgenda<TTask extends PackableTask>(
     start: startOfMonth(visibleMonth),
     end: endOfMonth(visibleMonth),
   });
+  const lastDay = days.at(-1);
+  if (!lastDay) return [];
 
-  return days
-    .map((day) => ({
-      day,
-      tasks: tasks.filter(
-        (task) =>
-          !isAfter(startOfDay(task.scheduleStart), day) &&
-          !isBefore(startOfDay(task.scheduleEnd), day),
-      ),
-    }))
-    .filter((entry) => entry.tasks.length > 0);
+  const agenda: Array<AgendaDay<TTask>> = days.map((day) => ({
+    day,
+    tasks: [],
+  }));
+  const dayStarts = days.map((day) => day.getTime());
+  const nextMonth = startOfDay(addDays(lastDay, 1)).getTime();
+
+  for (const task of tasks) {
+    const start = task.scheduleStart.getTime();
+    const end = task.scheduleEnd.getTime();
+    if (end < dayStarts[0] || start >= nextMonth) continue;
+
+    // Use local day boundaries, including the day containing each endpoint.
+    let index = 0;
+    while (index + 1 < days.length && dayStarts[index + 1] <= start) index += 1;
+    while (index < days.length && dayStarts[index] <= end) {
+      agenda[index].tasks.push(task);
+      index += 1;
+    }
+  }
+
+  return agenda.filter((entry) => entry.tasks.length > 0);
 }

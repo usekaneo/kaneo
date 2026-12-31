@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
+import { preloadNamespaces } from "@/lib/i18n";
 import { useFilterSubjects } from "@/components/project/task-filters/use-filter-subjects";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
@@ -55,12 +56,14 @@ const project: ProjectWithTasks = {
   ],
 };
 
+beforeAll(() => preloadNamespaces("en-US"));
+
 afterEach(() => window.localStorage.clear());
 
 describe("saved label filters", () => {
   it.each([false, true])(
     "updates new assignments with negation=%s",
-    async (negated) => {
+    (negated) => {
       const client = new QueryClient({
         defaultOptions: { queries: { retry: false, staleTime: Infinity } },
       });
@@ -79,11 +82,9 @@ describe("saved label filters", () => {
         ({ current }) => useTaskFiltersWithLabelsSupport(current, current.id),
         { wrapper, initialProps: { current: project } },
       );
-      await waitFor(() => {
-        expect(result.current.filterTasks([task])).toHaveLength(
-          negated ? 1 : 0,
-        );
-      });
+      expect(result.current.filteredProject?.columns[0].tasks).toEqual(
+        negated ? [task] : [],
+      );
 
       const attached = { ...root, id: "new-task-label" };
       const updatedTask = { ...task, labels: [attached] };
@@ -94,11 +95,9 @@ describe("saved label filters", () => {
           columns: [{ ...project.columns[0], tasks: [updatedTask] }],
         },
       });
-      await waitFor(() => {
-        expect(result.current.filterTasks([updatedTask])).toHaveLength(
-          negated ? 0 : 1,
-        );
-      });
+      expect(result.current.filteredProject?.columns[0].tasks).toEqual(
+        negated ? [] : [updatedTask],
+      );
       expect(
         JSON.parse(
           window.localStorage.getItem("kaneo:board-filters:project-1") ?? "{}",
@@ -106,68 +105,62 @@ describe("saved label filters", () => {
       ).toEqual([root.id]);
 
       rerender({ current: project });
-      expect(result.current.filterTasks([task])).toHaveLength(negated ? 1 : 0);
+      expect(result.current.filteredProject?.columns[0].tasks).toEqual(
+        negated ? [task] : [],
+      );
     },
   );
 
-  it.each([
-    ["red", "red"],
-    ["#bb87fc", "#BB87FC"],
-  ])(
-    "can uncheck a remote %s/%s group with stale workspace options",
-    (color, assignedColor) => {
-      const label = { ...root, color };
-      const client = new QueryClient({
-        defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-      });
-      client.setQueryData(["labels", "workspace-1"], [label]);
-      window.localStorage.setItem(
-        "kaneo:board-filters:project-1",
-        JSON.stringify({ labels: [root.id] }),
-      );
-      const wrapper = ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={client}>{children}</QueryClientProvider>
-      );
-      const updatedTask = {
-        ...task,
-        labels: [{ ...label, color: assignedColor, id: "remote-copy" }],
-      };
-      const current = {
-        ...project,
-        columns: [{ ...project.columns[0], tasks: [updatedTask] }],
-      };
-      const { result } = renderHook(
-        () => {
-          const controls = useTaskFiltersWithLabelsSupport(current, current.id);
-          const subjects = useFilterSubjects({
-            controls,
-            options: {
-              labels: [label],
-              members: [],
-              customFields: [],
-              usedCustomFieldValues: {},
-            },
-            tasks: [updatedTask],
-            showStatus: false,
-          });
-          return {
-            controls,
-            labels: subjects.find((subject) => subject.id === "labels")!,
-          };
-        },
-        { wrapper },
-      );
+  it("unchecks a remote group despite stale options and mixed-case colors", () => {
+    const label = { ...root, color: "#bb87fc" };
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    });
+    client.setQueryData(["labels", "workspace-1"], [label]);
+    window.localStorage.setItem(
+      "kaneo:board-filters:project-1",
+      JSON.stringify({ labels: [root.id] }),
+    );
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const updatedTask = {
+      ...task,
+      labels: [{ ...label, color: "#BB87FC", id: "remote-copy" }],
+    };
+    const current = {
+      ...project,
+      columns: [{ ...project.columns[0], tasks: [updatedTask] }],
+    };
+    const { result } = renderHook(
+      () => {
+        const controls = useTaskFiltersWithLabelsSupport(current, current.id);
+        const subjects = useFilterSubjects({
+          controls,
+          options: {
+            labels: [label],
+            members: [],
+            customFields: [],
+            usedCustomFieldValues: {},
+          },
+          tasks: [updatedTask],
+          showStatus: false,
+        });
+        return {
+          controls,
+          labels: subjects.find((subject) => subject.id === "labels")!,
+        };
+      },
+      { wrapper },
+    );
 
-      expect(result.current.controls.filterTasks([updatedTask])).toHaveLength(
-        1,
-      );
-      expect(result.current.labels.options[0]?.count).toBe(1);
-      act(() => result.current.labels.onToggle(root.id));
-      expect(result.current.labels.selected).toEqual([]);
-      expect(result.current.controls.filters.labels).toBeNull();
-      expect(result.current.controls.hasActiveFilters).toBe(false);
-    },
-  );
+    expect(result.current.controls.filterTasks([updatedTask])).toHaveLength(1);
+    expect(result.current.labels.options[0]?.count).toBe(1);
+    act(() => result.current.labels.onToggle(root.id));
+    expect(result.current.labels.selected).toEqual([]);
+    expect(result.current.controls.filters.labels).toBeNull();
+    expect(result.current.controls.hasActiveFilters).toBe(false);
+  });
 
   it("uses the current task metadata when a saved assignment is renamed", () => {
     const client = new QueryClient({

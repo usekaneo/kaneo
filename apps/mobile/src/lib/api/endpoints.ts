@@ -24,7 +24,6 @@ import type {
   TaskRelation,
   TimeEntry,
   UpdateNotificationPreferences,
-  UpdateTaskBody,
   Workspace,
   WorkspaceActivity,
   WorkspaceCapabilities,
@@ -49,6 +48,15 @@ const del = <T>(
   body?: unknown,
   query?: Record<string, string | undefined>,
 ) => request<T>(path, { method: "DELETE", body, query });
+
+function pickerTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    // Older devices can still send the original timestamp.
+    return undefined;
+  }
+}
 
 /** Kaneo REST API. Every route lives under `/api`; Better Auth routes are under `/api/auth`. */
 export const api = {
@@ -80,6 +88,10 @@ export const api = {
         return get<Workspace[]>("api/auth/organization/list");
       throw e;
     }),
+  myProjectAccess: (workspaceId: string) =>
+    get<{ projectAccess: "all" | "selected" }>(
+      `api/workspace/${workspaceId}/project-access/me`,
+    ),
   workspaceCapabilities: (workspaceId: string) =>
     get<WorkspaceCapabilities>(`api/workspace/${workspaceId}/capabilities`),
   workspacePermission: (
@@ -185,12 +197,23 @@ export const api = {
     put<unknown>(`api/project/${id}/move`, { workspaceId }),
 
   // --- Tasks ---
-  board: (projectId: string, page?: number, relatedPage?: number) =>
-    get<BoardResponse>(`api/task/tasks/${projectId}`, {
+  board: (
+    projectId: string,
+    page?: number,
+    relatedPage?: number,
+    signal?: AbortSignal,
+  ) => {
+    const query = {
       page,
       relatedPage,
+      includeDescriptions: "false",
       limit: 100,
-    }),
+    };
+    return request<BoardResponse>(`api/task/tasks/${projectId}`, {
+      query,
+      signal,
+    });
+  },
   assignedTasks: (workspaceId: string) =>
     get<AssignedTasks>("api/task/assigned", { workspaceId }),
   task: (id: string) => get<Task>(`api/task/${id}`, { view: "detail" }),
@@ -201,9 +224,12 @@ export const api = {
   descriptionPage: (id: string, offset: number, version?: string) =>
     get<DescriptionPage>(`api/task/${id}/description`, { offset, version }),
   createTask: (projectId: string, body: CreateTaskBody) =>
-    post<Task>(`api/task/${projectId}`, body),
-  updateTask: (id: string, body: UpdateTaskBody) =>
-    put<Task>(`api/task/${id}`, body),
+    post<Task>(`api/task/${projectId}`, {
+      ...body,
+      dueDateTimeZone: body.dueDate
+        ? (body.dueDateTimeZone ?? pickerTimeZone())
+        : undefined,
+    }),
   deleteTask: (id: string) => del<unknown>(`api/task/${id}`),
   updateTitle: (id: string, title: string) =>
     put<Task>(`api/task/title/${id}`, { title }),
@@ -220,7 +246,16 @@ export const api = {
       keepNulls: true,
     }),
   updateDueDate: (id: string, dueDate: string | null) =>
-    put<Task>(`api/task/due-date/${id}`, { dueDate }),
+    put<Task>(`api/task/due-date/${id}`, {
+      dueDate,
+      dueDateTimeZone: dueDate ? pickerTimeZone() : undefined,
+    }),
+  updateStartDate: (id: string, startDate: string | null) =>
+    request<Task>(`api/task/${id}`, {
+      method: "PATCH",
+      body: { startDate },
+      keepNulls: true,
+    }),
   moveTask: (
     id: string,
     destinationProjectId: string,
@@ -281,8 +316,10 @@ export const api = {
     del<unknown>("api/activity/comment", { activityId }),
 
   // --- Labels ---
-  workspaceLabels: (workspaceId: string) =>
-    get<Label[]>(`api/label/workspace/${workspaceId}`),
+  workspaceLabels: (
+    workspaceId: string,
+    query?: { definitionsOnly?: "true" | "false" },
+  ) => get<Label[]>(`api/label/workspace/${workspaceId}`, query),
   taskLabels: (taskId: string) => get<Label[]>(`api/label/task/${taskId}`),
   createLabel: (body: {
     name: string;
@@ -369,5 +406,3 @@ export const api = {
   search: (q: string, workspaceId: string, type = "all") =>
     get<SearchResponse>("api/search", { q, workspaceId, type, limit: "30" }),
 };
-
-export type { Json };

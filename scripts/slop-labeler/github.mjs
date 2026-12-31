@@ -1,6 +1,6 @@
 const maxResponseBytes = 8_000_000;
 
-export function validateRepository(repository) {
+function validateRepository(repository) {
   if (!/^[A-Za-z0-9][\w.-]*\/[A-Za-z0-9][\w.-]*$/.test(repository ?? "")) {
     throw new Error("Invalid GitHub repository.");
   }
@@ -65,14 +65,14 @@ export class GitHub {
     return JSON.parse(Buffer.concat(chunks).toString("utf8"));
   }
 
-  async list(path, maxPages = 30) {
+  async list(path, { maxPages = 30, expectedCount } = {}) {
     const items = [];
     for (let page = 1; page <= maxPages; page++) {
       const result = await this.request(`${path}?per_page=100&page=${page}`);
       if (!Array.isArray(result))
         throw new Error("Invalid GitHub list response.");
       items.push(...result);
-      if (result.length < 100) return items;
+      if (result.length < 100 || items.length === expectedCount) return items;
     }
     throw new Error("GitHub pagination exceeded the scan limit.");
   }

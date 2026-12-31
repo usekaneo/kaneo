@@ -1,10 +1,11 @@
-import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { asc, eq } from "drizzle-orm";
+import { assert, beforeEach, describe, expect, it } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -28,30 +29,22 @@ async function fixture({
   const { project, columns } = await createProjectFixture({
     workspaceId: member.workspace.id,
   });
-  const [field] = await db
-    .insert(schema.customFieldDefinitionTable)
-    .values({
-      projectId: project.id,
-      name: "Size",
-      required: false,
-      position: 0,
-      ...fieldSeed,
-    })
-    .returning();
+  const field = await insertFixture(schema.customFieldDefinitionTable, {
+    projectId: project.id,
+    name: "Size",
+    required: false,
+    position: 0,
+    ...fieldSeed,
+  });
 
-  const tasks = [];
   for (const [index, value] of values.entries()) {
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: `Task ${index + 1}`,
-        number: index + 1,
-        status: "to-do",
-        columnId: columns.todo.id,
-      })
-      .returning();
-    tasks.push(task);
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: `Task ${index + 1}`,
+      number: index + 1,
+      status: "to-do",
+      columnId: columns.todo.id,
+    });
     if (value !== null) {
       await db
         .insert(schema.customFieldValueTable)
@@ -69,7 +62,7 @@ async function fixture({
       body: JSON.stringify(body),
     });
 
-  return { member, project, field, tasks, app, update };
+  return { field, update };
 }
 
 async function readField(id: string) {
@@ -77,18 +70,19 @@ async function readField(id: string) {
     .select()
     .from(schema.customFieldDefinitionTable)
     .where(eq(schema.customFieldDefinitionTable.id, id));
+  assert(field);
   return field;
 }
 
 async function readValues(fieldId: string) {
+  const { taskTable, customFieldValueTable: values } = schema;
   const rows = await db
-    .select({
-      taskId: schema.customFieldValueTable.taskId,
-      value: schema.customFieldValueTable.value,
-    })
-    .from(schema.customFieldValueTable)
-    .where(eq(schema.customFieldValueTable.fieldId, fieldId));
-  return new Map(rows.map((row) => [row.taskId, row.value]));
+    .select({ value: values.value })
+    .from(values)
+    .innerJoin(taskTable, eq(taskTable.id, values.taskId))
+    .where(eq(values.fieldId, fieldId))
+    .orderBy(asc(taskTable.number));
+  return rows.map(({ value }) => value);
 }
 
 describe("PUT /custom-field/{id}", () => {
@@ -123,7 +117,7 @@ describe("PUT /custom-field/{id}", () => {
   });
 
   it("fills tasks without a value when a field becomes required", async () => {
-    const { field, tasks, update } = await fixture({
+    const { field, update } = await fixture({
       field: { type: "text" },
       values: ["Acme", null, ""],
     });
@@ -131,10 +125,11 @@ describe("PUT /custom-field/{id}", () => {
     const response = await update({ required: true, defaultValue: "Internal" });
 
     expect(response.status, await response.clone().text()).toBe(200);
-    const values = await readValues(field.id);
-    expect(values.get(tasks[0].id)).toBe("Acme");
-    expect(values.get(tasks[1].id)).toBe("Internal");
-    expect(values.get(tasks[2].id)).toBe("Internal");
+    expect(await readValues(field.id)).toEqual([
+      "Acme",
+      "Internal",
+      "Internal",
+    ]);
   });
 
   it("rejects making a field required without a default", async () => {
@@ -162,16 +157,10 @@ describe("PUT /custom-field/{id}", () => {
   });
 
   it("hides fields in other workspaces", async () => {
-    const { field } = await fixture({ field: { type: "text" } });
+    const { field, update } = await fixture({ field: { type: "text" } });
     const outsider = await createWorkspaceMember({ role: "admin" });
     mockAuthenticatedSession(outsider.user);
-    const { app } = createApp();
-
-    const response = await app.request(`/api/custom-field/${field.id}`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: "Renamed" }),
-    });
+    const response = await update({ name: "Renamed" });
 
     expect(response.status).toBe(404);
     expect((await readField(field.id)).name).toBe("Size");
@@ -188,7 +177,7 @@ describe("PUT /custom-field/{id}", () => {
   });
 
   it("rejects removing an option that a task uses and keeps its value", async () => {
-    const { field, tasks, update } = await fixture({
+    const { field, update } = await fixture({
       field: { type: "dropdown", options: ["Small", "Medium", "Large"] },
       values: ["Small"],
     });
@@ -204,7 +193,7 @@ describe("PUT /custom-field/{id}", () => {
       "Medium",
       "Large",
     ]);
-    expect((await readValues(field.id)).get(tasks[0].id)).toBe("Small");
+    expect(await readValues(field.id)).toEqual(["Small"]);
   });
 
   it("allows removing options no task uses", async () => {
@@ -220,7 +209,7 @@ describe("PUT /custom-field/{id}", () => {
   });
 
   it("converts task values when a dropdown starts allowing several", async () => {
-    const { field, tasks, update } = await fixture({
+    const { field, update } = await fixture({
       field: {
         type: "dropdown",
         options: ["Small", "Large"],
@@ -236,14 +225,11 @@ describe("PUT /custom-field/{id}", () => {
       type: "multiselect",
       defaultValue: '["Small"]',
     });
-    const values = await readValues(field.id);
-    expect(values.get(tasks[0].id)).toBe('["Small"]');
-    expect(values.get(tasks[1].id)).toBe('["Large"]');
-    expect(values.get(tasks[2].id)).toBe("");
+    expect(await readValues(field.id)).toEqual(['["Small"]', '["Large"]', ""]);
   });
 
   it("refuses to stop allowing several while a task has two picks", async () => {
-    const { field, tasks, update } = await fixture({
+    const { field, update } = await fixture({
       field: { type: "multiselect", options: ["iOS", "Web"] },
       values: ['["iOS","Web"]'],
     });
@@ -253,6 +239,6 @@ describe("PUT /custom-field/{id}", () => {
     expect(response.status).toBe(400);
     expect((await response.json()).message).toContain("more than one option");
     expect((await readField(field.id)).type).toBe("multiselect");
-    expect((await readValues(field.id)).get(tasks[0].id)).toBe('["iOS","Web"]');
+    expect(await readValues(field.id)).toEqual(['["iOS","Web"]']);
   });
 });

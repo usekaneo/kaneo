@@ -14,12 +14,12 @@ import { sessionStore } from "./session";
  * Kaneo has no mobile push service, so unread notifications are polled in the background
  * (the OS runs this at most every 15 minutes) and surfaced as local notifications.
  */
-export const BACKGROUND_TASK = "kaneo-notifications";
+const BACKGROUND_TASK = "kaneo-notifications";
 const SINCE_KEY = "kaneo.notifications.since";
 const CHANNEL_ID = "kaneo_activity";
 const MAX_POSTED = 5;
 
-export async function checkNotifications(): Promise<void> {
+async function checkNotifications(): Promise<void> {
   if (!sessionStore.get().ready) await sessionStore.hydrate();
   const session = sessionStore.get().session;
   if (!session) return;
@@ -37,15 +37,16 @@ export async function checkNotifications(): Promise<void> {
       trigger: Platform.OS === "android" ? { channelId: CHANNEL_ID } : null,
     });
   };
-  const unread = notifications
-    .filter(
-      (n) =>
-        n.isRead !== true &&
-        (parseInstant(n.createdAt)?.getTime() ?? 0) > since,
-    )
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  let newest = 0;
+  const unread = [];
+  for (const n of notifications) {
+    const time = parseInstant(n.createdAt)?.getTime() ?? 0;
+    newest = Math.max(newest, time);
+    if (n.isRead !== true && time > since) unread.push(n);
+  }
   // On the first run only remember where we are, so the existing backlog isn't replayed.
   if (since !== 0 && AppState.currentState !== "active") {
+    unread.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     // Past the cap, the oldest are folded into one summary instead of being dropped silently.
     const hidden = Math.max(0, unread.length - (MAX_POSTED - 1));
     const shown = hidden > 1 ? unread.slice(-(MAX_POSTED - 1)) : unread;
@@ -67,10 +68,7 @@ export async function checkNotifications(): Promise<void> {
       });
     }
   }
-  const newest = Math.max(
-    0,
-    ...notifications.map((n) => parseInstant(n.createdAt)?.getTime() ?? 0),
-  );
+  if (!sameAccount()) return;
   await AsyncStorage.setItem(
     SINCE_KEY,
     String(Math.max(since, newest || Date.now())),
@@ -86,7 +84,7 @@ TaskManager.defineTask(BACKGROUND_TASK, async () => {
   }
 });
 
-export async function setupNotificationChannel() {
+export async function requestNotificationPermission(): Promise<boolean> {
   if (Platform.OS === "android") {
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
       name: i18n.t("mobile:background.channelName"),
@@ -94,26 +92,28 @@ export async function setupNotificationChannel() {
       importance: Notifications.AndroidImportance.DEFAULT,
     });
   }
-}
-
-export async function requestNotificationPermission(): Promise<boolean> {
-  await setupNotificationChannel();
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) return true;
   const next = await Notifications.requestPermissionsAsync();
   return next.granted;
 }
 
-export async function setBackgroundChecks(enabled: boolean) {
+export async function setBackgroundChecks(
+  enabled: boolean,
+  stillWanted: () => boolean = () => true,
+) {
+  const allowed = enabled && (await requestNotificationPermission());
   const registered = await TaskManager.isTaskRegisteredAsync(BACKGROUND_TASK);
-  if (enabled && !registered) {
+  if (!stillWanted()) return;
+  if (allowed && !registered) {
     // Start from now, so the first background run already reports what arrived since.
     if (!(await AsyncStorage.getItem(SINCE_KEY)))
       await AsyncStorage.setItem(SINCE_KEY, String(Date.now()));
+    if (!stillWanted()) return;
     await BackgroundTask.registerTaskAsync(BACKGROUND_TASK, {
       minimumInterval: 15,
     });
-  } else if (!enabled && registered) {
+  } else if (!allowed && registered) {
     await BackgroundTask.unregisterTaskAsync(BACKGROUND_TASK);
     await AsyncStorage.removeItem(SINCE_KEY);
   }

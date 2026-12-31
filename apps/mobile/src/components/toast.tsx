@@ -31,7 +31,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<{
     message: string;
     kind: Kind;
-    key: number;
   } | null>(null);
   const [opacity] = useState(() => new Animated.Value(0));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -39,7 +38,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback(
     (message: string, kind: Kind = "info") => {
       if (timer.current) clearTimeout(timer.current);
-      setToast({ message, kind, key: Date.now() });
+      setToast({ message, kind });
       Animated.timing(opacity, {
         toValue: 1,
         duration: 160,

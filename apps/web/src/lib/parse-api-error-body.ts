@@ -1,3 +1,5 @@
+import { isRecord, isStringList } from "./value-guards";
+
 export type ApiErrorIssue = { path: string; message: string };
 
 export type ApiErrorDetails = {
@@ -11,17 +13,10 @@ function isIssueList(value: unknown): value is ApiErrorIssue[] {
     Array.isArray(value) &&
     value.every(
       (issue) =>
-        typeof issue === "object" &&
-        issue !== null &&
+        isRecord(issue) &&
         typeof issue.path === "string" &&
         typeof issue.message === "string",
     )
-  );
-}
-
-function isStringList(value: unknown): value is string[] {
-  return (
-    Array.isArray(value) && value.every((item) => typeof item === "string")
   );
 }
 
@@ -30,15 +25,14 @@ export function parseApiErrorBody(
 ): ({ message: string } & ApiErrorDetails) | null {
   if (!text) return null;
 
-  let value: unknown;
+  let body: unknown;
   try {
-    value = JSON.parse(text);
+    body = JSON.parse(text);
   } catch {
     return null;
   }
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  if (!isRecord(body)) return null;
 
-  const body = value as Record<string, unknown>;
   const message =
     typeof body.message === "string"
       ? body.message

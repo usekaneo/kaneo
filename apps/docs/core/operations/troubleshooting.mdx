@@ -62,6 +62,75 @@ For SMTP on port 587, use `SMTP_SECURE=false` with STARTTLS. For implicit TLS, c
 
 Check the selected workspace, their membership, and their role. Being able to read a task does not imply permission to assign or delete it. See [Members and roles](/core/functional/collaborate-with-team).
 
+## A task export stopped after a lost response
+
+Kaneo keeps a pending receipt when GitHub, Gitea or GitLab may have created an issue. It pauses that export to prevent duplicates. A copied task footer or a matching author name cannot prove which request created an issue.
+
+1. Ask a database administrator to take a backup and inspect the receipt in `psql`. Replace the placeholders with the affected IDs.
+
+```sql
+\set integration 'INTEGRATION_ID'
+\set task 'TASK_ID'
+SELECT name, owner, expires_at FROM job_lease
+WHERE starts_with(name, 'sync-export:' || :'integration' || ':' || :'task' || ':')
+  AND owner LIKE 'pending:%';
+```
+
+2. Check the original request in the provider's audit or request logs. Confirm the repository, task and issue number. Use the project-local issue number for GitLab. Use `retry` only if the provider confirms that it never created the issue. If the result is uncertain, leave the receipt alone.
+3. Wait until the receipt expires and the request has finished. Set the exact pending owner and the verified result. The transaction checks the current repository, active export and existing links.
+
+```sql
+\set workspace 'WORKSPACE_ID'
+\set project 'PROJECT_ID'
+\set pending 'pending:UUID'
+\set result 'ISSUE_NUMBER_OR_retry'
+BEGIN;
+SELECT id FROM integration WHERE id = :'integration' FOR UPDATE;
+SELECT id FROM task WHERE id = :'task' FOR UPDATE;
+WITH target AS (
+  SELECT i.id, i.project_id, i.type, i.config::jsonb AS cfg
+  FROM integration i JOIN project p ON p.id = i.project_id
+  JOIN task t ON t.project_id = p.id AND t.id = :'task'
+  WHERE i.id = :'integration' AND i.is_active
+    AND p.id = :'project' AND p.workspace_id = :'workspace'
+), binding AS (
+  SELECT *, CASE type
+    WHEN 'github' THEN json_build_array(project_id, type, cfg->'repositoryId')
+    WHEN 'gitea' THEN json_build_array(project_id, type, cfg->'baseUrl', cfg->'repositoryOwner', cfg->'repositoryName')
+    WHEN 'gitlab' THEN json_build_array(project_id, type, cfg->'baseUrl', cfg->'projectPath')
+  END AS identity FROM target
+)
+UPDATE job_lease j SET owner = :'result', expires_at = timezone('UTC', now())
+FROM binding b
+WHERE j.name = 'sync-export:' || b.id || ':' || :'task' || ':' ||
+    encode(sha256(convert_to(replace(b.identity::text, ', ', ','), 'UTF8')), 'hex')
+  AND j.owner = :'pending' AND j.owner LIKE 'pending:%'
+  AND j.expires_at <= timezone('UTC', now())
+  AND (:'result' = 'retry' OR :'result' ~ '^[1-9][0-9]{0,14}$')
+  AND NOT EXISTS (SELECT 1 FROM job_lease
+    WHERE name = 'sync-create:' || b.id || ':' || :'task'
+      AND expires_at > timezone('UTC', now()))
+  AND NOT EXISTS (SELECT 1 FROM external_link
+    WHERE integration_id = b.id AND resource_type = 'issue'
+      AND (task_id = :'task' OR external_id = :'result'))
+  AND NOT EXISTS (SELECT 1 FROM detached_github_issue d
+    JOIN task t ON t.id = d.task_id JOIN project p ON p.id = t.project_id
+    WHERE b.type = 'github' AND d.repository_id = b.cfg->>'repositoryId'
+      AND p.workspace_id = :'workspace'
+      AND (d.task_id = :'task' OR d.issue_number = :'result'))
+RETURNING j.name, j.owner;
+```
+
+4. Run `COMMIT;` only if exactly one row matches the expected receipt and result. Otherwise run `ROLLBACK;` and investigate. The scheduler checks the provider and current sync rules before finishing the link or retrying the export.
+
+After recovery, compare the title and description in both systems. Kaneo preserves a field that someone edited on the provider. It also preserves the provider’s text when it cannot verify what the original export sent, including when you manually confirm an issue number. Resolve any remaining differences by editing the task.
+
+If the issue is linked but a write failed, restore the integration’s write access. Kaneo retries unfinished setup on the existing issue. Creating another issue can cause duplicates.
+
+## A task returned to its original GitHub repository
+
+Kaneo verifies that the original issue still belongs to the repository before it resumes sync. It queues title and description edits made after the task returns. It skips comments during verification. Check both systems for comments that you need to copy manually.
+
 ## Ask for help
 
 Open a [GitHub issue](https://github.com/usekaneo/kaneo/issues) with the Kaneo version, deployment method, steps to reproduce, expected result, and the relevant error. Include a screenshot when it helps explain the problem.

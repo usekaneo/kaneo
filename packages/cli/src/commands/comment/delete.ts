@@ -9,7 +9,7 @@ import { confirmDestructive } from "../../prompts/confirm-destructive.js";
 import { resolveTask } from "../../tasks/resolve-task.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runCommentDelete = Effect.fn("command.comment.delete")(
+const runCommentDelete = Effect.fn("command.comment.delete")(
   function* (options: { readonly comment: string; readonly yes: boolean }) {
     const id = options.comment.trim();
     yield* confirmDestructive({
@@ -57,7 +57,7 @@ export const commentDelete = Command.make(
       Flag.withDefault(false),
     ),
   },
-  (options) => runCommentDelete(options),
+  runCommentDelete,
 ).pipe(
   Command.withDescription("Delete one of your comments"),
   Command.provide(ApiLayer),

@@ -21,7 +21,17 @@ it("loads deferred project text, with an explicit retry after failure", async ()
   vi.mocked(getPublicProjectDescription)
     .mockRejectedValueOnce(new Error("changed"))
     .mockResolvedValueOnce("Full project description");
-  render(
+  const { rerender } = render(
+    <QueryClientProvider client={client}>
+      <PublicProjectDescription
+        project={{ id: "project", description: "Small description" }}
+      />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByText("Small description")).toBeVisible();
+  expect(getPublicProjectDescription).not.toHaveBeenCalled();
+
+  rerender(
     <QueryClientProvider client={client}>
       <PublicProjectDescription
         project={{
@@ -35,18 +45,5 @@ it("loads deferred project text, with an explicit retry after failure", async ()
   await screen.findByRole("alert");
   fireEvent.click(screen.getByText("tasks:descriptionRetry"));
   expect(await screen.findByText("Full project description")).toBeTruthy();
-  client.clear();
-});
-it("keeps ordinary project descriptions immediate", () => {
-  const client = new QueryClient();
-  render(
-    <QueryClientProvider client={client}>
-      <PublicProjectDescription
-        project={{ id: "project", description: "Small description" }}
-      />
-    </QueryClientProvider>,
-  );
-  expect(screen.getByText("Small description")).toBeTruthy();
-  expect(getPublicProjectDescription).not.toHaveBeenCalled();
   client.clear();
 });

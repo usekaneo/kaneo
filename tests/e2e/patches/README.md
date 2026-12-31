@@ -35,12 +35,12 @@ Compare future releases against the
 and run `pnpm test:security` before removing or rebasing the patch. Do not remove
 it solely because an advisory's version range no longer matches.
 
-## basic-ftp 6.2.3
+## basic-ftp
 
 `get-uri` still declares basic-ftp 5.x, which is affected by the Unix listing
 parser denial of service in
 [GHSA-c475-qrg2-pj4r](https://github.com/advisories/GHSA-c475-qrg2-pj4r).
-The workspace overrides only `get-uri>basic-ftp` to the official 6.2.3 release.
+The [workspace configuration](../pnpm-workspace.yaml) pins `get-uri>basic-ftp` to a 6.x release.
 The CommonJS exports and Client methods consumed by get-uri remain available;
 the regression test verifies them and processes the pathological listing in a
 bounded child process. Remove this override once get-uri requests a fixed

@@ -30,6 +30,8 @@ import {
 import { useTranslation } from "react-i18next";
 import { TrialExpiredCallout } from "@/components/billing/trial-expired-callout";
 import WorkspaceLayout from "@/components/common/workspace-layout";
+import { ArchivedProjects } from "@/components/project/archived-projects";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import PageTitle from "@/components/page-title";
 import CreateProjectModal from "@/components/shared/modals/create-project-modal";
 import { Badge } from "@/components/ui/badge";
@@ -58,6 +60,7 @@ import useGetProjects from "@/hooks/queries/project/use-get-projects";
 import { useCanImport } from "@/hooks/use-can-import";
 import { useShortcut } from "@/lib/shortcuts/use-shortcut";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
+import { displayDueDate } from "@/lib/display-due-date";
 import { formatDateMedium } from "@/lib/format";
 import { EASE_OUT_CSS } from "@/lib/motion";
 import { toast } from "@/lib/toast";
@@ -67,6 +70,11 @@ export const Route = createFileRoute(
   "/_layout/_authenticated/dashboard/workspace/$workspaceId/projects",
 )({
   component: RouteComponent,
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { archived?: boolean } => ({
+    archived: search.archived === true || undefined,
+  }),
 });
 
 function SortableProjectRow({
@@ -127,9 +135,11 @@ function RouteComponent() {
   const { t } = useTranslation();
   const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false);
   const { workspaceId } = Route.useParams();
+  const { archived = false } = Route.useSearch();
   const navigate = useNavigate();
   const { data: projects, isLoading } = useGetProjects({
     workspaceId,
+    enabled: !archived,
   });
   const reorderProjects = useReorderProjects();
 
@@ -185,7 +195,7 @@ function RouteComponent() {
 
     document.body.classList.remove("kaneo-dragging");
 
-    if (!over || active.id === over.id || !orderedProjects) return;
+    if (archived || !over || active.id === over.id || !orderedProjects) return;
 
     const oldIndex = orderedProjects.findIndex(
       (project) => project.id === active.id,
@@ -222,26 +232,67 @@ function RouteComponent() {
     });
   };
 
+  const layout = {
+    title: t("workspace:projects.pageTitle"),
+    toolbar: (
+      <ToggleGroup
+        size="sm"
+        aria-label={t("workspace:projects.pageTitle")}
+        value={[archived ? "archived" : "active"]}
+        onValueChange={([view]) => {
+          if (!view) return;
+          void navigate({
+            to: "/dashboard/workspace/$workspaceId/projects",
+            params: { workspaceId },
+            search: { archived: view === "archived" || undefined },
+          });
+        }}
+      >
+        <ToggleGroupItem value="active">
+          {t("workspace:projects.active")}
+        </ToggleGroupItem>
+        <ToggleGroupItem value="archived">
+          {t("workspace:projects.archived")}
+        </ToggleGroupItem>
+      </ToggleGroup>
+    ),
+    headerActions: canCreate ? (
+      <Button
+        variant="outline"
+        size="xs"
+        onClick={handleCreateProject}
+        className="gap-1"
+      >
+        <Plus className="w-3 h-3" />
+        {t("workspace:projects.createProject")}
+      </Button>
+    ) : null,
+  };
+
+  if (archived) {
+    return (
+      <>
+        <PageTitle title={layout.title} />
+        <WorkspaceLayout {...layout}>
+          <TrialExpiredCallout workspaceId={workspaceId} className="m-4" />
+          <ArchivedProjects
+            workspaceId={workspaceId}
+            canRestore={canUpdateProjects()}
+          />
+        </WorkspaceLayout>
+        <CreateProjectModal
+          open={isCreateProjectOpen}
+          onClose={() => setIsCreateProjectOpen(false)}
+        />
+      </>
+    );
+  }
+
   if (isLoading) {
     return (
       <>
         <PageTitle title={t("workspace:projects.pageTitle")} />
-        <WorkspaceLayout
-          title={t("workspace:projects.pageTitle")}
-          headerActions={
-            canCreate ? (
-              <Button
-                variant="outline"
-                size="xs"
-                onClick={handleCreateProject}
-                className="gap-1"
-              >
-                <Plus className="w-3 h-3" />
-                {t("workspace:projects.createProject")}
-              </Button>
-            ) : null
-          }
-        >
+        <WorkspaceLayout {...layout}>
           <Table>
             <TableHeader>
               <TableRow>
@@ -290,22 +341,7 @@ function RouteComponent() {
     return (
       <>
         <PageTitle title={t("workspace:projects.pageTitle")} />
-        <WorkspaceLayout
-          title={t("workspace:projects.pageTitle")}
-          headerActions={
-            canCreate ? (
-              <Button
-                variant="outline"
-                size="xs"
-                onClick={handleCreateProject}
-                className="gap-1"
-              >
-                <Plus className="w-3 h-3" />
-                {t("workspace:projects.createProject")}
-              </Button>
-            ) : null
-          }
-        >
+        <WorkspaceLayout {...layout}>
           <TrialExpiredCallout workspaceId={workspaceId} className="m-4" />
           <Empty className="min-h-[60vh]">
             <EmptyHeader>
@@ -350,22 +386,7 @@ function RouteComponent() {
   return (
     <>
       <PageTitle title={t("workspace:projects.pageTitle")} />
-      <WorkspaceLayout
-        title={t("workspace:projects.pageTitle")}
-        headerActions={
-          canCreate ? (
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={handleCreateProject}
-              className="gap-1"
-            >
-              <Plus className="w-3 h-3" />
-              {t("workspace:projects.createProject")}
-            </Button>
-          ) : null
-        }
-      >
+      <WorkspaceLayout {...layout}>
         <TrialExpiredCallout workspaceId={workspaceId} className="m-4" />
         <DndContext
           sensors={sensors}
@@ -400,6 +421,7 @@ function RouteComponent() {
                 {orderedProjects?.map((project) => {
                   if (!project?.id || !project.statistics) return null;
 
+                  const dueDate = displayDueDate(project.statistics);
                   const IconComponent =
                     icons[project.icon as keyof typeof icons] || icons.Layout;
 
@@ -444,8 +466,8 @@ function RouteComponent() {
                       </TableCell>
                       <TableCell className="py-3">
                         <span className="text-sm text-muted-foreground">
-                          {project.statistics.dueDate
-                            ? formatDateMedium(project.statistics.dueDate)
+                          {dueDate
+                            ? formatDateMedium(dueDate)
                             : t("workspace:projects.noDueDate")}
                         </span>
                       </TableCell>

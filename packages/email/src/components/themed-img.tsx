@@ -1,17 +1,15 @@
 import { Img } from "react-email";
-import React from "react";
+import type { CSSProperties } from "react";
 import { emailAsset } from "./assets";
 
-void React;
-
-const outlookHidden = { msoHide: "all" } as unknown as React.CSSProperties;
+const outlookHidden = { msoHide: "all" };
 
 type ThemedImgProps = {
   name: string;
   width: number;
   height: number;
   alt?: string;
-  style?: React.CSSProperties;
+  style?: CSSProperties;
 };
 
 export function ThemedImg({

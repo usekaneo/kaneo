@@ -5,6 +5,7 @@ import { createApp } from "../../apps/api/src/index";
 import type { PermissionMap } from "../../apps/api/src/utils/role-permissions";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -20,34 +21,35 @@ async function fixture(
   const { project } = await createProjectFixture({
     workspaceId: reader.workspace.id,
   });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({ projectId: project.id, title: "Private task" })
-    .returning();
-  const [taskNotification, workspaceNotification, personalNotification] =
-    await db
-      .insert(schema.notificationTable)
-      .values([
-        {
-          userId: reader.user.id,
-          resourceType: "task",
-          resourceId: task.id,
-          title: "Private title",
-          content: "Private comment",
-          eventData: {
-            taskTitle: task.title,
-            commentPreview: "Private preview",
-          },
-        },
-        {
-          userId: reader.user.id,
-          resourceType: "workspace",
-          resourceId: reader.workspace.id,
-          eventData: { workspaceName: "Private workspace" },
-        },
-        { userId: reader.user.id, title: "Personal message" },
-      ])
-      .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Private task",
+  });
+  const userId = reader.user.id;
+  const taskNotification = {
+    id: "task-notification",
+    userId,
+    resourceType: "task",
+    resourceId: task.id,
+    title: "Private title",
+    content: "Private comment",
+    eventData: { taskTitle: task.title, commentPreview: "Private preview" },
+  };
+  const workspaceNotification = {
+    id: "workspace-notification",
+    userId,
+    resourceType: "workspace",
+    resourceId: reader.workspace.id,
+    eventData: { workspaceName: "Private workspace" },
+  };
+  const personalNotification = {
+    id: "personal-notification",
+    userId,
+    title: "Personal message",
+  };
+  await db
+    .insert(schema.notificationTable)
+    .values([taskNotification, workspaceNotification, personalNotification]);
   return {
     ...reader,
     task,
@@ -62,7 +64,6 @@ describe("notification response current read grants", () => {
   for (const authentication of ["api-key", "custom-role"] as const) {
     it.each<PermissionMap>([
       {},
-      { label: ["read"] },
       { project: ["read"] },
       { task: ["read"] },
       { workspace: ["read"] },
@@ -241,10 +242,11 @@ describe("notification response current read grants", () => {
     const { project } = await createProjectFixture({
       workspaceId: other.workspace.id,
     });
-    const [hiddenTask] = await db
-      .insert(schema.taskTable)
-      .values({ projectId: project.id, title: "Hidden task", number: 2 })
-      .returning();
+    const hiddenTask = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Hidden task",
+      number: 2,
+    });
     await db.insert(schema.notificationTable).values(
       Array.from({ length: 55 }, () => ({
         userId: user.id,

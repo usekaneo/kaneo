@@ -2,29 +2,26 @@ import { createHash, randomUUID } from "node:crypto";
 import db, { schema } from "../../../apps/api/src/database";
 import type { PermissionMap } from "../../../apps/api/src/utils/role-permissions";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./auth";
-import { createWorkspaceMember } from "./fixtures";
+import { insertFixture, createWorkspaceMember } from "./fixtures";
 
 export async function createReadSurfaceReader(
   authentication: "api-key" | "custom-role",
   permissions: PermissionMap | null,
 ) {
   const member = await createWorkspaceMember({ role: "limited" });
-  const [role] = await db
-    .insert(schema.workspaceRoleTable)
-    .values({
-      workspaceId: member.workspace.id,
-      role: "limited",
-      permission: JSON.stringify(
-        authentication === "custom-role"
-          ? permissions
-          : {
-              task: ["read", "create"],
-              project: ["read"],
-              workspace: ["read"],
-            },
-      ),
-    })
-    .returning();
+  const role = await insertFixture(schema.workspaceRoleTable, {
+    workspaceId: member.workspace.id,
+    role: "limited",
+    permission: JSON.stringify(
+      authentication === "custom-role"
+        ? permissions
+        : {
+            task: ["read", "create"],
+            project: ["read"],
+            workspace: ["read"],
+          },
+    ),
+  });
   const headers: Record<string, string> = {};
   if (authentication === "custom-role") {
     mockAuthenticatedSession(member.user);

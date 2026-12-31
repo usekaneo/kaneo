@@ -1,7 +1,7 @@
 import type { ImportedLabel } from "../types.js";
 import type { LinearIssue, LinearLabel } from "./client.js";
 
-export const FALLBACK_COLOR = "#6b7280";
+const FALLBACK_COLOR = "#6b7280";
 
 export function toHexColor(color: string | null | undefined): string {
   const value = color?.trim().toLowerCase() ?? "";

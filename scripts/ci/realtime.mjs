@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { Client, localOrigin, ready, seed } from "./http.mjs";
 
-const require = createRequire(
-  new URL("../../apps/api/package.json", import.meta.url),
-);
-const WebSocket = createRequire(require.resolve("@hono/node-ws"))("ws");
 const origins = process.argv.slice(2).map(localOrigin);
 assert.ok(
   origins.length === 1 || origins.length === 2,
@@ -22,17 +17,25 @@ try {
   ).entries()) {
     const client = new Client(origin);
     await client.signin(fixture.client.email);
+    // Node's WebSocket accepts handshake headers, unlike the browser API.
     const socket = new WebSocket(
       `${origin.replace("http:", "ws:")}/api/ws/${fixture.project.id}?windowId=ci-${index}`,
-      {
-        headers: { Cookie: client.cookie, Origin: origin },
-        handshakeTimeout: 10_000,
-      },
+      { headers: { Cookie: client.cookie, Origin: origin } },
     );
     sockets.push(socket);
     await new Promise((resolve, reject) => {
-      socket.once("open", resolve);
-      socket.once("error", reject);
+      const timeout = setTimeout(
+        () => reject(new Error("WebSocket did not open")),
+        10_000,
+      );
+      socket.addEventListener("open", () => {
+        clearTimeout(timeout);
+        resolve();
+      });
+      socket.addEventListener("error", (event) => {
+        clearTimeout(timeout);
+        reject(new Error(`WebSocket failed to open: ${event.message}`));
+      });
     });
   }
   const received = sockets.map(
@@ -42,8 +45,8 @@ try {
           () => reject(new Error("Task event did not reach every instance")),
           15_000,
         );
-        socket.on("message", (data) => {
-          const message = JSON.parse(String(data));
+        socket.addEventListener("message", ({ data }) => {
+          const message = JSON.parse(data);
           if (
             message.type === "TASK_UPDATED" &&
             message.taskId === fixture.task.id
@@ -52,9 +55,9 @@ try {
             resolve(message);
           }
         });
-        socket.once("error", (error) => {
+        socket.addEventListener("error", (event) => {
           clearTimeout(timeout);
-          reject(error);
+          reject(new Error(`WebSocket failed: ${event.message}`));
         });
       }),
   );
@@ -74,5 +77,5 @@ try {
     `Realtime passed with ${origins.length === 1 ? "no Redis" : "two API instances and Redis"}`,
   );
 } finally {
-  for (const socket of sockets) socket.terminate();
+  for (const socket of sockets) socket.close();
 }

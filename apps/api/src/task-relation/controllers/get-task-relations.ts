@@ -7,7 +7,10 @@ import {
   userTable,
 } from "../../database/schema";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
-import { taskIsCompleted } from "../../task/task-is-completed";
+import {
+  subtaskIsCompleted,
+  taskIsCompleted,
+} from "../../task/task-is-completed";
 
 async function getTaskRelations(
   taskId: string,
@@ -36,57 +39,53 @@ async function getTaskRelations(
     taskIds.add(rel.targetTaskId);
   }
 
-  const tasks = new Map<
-    string,
-    {
-      id: string;
-      title: string;
-      status: string;
-      isCompleted: boolean;
-      priority: string | null;
-      number: number | null;
-      projectId: string;
-      userId: string | null;
-      assigneeName: string | null;
-    }
-  >();
+  if (!taskIds.size) return [];
+  const taskRows = await db
+    .select({
+      id: taskTable.id,
+      title: taskTable.title,
+      status: taskTable.status,
+      isCompleted: taskIsCompleted,
+      subtaskIsCompleted,
+      priority: taskTable.priority,
+      number: taskTable.number,
+      projectId: taskTable.projectId,
+      userId: taskTable.userId,
+      assigneeName: userTable.name,
+    })
+    .from(taskTable)
+    .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
+    .leftJoin(userTable, eq(taskTable.userId, userTable.id))
+    .where(
+      and(
+        inArray(taskTable.id, [...taskIds]),
+        eq(projectTable.workspaceId, workspaceId),
+        projectAccessCondition(userId, projectTable.id),
+      ),
+    );
 
-  if (taskIds.size > 0) {
-    const taskRows = await db
-      .select({
-        id: taskTable.id,
-        title: taskTable.title,
-        status: taskTable.status,
-        isCompleted: taskIsCompleted,
-        priority: taskTable.priority,
-        number: taskTable.number,
-        projectId: taskTable.projectId,
-        userId: taskTable.userId,
-        assigneeName: userTable.name,
-      })
-      .from(taskTable)
-      .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
-      .leftJoin(userTable, eq(taskTable.userId, userTable.id))
-      .where(
-        and(
-          inArray(taskTable.id, [...taskIds]),
-          eq(projectTable.workspaceId, workspaceId),
-          projectAccessCondition(userId, projectTable.id),
-        ),
-      );
+  const tasks = new Map(
+    taskRows.map(({ subtaskIsCompleted, ...task }) => [
+      task.id,
+      { task, subtaskIsCompleted },
+    ]),
+  );
 
-    for (const task of taskRows) {
-      tasks.set(task.id, task);
-    }
-  }
-
-  return relations
-    .filter((rel) => tasks.has(rel.sourceTaskId) && tasks.has(rel.targetTaskId))
-    .map((rel) => ({
-      ...rel,
-      sourceTask: tasks.get(rel.sourceTaskId) ?? null,
-      targetTask: tasks.get(rel.targetTaskId) ?? null,
-    }));
+  return relations.flatMap((rel) => {
+    const source = tasks.get(rel.sourceTaskId);
+    const target = tasks.get(rel.targetTaskId);
+    if (!source || !target) return [];
+    return [
+      {
+        ...rel,
+        sourceTask: source.task,
+        targetTask:
+          rel.relationType === "subtask"
+            ? { ...target.task, isCompleted: target.subtaskIsCompleted }
+            : target.task,
+      },
+    ];
+  });
 }
 
 export default getTaskRelations;

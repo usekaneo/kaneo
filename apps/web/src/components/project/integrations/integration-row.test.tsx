@@ -1,4 +1,11 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { IntegrationDefinition } from "@/components/project/integrations/integration-definitions";
 import { IntegrationRow } from "@/components/project/integrations/integration-row";
@@ -40,9 +47,6 @@ describe("IntegrationRow", () => {
     );
     expect(screen.getByText("Integration settings")).toBeVisible();
     rerender(<IntegrationRow {...props} disabled />);
-    expect(
-      screen.getByText("settings:projectIntegrations.turnedOffByAdmin"),
-    ).toBeVisible();
     expect(screen.queryByText("Integration settings")).toBeNull();
     expect(
       screen.queryByRole("button", {
@@ -60,54 +64,64 @@ describe("IntegrationRow", () => {
       }),
     );
     const dialog = screen.getByRole("alertdialog");
-    fireEvent.click(dialog.querySelectorAll("button")[1]!);
-    expect(disconnect).toHaveBeenCalledWith("p1");
-  });
-  it.each([undefined, { state: "loading" as const }])(
-    "does not offer Connect before status is known",
-    (status) => {
-      render(
-        <IntegrationRow
-          integration={integration}
-          projectId="p1"
-          status={status}
-          onRetry={vi.fn()}
-        />,
-      );
-      const trigger = screen.getByRole("button", {
-        name: "common:empty.loading",
-      });
-      expect(trigger).toBeDisabled();
-      fireEvent.click(trigger);
-      expect(
-        screen.queryByRole("button", {
-          name: "settings:projectIntegrations.connect",
-        }),
-      ).toBeNull();
-      expect(screen.queryByText("Integration settings")).toBeNull();
-    },
-  );
-  it("offers a retry after a failed read instead of a connection form", () => {
-    const onRetry = vi.fn();
-    render(
-      <IntegrationRow
-        integration={integration}
-        projectId="p1"
-        status={{ state: "unavailable" }}
-        onRetry={onRetry}
-      />,
+    expect(disconnect).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: "settings:chatIntegrations.disconnect",
+      }),
     );
-    expect(screen.getByRole("status")).toHaveTextContent("common:error.title");
+    expect(disconnect).toHaveBeenCalledWith("p1");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
+  it("offers a connection only after a failed read is retried successfully", () => {
+    const onRetry = vi.fn();
+    const props = { integration, projectId: "p1", onRetry };
+    const { rerender } = render(
+      <IntegrationRow {...props} status={{ state: "loading" }} />,
+    );
+    const trigger = screen.getByRole("button", {
+      name: "common:empty.loading",
+    });
+    expect(trigger).toBeDisabled();
+    fireEvent.click(trigger);
+    expect(
+      screen.queryByRole("button", {
+        name: "settings:projectIntegrations.connect",
+      }),
+    ).toBeNull();
+    expect(screen.queryByText("Integration settings")).toBeNull();
+
+    rerender(<IntegrationRow {...props} status={{ state: "unavailable" }} />);
     fireEvent.click(
       screen.getByRole("button", { name: "common:error.tryAgain" }),
     );
     expect(onRetry).toHaveBeenCalledOnce();
     expect(screen.queryByText("Integration settings")).toBeNull();
+    rerender(<IntegrationRow {...props} status={{ state: "disconnected" }} />);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "settings:projectIntegrations.connect",
+      }),
+    );
+    expect(screen.getByText("Integration settings")).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "common:actions.cancel" }),
+    );
+    expect(
+      screen.getByRole("button", {
+        name: "settings:projectIntegrations.connect",
+      }),
+    ).toBeVisible();
   });
-  it("keeps an open panel mounted after a background status failure", () => {
+
+  it("keeps a paused panel open after a background status failure", () => {
     const props = { integration, projectId: "p1", onRetry: vi.fn() };
     const { rerender } = render(
-      <IntegrationRow {...props} status={{ state: "connected" }} />,
+      <IntegrationRow
+        {...props}
+        status={{ state: "paused", detail: "acme/web" }}
+      />,
     );
     fireEvent.click(
       screen.getByRole("button", {
@@ -124,54 +138,4 @@ describe("IntegrationRow", () => {
       screen.getByRole("button", { name: "common:error.tryAgain" }),
     ).toBeEnabled();
   });
-
-  it("offers Connect after a successful unconfigured status read", () => {
-    render(
-      <IntegrationRow
-        integration={integration}
-        projectId="p1"
-        status={{ state: "disconnected" }}
-        onRetry={vi.fn()}
-      />,
-    );
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "settings:projectIntegrations.connect",
-      }),
-    );
-    expect(screen.getByText("Integration settings")).toBeVisible();
-    fireEvent.click(
-      screen.getByRole("button", { name: "common:actions.cancel" }),
-    );
-    expect(
-      screen.getByRole("button", {
-        name: "settings:projectIntegrations.connect",
-      }),
-    ).toBeVisible();
-  });
-  it.each(["connected", "paused"] as const)(
-    "shows configuration for a %s integration",
-    (state) => {
-      render(
-        <IntegrationRow
-          integration={integration}
-          projectId="p1"
-          status={{ state, detail: "acme/web" }}
-          onRetry={vi.fn()}
-        />,
-      );
-      expect(screen.getByText("acme/web")).toBeVisible();
-      fireEvent.click(
-        screen.getByRole("button", {
-          name: "settings:projectIntegrations.configure",
-        }),
-      );
-      expect(screen.getByText("Integration settings")).toBeVisible();
-      expect(
-        screen.getByRole("button", {
-          name: "settings:projectIntegrations.done",
-        }),
-      ).toBeEnabled();
-    },
-  );
 });

@@ -1,5 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useState, useTransition } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { OptionMenu } from "@/components/common/option-menu/option-menu";
 import {
@@ -31,6 +37,7 @@ export default function TaskMovePopover({
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [projectId, setProjectId] = useState<string | null>(null);
+  const selection = useRef<symbol | null>(null);
   const [, startTransition] = useTransition();
   const { data: projects = [] } = useGetProjects({ workspaceId });
   const {
@@ -40,14 +47,29 @@ export default function TaskMovePopover({
   } = useGetColumns(projectId ?? "");
   const { mutateAsync: moveTask } = useMoveTask();
 
+  // Column requests share the query cache, but only the latest pick can move this task.
+  useEffect(() => {
+    return () => {
+      selection.current = null;
+    };
+  }, [workspaceId, task.id, task.projectId, task.status]);
+
   const destinations = projects.filter(
     (project) => project.id !== task.projectId,
   );
 
   if (destinations.length === 0) return <>{children}</>;
 
+  const onOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (!next) {
+      selection.current = null;
+      setProjectId(null);
+    }
+  };
+
   const moveTo = async (destinationProjectId: string, status: string) => {
-    setOpen(false);
+    onOpenChange(false);
     const result = await moveTask({
       taskId: task.id,
       destinationProjectId,
@@ -67,6 +89,8 @@ export default function TaskMovePopover({
   };
 
   const pickProject = async (id: string) => {
+    const pick = Symbol();
+    selection.current = pick;
     const destinationColumns = await queryClient
       .fetchQuery({
         queryKey: ["columns", id],
@@ -74,6 +98,7 @@ export default function TaskMovePopover({
         staleTime: 0,
       })
       .catch(() => null);
+    if (pick !== selection.current) return;
     if (destinationColumns?.some((column) => column.slug === task.status)) {
       void moveTo(id, task.status);
       return;
@@ -82,13 +107,7 @@ export default function TaskMovePopover({
   };
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setProjectId(null);
-      }}
-    >
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent className="w-60 p-0" align="start">
         {projectId === null ? (

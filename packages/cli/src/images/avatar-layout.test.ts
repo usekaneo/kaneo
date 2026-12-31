@@ -11,10 +11,6 @@ const picture = (placement: Avatar["placement"]): Avatar => ({
 });
 
 describe("placeAvatar", () => {
-  it("leaves the account alone without an avatar", () => {
-    expect(placeAvatar(account, null, 80)).toEqual(account);
-  });
-
   it("puts block avatars to the left of the account", () => {
     expect(placeAvatar(account, picture("beside"), 80)).toEqual([
       "",
@@ -23,6 +19,17 @@ describe("placeAvatar", () => {
       "  CCCC",
       "  DDDD     Server     kaneo.test",
       "  EEEE",
+      "",
+    ]);
+  });
+
+  it("pads the avatar column when the account text is taller", () => {
+    const short = { ...picture("beside"), lines: ["AAAA"] };
+    expect(placeAvatar(account, short, 80)).toEqual([
+      "",
+      "  AAAA   ✓ Ada",
+      "      ",
+      "           Server     kaneo.test",
       "",
     ]);
   });

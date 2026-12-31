@@ -7,7 +7,7 @@ import {
   groupAssignedTasksByProject,
 } from "@/components/my-work/group-assigned-tasks";
 import type { AssignedTask } from "@/fetchers/task/get-assigned-tasks";
-import { useLocalDay } from "@/hooks/use-local-day";
+import { useLatestMidnight } from "@/hooks/use-local-day";
 import { cn } from "@/lib/cn";
 import type { MyTasksGroupBy } from "./my-tasks-group-by";
 
@@ -25,7 +25,13 @@ export function MyTasksList({
   workspaceId,
 }: MyTasksListProps) {
   const { t } = useTranslation();
-  const day = useLocalDay();
+  const zones = useMemo(
+    () => [
+      ...new Set(["", ...tasks.map((task) => task.dueDateTimeZone ?? "")]),
+    ],
+    [tasks],
+  );
+  const day = useLatestMidnight(zones);
   const groups = useMemo(
     () =>
       groupBy === "project"

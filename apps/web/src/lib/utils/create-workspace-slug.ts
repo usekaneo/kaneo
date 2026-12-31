@@ -25,10 +25,6 @@ export function isReservedWorkspaceSlug(slug: string): boolean {
   return RESERVED_WORKSPACE_SLUGS.has(slug.toLowerCase());
 }
 
-export function createWorkspaceBaseSlug(value: string): string {
-  return createSlug(value) || "workspace";
-}
-
 // getRandomValues, unlike randomUUID, also works on plain-HTTP origins.
 function createRandomSuffix(): string {
   const bytes = crypto.getRandomValues(
@@ -43,7 +39,7 @@ export function createUniqueWorkspaceSlug(
   value: string,
   existingSlugs: Iterable<string | null | undefined>,
 ): string {
-  const baseSlug = createWorkspaceBaseSlug(value);
+  const baseSlug = createSlug(value) || "workspace";
   const usedSlugs = new Set(
     Array.from(existingSlugs, (slug) => slug?.toLowerCase()).filter(Boolean),
   );
@@ -62,18 +58,4 @@ export function createUniqueWorkspaceSlug(
   }
 
   return slug;
-}
-
-export function isWorkspaceSlugCollisionError(error: unknown): boolean {
-  if (!(error instanceof Error)) {
-    return false;
-  }
-
-  const message = error.message.toLowerCase();
-
-  return (
-    message.includes("already exists") ||
-    message.includes("workspace exists") ||
-    message.includes("slug")
-  );
 }

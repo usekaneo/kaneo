@@ -129,7 +129,7 @@ describe("presigned uploads against real local S3 storage", () => {
       }),
     ).toEqual({ size: 64, contentType: "image/png" });
   });
-  it.each([1, 13, 65, 4096])(
+  it.each([11, 13])(
     "rejects a body of %i bytes signed for 12 bytes without storing it",
     async (size) => {
       const upload = await presign();

@@ -3,11 +3,11 @@ import { eq } from "drizzle-orm";
 import db, { schema } from "../../apps/api/src/database";
 import { handleIssueEdited } from "../../apps/api/src/plugins/github/webhooks/issue-edited";
 import { handleIssueLabeled } from "../../apps/api/src/plugins/github/webhooks/issue-labeled";
-import { handleGiteaIssueEdited } from "../../apps/api/src/plugins/gitea/webhooks/issue-edited";
 import { handleGiteaIssueLabeled } from "../../apps/api/src/plugins/gitea/webhooks/issue-labeled";
 import { handleGitlabIssueUpdated } from "../../apps/api/src/plugins/gitlab/webhooks/issue-updated";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createWorkspaceMember,
   createProjectFixture,
 } from "./helpers/fixtures";
@@ -59,7 +59,6 @@ beforeEach(async () => {
 });
 it.each([
   ["github", "text"],
-  ["gitea", "text"],
   ["gitlab", "text"],
   ["github", "priority"],
   ["gitea", "priority"],
@@ -77,30 +76,24 @@ it.each([
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        number: 1,
-        title: "Before",
-        description: "Before body",
-        priority: "low",
-      })
-      .returning();
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type: provider,
-        config: JSON.stringify({
-          baseUrl: "https://gitea.example",
-          repositoryOwner: "owner",
-          repositoryName: "repo",
-          accessToken: "fake-test-token",
-        }),
-        isActive: true,
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      number: 1,
+      title: "Before",
+      description: "Before body",
+      priority: "low",
+    });
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: provider,
+      config: JSON.stringify({
+        baseUrl: "https://gitea.example",
+        repositoryOwner: "owner",
+        repositoryName: "repo",
+        accessToken: "fake-test-token",
+      }),
+      isActive: true,
+    });
     m.integrations = [integration];
     await db.insert(schema.externalLinkTable).values({
       taskId: task.id,
@@ -156,8 +149,7 @@ it.each([
           repository,
           changes: { title: { from: "Before" }, body: { from: "Before body" } },
         };
-        if (provider === "github") await handleIssueEdited(payload);
-        else await handleGiteaIssueEdited(payload);
+        await handleIssueEdited(payload);
       } else {
         const label = {
           name: kind === "priority" ? "priority:high" : "bug",

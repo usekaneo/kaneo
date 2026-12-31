@@ -1,7 +1,7 @@
 import type { GetConfigResponse } from "@/fetchers/config/get-config";
 
 export type AuthProvider = "google" | "github" | "discord" | "custom";
-export type EmailMethod = "code" | "password";
+type EmailMethod = "code" | "password";
 export type SignInFooter =
   | "createAccount"
   | "inviteOnly"
@@ -36,7 +36,7 @@ export function getSignUpEmailMethod(
   return getEmailMethod(config);
 }
 
-export function isSsoOnly(providers: AuthProvider[]) {
+function isSsoOnly(providers: AuthProvider[]) {
   return providers.length === 1 && providers[0] === "custom";
 }
 

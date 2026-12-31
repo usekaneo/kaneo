@@ -12,7 +12,13 @@ type Initialization = {
 };
 type Link = { id: string; metadata?: string | null };
 
-export function isIssueInitializationPending(link: Link) {
+export function canInitializeIssue(
+  link: Link | undefined,
+  context: PluginContext,
+) {
+  const initialization = context.expectedIssueReceipt?.initialization;
+  if (initialization && initialization.linkId !== link?.id) return false;
+  if (!link) return true;
   return (
     parseLinkMetadata<Initialization>(link.metadata, {
       externalLinkId: link.id,

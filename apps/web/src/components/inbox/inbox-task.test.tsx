@@ -85,13 +85,15 @@ vi.mock("react-i18next", () => ({
 
 afterEach(cleanup);
 describe("Inbox task preview", () => {
-  it("opens the task with Enter", () => {
+  it("opens the previewed task with Enter", () => {
     render(
       <ShortcutTestWrapper>
         <InboxTask taskId="task" />
       </ShortcutTestWrapper>,
     );
 
+    expect(screen.getByText("Awaiting approval")).toBeVisible();
+    expect(queries.activity).toHaveBeenCalledWith("task", true, 6);
     fireEvent.keyDown(document.body, { key: "Enter", code: "Enter" });
 
     expect(queries.navigate).toHaveBeenCalledWith({
@@ -105,12 +107,6 @@ describe("Inbox task preview", () => {
     shortcutRegistry.reset();
   });
 
-  it("uses the configured column name and icon and requests six activities", () => {
-    render(<InboxTask taskId="task" />);
-    expect(screen.getByText("Awaiting approval")).toBeInTheDocument();
-    expect(document.querySelector(".lucide-flag")).not.toBeNull();
-    expect(queries.activity).toHaveBeenCalledWith("task", true, 6);
-  });
   it("updates the task link when a remote move changes its project and workspace", () => {
     const view = render(
       <InboxTask taskId="task" workspaceId="old-workspace" />,

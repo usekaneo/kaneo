@@ -50,22 +50,16 @@ beforeEach(() => {
 });
 
 describe("workspace role permission editing", () => {
-  it("shows role administration, membership and invitations in read-only role details", () => {
+  it("shows granted administrative permissions as read-only", () => {
     render(<PermissionList permissions={defaultRolePayloads.admin} readOnly />);
-    for (const label of [
-      "Change role permissions",
-      "Change member roles",
-      "Invite members",
-      "Edit teams",
-    ]) {
-      expect(screen.getByRole("switch", { name: label })).toBeChecked();
-      expect(screen.getByRole("switch", { name: label })).toHaveAttribute(
-        "aria-disabled",
-        "true",
-      );
-    }
+    const control = screen.getByRole("switch", {
+      name: "Change role permissions",
+    });
+    expect(control).toBeChecked();
+    expect(control).toHaveAttribute("aria-disabled", "true");
   });
-  it("can remove every permission, including all provider administrative rights", async () => {
+
+  it("can remove every permission, including unknown saved actions", async () => {
     render(
       <CustomRoleEditor
         workspaceId="workspace"
@@ -73,13 +67,19 @@ describe("workspace role permission editing", () => {
           id: "role",
           workspaceId: "workspace",
           role: "admin",
-          permission: defaultRolePayloads.admin,
+          permission: {
+            ...defaultRolePayloads.admin,
+            extension: ["future-right"],
+          },
           createdAt: new Date(),
         }}
         isDefault
         onDelete={() => {}}
       />,
     );
+    expect(
+      screen.getByRole("switch", { name: "future-right extension" }),
+    ).toBeChecked();
     for (const control of screen.getAllByRole("switch", { checked: true }))
       fireEvent.click(control);
     fireEvent.click(
@@ -94,17 +94,5 @@ describe("workspace role permission editing", () => {
         permission: {},
       }),
     );
-  });
-  it("also exposes unknown stored permission entries instead of silently retaining them", () => {
-    render(
-      <PermissionList
-        permissions={{ extension: ["future-right"] }}
-        selected={{ extension: new Set(["future-right"]) }}
-        onToggle={() => {}}
-      />,
-    );
-    expect(
-      screen.getByRole("switch", { name: "future-right extension" }),
-    ).toBeChecked();
   });
 });

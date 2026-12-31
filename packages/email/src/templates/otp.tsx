@@ -1,4 +1,3 @@
-import React from "react";
 import { EmailFooter } from "../components/email-footer";
 import { EmailIntro } from "../components/email-intro";
 import { EmailNote } from "../components/email-note";
@@ -12,8 +11,6 @@ import {
 import { signInReason } from "../components/security-reasons";
 import { OTP_EXPIRY_SECONDS } from "../otp-expiry";
 import { emailHtmlLang, resolveEmailLocale } from "./resolve-locale";
-
-void React;
 
 export type OtpEmailProps = RequestContext & {
   otp: string;
@@ -29,12 +26,23 @@ const messages = {
     subtitle:
       "Enter this code on the sign-in page to finish signing in. It works once.",
     codeLabel: "Verification code",
-    code: "is your Kaneo verification code.",
     expiry: `This code expires in ${minutes} minutes.`,
     ignoreTitle: "Didn't try to sign in?",
     ignore:
       "You can ignore this email. Nobody can get into your account without this code. Kaneo will never ask you to share it.",
     footer: "Kaneo security email",
+  },
+  da: {
+    preview: `Indtast den på login-siden for at fortsætte. Den udløber om ${minutes} minutter.`,
+    title: "Log ind på Kaneo",
+    subtitle:
+      "Indtast denne kode på login-siden for at fuldføre dit login. Den virker én gang.",
+    codeLabel: "Bekræftelseskode",
+    expiry: `Koden udløber om ${minutes} minutter.`,
+    ignoreTitle: "Prøvede du ikke at logge ind?",
+    ignore:
+      "Du kan ignorere denne e-mail. Ingen kan komme ind på din konto uden denne kode. Kaneo vil aldrig bede dig om at dele den.",
+    footer: "Sikkerhedsmail fra Kaneo",
   },
   de: {
     preview: `Gib ihn auf der Anmeldeseite ein, um fortzufahren. Er läuft in ${minutes} Minuten ab.`,
@@ -42,7 +50,6 @@ const messages = {
     subtitle:
       "Gib diesen Code auf der Anmeldeseite ein, um die Anmeldung abzuschließen. Er funktioniert nur einmal.",
     codeLabel: "Bestätigungscode",
-    code: "ist dein Kaneo Bestätigungscode.",
     expiry: `Dieser Code läuft in ${minutes} Minuten ab.`,
     ignoreTitle: "Du wolltest dich nicht anmelden?",
     ignore:
@@ -55,7 +62,6 @@ const messages = {
     subtitle:
       "Nhập mã này trên trang đăng nhập để hoàn tất đăng nhập. Mã chỉ dùng được một lần.",
     codeLabel: "Mã xác minh",
-    code: "là mã xác minh Kaneo của bạn.",
     expiry: `Mã này sẽ hết hạn sau ${minutes} phút.`,
     ignoreTitle: "Bạn không định đăng nhập?",
     ignore:
@@ -68,7 +74,6 @@ const messages = {
     subtitle:
       "サインインページでこのコードを入力して、サインインを完了してください。コードは1回のみ有効です。",
     codeLabel: "確認コード",
-    code: "はあなたの Kaneo 確認コードです。",
     expiry: `このコードの有効期限は${minutes}分です。`,
     ignoreTitle: "サインインしようとしていませんか？",
     ignore:
@@ -80,7 +85,6 @@ const messages = {
     title: "登入 Kaneo",
     subtitle: "在登入頁面輸入此驗證碼以完成登入。驗證碼只能使用一次。",
     codeLabel: "驗證碼",
-    code: "是你的 Kaneo 驗證碼。",
     expiry: `此驗證碼將在 ${minutes} 分鐘後失效。`,
     ignoreTitle: "沒有嘗試登入？",
     ignore:
@@ -107,11 +111,7 @@ const OtpEmail = ({
       lang={emailHtmlLang(emailLocale)}
     >
       <EmailIntro title={copy.title} subtitle={copy.subtitle} />
-      <OtpCode
-        code={otp}
-        label={copy.codeLabel}
-        hint={`${otp} ${copy.code} ${copy.expiry}`}
-      />
+      <OtpCode code={otp} label={copy.codeLabel} hint={copy.expiry} />
       <RequestDetails
         locale={emailLocale}
         email={email}

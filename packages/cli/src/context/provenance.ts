@@ -1,13 +1,12 @@
-import { normalizeBaseUrl } from "@kaneo/mcp/normalize-base-url";
 import { Option, Redacted } from "effect";
 import { resolveSession, type SessionInputs } from "../services/session.js";
 
-export type ServerSource = "flag" | "env" | "profile" | "default";
-export type WebSource = "env" | "profile" | "server";
-export type ProfileSource = "flag" | "env" | "config" | "default";
-export type AuthSource = "flag" | "env" | "profile" | "none";
-export type WorkspaceSource = "flag" | "env" | "repo" | "profile" | "none";
-export type ProjectSource = "env" | "repo" | "none";
+type ServerSource = "flag" | "env" | "profile" | "default";
+type WebSource = "env" | "profile" | "server";
+type ProfileSource = "flag" | "env" | "config" | "default";
+type AuthSource = "flag" | "env" | "profile" | "none";
+type WorkspaceSource = "flag" | "env" | "repo" | "profile" | "none";
+type ProjectSource = "env" | "repo" | "none";
 
 export type Provenance = {
   readonly server: { readonly url: string; readonly source: ServerSource };
@@ -52,7 +51,7 @@ const AUTH_METHODS = {
 export function buildProvenance(inputs: SessionInputs): Provenance {
   const session = resolveSession(inputs);
   const { flags, env, config, repo } = inputs;
-  const stored = config.profiles[session.profileName];
+  const stored = Object.hasOwn(config.profiles, session.profileName);
 
   const profileSource: ProfileSource = Option.isSome(flags.profile)
     ? "flag"
@@ -87,10 +86,8 @@ export function buildProvenance(inputs: SessionInputs): Provenance {
     profile: {
       name: session.profileName,
       source: profileSource,
-      stored: stored !== undefined,
-      matchesServer:
-        stored !== undefined &&
-        normalizeBaseUrl(stored.apiUrl) === session.apiUrl,
+      stored,
+      matchesServer: session.profile !== undefined,
     },
     auth: credentials
       ? {

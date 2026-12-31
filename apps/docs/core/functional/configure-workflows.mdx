@@ -34,6 +34,8 @@ Deleting a field removes it and its value from every task.
 
 Under **Automations**, each connected GitHub, Gitea, or GitLab repository has its own list of events. Choose a target column for each event you want to use. For example, a branch push can move work to **In Progress**, and a merged pull request can move it to **Done**. Choose **Don't move** to stop using an event.
 
+After upgrading, check projects that relied on default moves or older integration-level status transitions. If an event shows **Don't move**, existing tasks stay in their current column. To keep a move you relied on, choose its destination column in **Automations**. You can also set a destination for **Issue reopened**.
+
 Connect the repository first through [Integrations](/core/integrations/index). Test one event with a task whose branch name matches the integration's pattern, then confirm the task moves to the expected column.
 
 Disconnect the repository integration if you want to stop using that connection entirely.

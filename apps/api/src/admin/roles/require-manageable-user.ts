@@ -6,7 +6,7 @@ import { getUserAccess, holdsAll } from "./get-instance-access";
  * Only built-in admins may act on users who hold permissions they lack, so a
  * custom role can't take over, lock out, or demote a more powerful account.
  */
-export async function assertCanManageUser(actorId: string, targetId: string) {
+async function assertCanManageUser(actorId: string, targetId: string) {
   const actor = await getUserAccess(actorId);
   if (actor.isAdmin) return;
   const target = await getUserAccess(targetId);

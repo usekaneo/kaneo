@@ -1,7 +1,7 @@
 import { Result } from "effect";
 import { InvalidArgument } from "../errors/errors.js";
 
-export const MAX_LINK_TITLE = 200;
+const MAX_LINK_TITLE = 200;
 
 export function validateLinkUrl(
   input: string,

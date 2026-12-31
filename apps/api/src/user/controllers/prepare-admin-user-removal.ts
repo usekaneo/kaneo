@@ -4,7 +4,7 @@ import deleteAccountData from "./delete-account-data";
 
 type RemovalContext = Parameters<typeof getSessionFromCtx>[0];
 
-export async function prepareAdminUserRemoval(ctx: RemovalContext) {
+export default async function prepareAdminUserRemoval(ctx: RemovalContext) {
   const session = await getSessionFromCtx(ctx, {
     disableCookieCache: true,
     disableRefresh: true,
@@ -32,5 +32,3 @@ export async function prepareAdminUserRemoval(ctx: RemovalContext) {
 
   await deleteAccountData(userId);
 }
-
-export default prepareAdminUserRemoval;

@@ -6,22 +6,20 @@ const mocks = vi.hoisted(() => ({
   handleGitlabMergeRequestOpened: vi.fn(),
   handleGitlabMergeRequestClosed: vi.fn(),
   handleGitlabIssueUpdated: vi.fn(),
-  handleGitlabIssueClosed: vi.fn(),
+  handleGitlabIssueStateChanged: vi.fn(),
 }));
 
 vi.mock(
   "../../../../apps/api/src/plugins/gitlab/webhooks/issue-updated",
   () => ({
-    handleGitlabIssueUpdated: (...args: unknown[]) =>
-      mocks.handleGitlabIssueUpdated(...args),
+    handleGitlabIssueUpdated: mocks.handleGitlabIssueUpdated,
   }),
 );
 
 vi.mock(
-  "../../../../apps/api/src/plugins/gitlab/webhooks/issue-closed",
+  "../../../../apps/api/src/plugins/gitlab/webhooks/issue-state-changed",
   () => ({
-    handleGitlabIssueClosed: (...args: unknown[]) =>
-      mocks.handleGitlabIssueClosed(...args),
+    handleGitlabIssueStateChanged: mocks.handleGitlabIssueStateChanged,
   }),
 );
 
@@ -29,7 +27,7 @@ vi.mock("../../../../apps/api/src/database", () => ({
   default: {
     query: {
       integrationTable: {
-        findFirst: (...args: unknown[]) => mocks.integrationFindFirst(...args),
+        findFirst: mocks.integrationFindFirst,
       },
     },
   },
@@ -38,22 +36,20 @@ vi.mock("../../../../apps/api/src/database", () => ({
 vi.mock(
   "../../../../apps/api/src/plugins/gitlab/webhooks/merge-request-opened",
   () => ({
-    handleGitlabMergeRequestOpened: (...args: unknown[]) =>
-      mocks.handleGitlabMergeRequestOpened(...args),
+    handleGitlabMergeRequestOpened: mocks.handleGitlabMergeRequestOpened,
   }),
 );
 
 vi.mock(
   "../../../../apps/api/src/plugins/gitlab/webhooks/merge-request-closed",
   () => ({
-    handleGitlabMergeRequestClosed: (...args: unknown[]) =>
-      mocks.handleGitlabMergeRequestClosed(...args),
+    handleGitlabMergeRequestClosed: mocks.handleGitlabMergeRequestClosed,
   }),
 );
 
 const secret = "webhook-secret";
 
-function mergeRequestUpdate(changes: Record<string, unknown>) {
+function mergeRequest(draft: boolean, changes?: Record<string, unknown>) {
   return JSON.stringify({
     object_kind: "merge_request",
     object_attributes: {
@@ -62,31 +58,11 @@ function mergeRequestUpdate(changes: Record<string, unknown>) {
       description: null,
       url: "https://gitlab.com/acme/web/-/merge_requests/1",
       state: "opened",
-      action: "update",
+      action: changes ? "update" : "open",
+      draft: changes ? undefined : draft,
       source_branch: "kan-1",
     },
     changes,
-    project: {
-      name: "web",
-      web_url: "https://gitlab.com/acme/web",
-      path_with_namespace: "acme/web",
-    },
-  });
-}
-
-function mergeRequestOpen(draft: boolean) {
-  return JSON.stringify({
-    object_kind: "merge_request",
-    object_attributes: {
-      iid: 2,
-      title: "Draft: Rework the checkout form",
-      description: null,
-      url: "https://gitlab.com/acme/web/-/merge_requests/2",
-      state: "opened",
-      action: "open",
-      draft,
-      source_branch: "kan-2",
-    },
     project: {
       name: "web",
       web_url: "https://gitlab.com/acme/web",
@@ -133,95 +109,85 @@ beforeEach(() => {
   });
 });
 
-describe("handleGitlabWebhookRequest merge request opened", () => {
-  it("links a draft merge request without moving the task", async () => {
-    await handleGitlabWebhookRequest(
-      "integration-1",
-      mergeRequestOpen(true),
-      secret,
-    );
-
-    expect(mocks.handleGitlabMergeRequestOpened).toHaveBeenCalledWith(
-      expect.anything(),
-      "integration-1",
-      { moveTask: false },
-    );
-  });
-
-  it("moves the task when a merge request is opened ready for review", async () => {
-    await handleGitlabWebhookRequest(
-      "integration-1",
-      mergeRequestOpen(false),
-      secret,
-    );
-
-    expect(mocks.handleGitlabMergeRequestOpened).toHaveBeenCalledWith(
-      expect.anything(),
-      "integration-1",
-      { moveTask: true },
-    );
-  });
-});
-
-describe("handleGitlabWebhookRequest merge request updates", () => {
-  it("refreshes the link without moving the task when a merge request becomes a draft", async () => {
-    const result = await handleGitlabWebhookRequest(
-      "integration-1",
-      mergeRequestUpdate({ draft: { previous: false, current: true } }),
-      secret,
-    );
-
-    expect(result.success).toBe(true);
-    expect(mocks.handleGitlabMergeRequestOpened).toHaveBeenCalledWith(
-      expect.anything(),
-      "integration-1",
-      { moveTask: false },
-    );
-  });
-
-  it("moves the task when a merge request is taken out of draft", async () => {
-    await handleGitlabWebhookRequest(
-      "integration-1",
-      mergeRequestUpdate({ draft: { previous: true, current: false } }),
-      secret,
-    );
-
-    expect(mocks.handleGitlabMergeRequestOpened).toHaveBeenCalledWith(
-      expect.anything(),
-      "integration-1",
-      { moveTask: true },
-    );
-  });
+describe("GitLab merge request delivery", () => {
+  it.each([
+    { action: "opened", draft: true, moveTask: false },
+    { action: "opened", draft: false, moveTask: true },
+    { action: "updated", draft: true, moveTask: false },
+    { action: "updated", draft: false, moveTask: true },
+  ])(
+    "$action with draft=$draft links the request with moveTask=$moveTask",
+    async ({ action, draft, moveTask }) => {
+      const changes =
+        action === "updated"
+          ? { draft: { previous: !draft, current: draft } }
+          : undefined;
+      const result = await handleGitlabWebhookRequest(
+        "integration-1",
+        mergeRequest(draft, changes),
+        secret,
+      );
+      expect(result.success).toBe(true);
+      expect(mocks.handleGitlabMergeRequestOpened).toHaveBeenCalledWith(
+        expect.anything(),
+        "integration-1",
+        { moveTask },
+      );
+    },
+  );
 
   it("ignores an update that does not touch the draft flag", async () => {
     await handleGitlabWebhookRequest(
       "integration-1",
-      mergeRequestUpdate({ title: { previous: "a", current: "b" } }),
+      mergeRequest(false, { title: { previous: "a", current: "b" } }),
       secret,
     );
 
     expect(mocks.handleGitlabMergeRequestOpened).not.toHaveBeenCalled();
     expect(mocks.handleGitlabMergeRequestClosed).not.toHaveBeenCalled();
   });
+});
 
-  it("rejects a delivery whose token does not match", async () => {
+describe("GitLab webhook authentication", () => {
+  it.each(["webhook-secrex", "webhook", undefined, ""])(
+    "rejects a mismatched or missing token (%s)",
+    async (token) => {
+      const result = await handleGitlabWebhookRequest(
+        "integration-1",
+        mergeRequest(false),
+        token,
+      );
+      expect(result).toEqual({
+        success: false,
+        error: "Invalid webhook token",
+      });
+      expect(mocks.handleGitlabMergeRequestOpened).not.toHaveBeenCalled();
+    },
+  );
+
+  it("rejects a token when the integration has no secret", async () => {
+    mocks.integrationFindFirst.mockResolvedValueOnce({
+      type: "gitlab",
+      config: "{}",
+    });
     const result = await handleGitlabWebhookRequest(
       "integration-1",
-      mergeRequestUpdate({ draft: { previous: false, current: true } }),
-      "wrong-secret",
+      mergeRequest(false),
+      secret,
     );
-
-    expect(result).toEqual({ success: false, error: "Invalid webhook token" });
+    expect(result.success).toBe(false);
     expect(mocks.handleGitlabMergeRequestOpened).not.toHaveBeenCalled();
   });
 });
 
 describe("handleGitlabWebhookRequest handler failures", () => {
   it("reports a failing handler as a server error without its details", async () => {
-    mocks.handleGitlabIssueClosed.mockRejectedValueOnce(
+    mocks.handleGitlabIssueStateChanged.mockRejectedValueOnce(
       new Error('duplicate key value violates unique constraint "task_pkey"'),
     );
-    vi.spyOn(console, "error").mockImplementationOnce(() => undefined);
+    const log = vi
+      .spyOn(console, "error")
+      .mockImplementationOnce(() => undefined);
 
     const result = await handleGitlabWebhookRequest(
       "integration-1",
@@ -229,6 +195,10 @@ describe("handleGitlabWebhookRequest handler failures", () => {
       secret,
     );
 
+    expect(log).toHaveBeenCalledExactlyOnceWith(expect.any(String), {
+      integrationId: "integration-1",
+    });
+    log.mockRestore();
     expect(result).toEqual({
       success: false,
       error: "Webhook handler failed",
@@ -248,13 +218,12 @@ describe("handleGitlabWebhookRequest confidential issues", () => {
     expect(mocks.handleGitlabIssueUpdated).toHaveBeenCalledOnce();
   });
 
-  it("drops an update to an issue that was made confidential", async () => {
+  it("drops an update marked confidential only by event type", async () => {
     const result = await handleGitlabWebhookRequest(
       "integration-1",
       issueEvent({
         action: "update",
         eventType: "confidential_issue",
-        confidential: true,
       }),
       secret,
     );
@@ -270,6 +239,6 @@ describe("handleGitlabWebhookRequest confidential issues", () => {
       secret,
     );
 
-    expect(mocks.handleGitlabIssueClosed).not.toHaveBeenCalled();
+    expect(mocks.handleGitlabIssueStateChanged).not.toHaveBeenCalled();
   });
 });

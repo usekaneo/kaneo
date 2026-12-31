@@ -11,6 +11,7 @@ import deleteProject from "../../apps/api/src/project/controllers/delete-project
 import { retryStorageCleanup } from "../../apps/api/src/storage/cleanup-queue";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -137,14 +138,11 @@ it.each(["single", "bulk"])(
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "delete attachment",
-        status: "to-do",
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "delete attachment",
+      status: "to-do",
+    });
     await db.insert(schema.assetTable).values({
       taskId: task.id,
       projectId: project.id,
@@ -213,7 +211,7 @@ it("queues more than the PostgreSQL parameter limit without rolling back", async
   const count = await db.execute(
     sql`select count(*)::integer as total from ${schema.storageCleanupTable}`,
   );
-  expect(count.rows[0].total).toBe(66_000);
+  expect(count.rows[0]?.total).toBe(66_000);
 });
 
 it("keeps the pool available and protects objects during slow verification", async () => {
@@ -242,7 +240,7 @@ it("keeps the pool available and protects objects during slow verification", asy
   );
   try {
     await ready;
-    expect((await db.execute(sql`select 1 as healthy`)).rows[0].healthy).toBe(
+    expect((await db.execute(sql`select 1 as healthy`)).rows[0]?.healthy).toBe(
       1,
     );
     await db.insert(schema.storageCleanupTable).values({ objectKey: "slow-0" });
@@ -287,14 +285,11 @@ it.each(["single", "bulk"])(
     const destination = await createProjectFixture({
       workspaceId: foreign.workspace.id,
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Moved attachment",
-        status: "to-do",
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Moved attachment",
+      status: "to-do",
+    });
     await db.insert(schema.assetTable).values({
       taskId: task.id,
       projectId: project.id,

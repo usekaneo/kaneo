@@ -5,6 +5,7 @@ import { type FilterEntry, rootFilterEntries } from "./filter-entries";
 import { FilterListbox } from "./filter-listbox";
 import type { FilterSubject } from "./filter-subject";
 import { FilterSubjectPanel } from "./filter-subject-panel";
+import { isMovingTowardRect } from "./is-moving-toward-rect";
 
 const HOVER_DELAY_MS = 120;
 
@@ -23,6 +24,9 @@ export function FilterRootPanel({
   } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const hoverTimer = useRef<number | undefined>(undefined);
+  const submenuRef = useRef<HTMLDivElement>(null);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
+  const checkedPointer = useRef<{ x: number; y: number } | null>(null);
   const nestedSubject = subjects.find(
     (subject) => subject.id === nested?.subjectId,
   );
@@ -36,13 +40,35 @@ export function FilterRootPanel({
     );
   };
 
+  // While the pointer is still heading toward the open submenu, keep it open
+  // and check again instead of switching to the row it passes over.
+  const openNestedOnHover = (entry: FilterEntry, anchor: HTMLElement) => {
+    window.clearTimeout(hoverTimer.current);
+    hoverTimer.current = window.setTimeout(() => {
+      const from = checkedPointer.current;
+      const to = pointer.current;
+      checkedPointer.current = to;
+      const submenu = submenuRef.current?.getBoundingClientRect();
+      if (from && to && submenu && isMovingTowardRect(from, to, submenu)) {
+        openNestedOnHover(entry, anchor);
+        return;
+      }
+      openNested(entry, anchor);
+    }, HOVER_DELAY_MS);
+  };
+
   const closeNested = () => {
     setNested(null);
     inputRef.current?.focus();
   };
 
   return (
-    <div className="-mx-1 -my-0.5">
+    <div
+      className="-mx-1 -my-0.5"
+      onPointerMove={(event) => {
+        pointer.current = { x: event.clientX, y: event.clientY };
+      }}
+    >
       <FilterListbox
         placeholder={t("tasks:filterMenu.addFilter")}
         groups={rootFilterEntries(
@@ -65,13 +91,7 @@ export function FilterRootPanel({
             entry.toggle?.();
           }
         }}
-        onEntryHover={(entry, element) => {
-          window.clearTimeout(hoverTimer.current);
-          hoverTimer.current = window.setTimeout(
-            () => openNested(entry, element),
-            HOVER_DELAY_MS,
-          );
-        }}
+        onEntryHover={openNestedOnHover}
         onInputKeyDown={(event, highlighted) => {
           if (event.key === "ArrowRight" && highlighted?.entry.opensSubject) {
             event.preventDefault();
@@ -86,6 +106,8 @@ export function FilterRootPanel({
         }}
       >
         <PopoverContent
+          ref={submenuRef}
+          onPointerEnter={() => window.clearTimeout(hoverTimer.current)}
           anchor={nested?.anchor}
           side="left"
           align="start"

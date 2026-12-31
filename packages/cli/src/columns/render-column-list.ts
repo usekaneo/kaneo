@@ -1,6 +1,6 @@
 import { type Cell, renderCell, text } from "../render/cell.js";
 import { renderTable } from "../render/table.js";
-import { statusDot } from "../render/task-format.js";
+import { statusDot, taskCount } from "../render/task-format.js";
 import type { Ui } from "../render/ui.js";
 import type { ColumnJson } from "./column-json.js";
 
@@ -10,11 +10,6 @@ export type ColumnListView = {
   readonly projectUrl: string;
   readonly columns: ReadonlyArray<ColumnJson>;
 };
-
-function taskCount(count: number | null): string {
-  if (count === null) return "";
-  return `${count} ${count === 1 ? "task" : "tasks"}`;
-}
 
 export function renderColumnList(ui: Ui, view: ColumnListView): string[] {
   const { theme, glyphs } = ui;

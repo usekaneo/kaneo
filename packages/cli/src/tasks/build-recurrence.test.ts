@@ -22,18 +22,24 @@ describe("buildRecurrence", () => {
         timeZone: "Europe/Madrid",
       }),
     );
-    expect(buildRecurrence({ ...rule, every: 2, on: ["thu,mon"] })).toEqual(
+    expect(
+      buildRecurrence({
+        ...rule,
+        every: 2,
+        on: ["thurs,,Monday", " MON ", "sun"],
+      }),
+    ).toEqual(
       Result.succeed({
         frequency: "weekly",
         interval: 2,
-        weekdays: [1, 4],
+        weekdays: [0, 1, 4],
         timeZone: "Europe/Madrid",
       }),
     );
   });
 
   it("keeps the interval between 1 and 99", () => {
-    for (const every of [0, 100, -1]) {
+    for (const every of [0, 100, 1.5]) {
       expect(failure(buildRecurrence({ ...rule, every }))).toBe(
         "--every must be a whole number from 1 to 99.",
       );
@@ -53,7 +59,7 @@ describe("buildRecurrence", () => {
     expect(
       failure(buildRecurrence({ ...rule, timeZone: "Mars/Olympus" })),
     ).toBe('--time-zone "Mars/Olympus" is not a time zone.');
-    expect(failure(buildRecurrence({ ...rule, on: ["someday"] }))).toBe(
+    expect(failure(buildRecurrence({ ...rule, on: ["mon,someday"] }))).toBe(
       '--on "someday" is not a weekday.',
     );
   });

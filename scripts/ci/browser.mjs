@@ -57,7 +57,7 @@ try {
       .getByRole("button", { name: "Create Project", exact: true })
       .click(),
   ]);
-  assert.ok(projectResponse.ok(), await projectResponse.text());
+  if (!projectResponse.ok()) assert.fail(await projectResponse.text());
   const project = await projectResponse.json();
   await page.goto(
     `${origin}/dashboard/workspace/${workspace.id}/project/${project.id}/board`,
@@ -77,7 +77,7 @@ try {
       .getByRole("button", { name: "Create Task", exact: true })
       .click(),
   ]);
-  assert.ok(taskResponse.ok(), await taskResponse.text());
+  if (!taskResponse.ok()) assert.fail(await taskResponse.text());
   const task = await taskResponse.json();
   await page.goto(
     `${origin}/dashboard/workspace/${workspace.id}/project/${project.id}/task/${task.id}`,
@@ -106,7 +106,11 @@ try {
   );
   await observer.getByRole("button", { name: "To Do", exact: true }).waitFor();
   await page.bringToFront();
-  await page.getByRole("button", { name: "To Do", exact: true }).click();
+  // The status label can render before workspace capabilities load.
+  await page
+    .getByRole("button", { name: "To Do", exact: true })
+    .and(page.locator('[aria-haspopup="dialog"]'))
+    .click();
   const [changedStatus] = await Promise.all([
     page.waitForResponse(
       (response) =>

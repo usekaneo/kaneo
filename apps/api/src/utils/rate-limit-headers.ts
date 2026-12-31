@@ -53,7 +53,7 @@ export function apiKeyDenialHeaders(
     : {};
 }
 
-export function retryAfterFromBody(body: unknown, now: Date) {
+function retryAfterFromBody(body: unknown, now: Date) {
   const tryAgainIn = (body as { details?: { tryAgainIn?: unknown } } | null)
     ?.details?.tryAgainIn;
   return typeof tryAgainIn === "number"
