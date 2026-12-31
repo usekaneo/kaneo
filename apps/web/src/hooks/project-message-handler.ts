@@ -13,10 +13,8 @@ import { hasProjectBoardTask } from "@/lib/board-task";
 import { patchBoardTask } from "@/lib/patch-board-task";
 import { isPerTaskRelationQuery } from "@/lib/relation-query-keys";
 import { invalidateTaskRelations } from "@/lib/invalidate-task-relations";
-import {
-  invalidateProjectFieldValues,
-  invalidateTaskFieldChange,
-} from "@/lib/invalidate-project-field-values";
+import { invalidateTaskFieldDetails } from "@/lib/invalidate-project-field-values";
+import { createProjectReads } from "./project-reads";
 import type { ProjectWithTasks } from "@/types/project";
 import {
   hasSyncTaskSample,
@@ -36,6 +34,7 @@ export function createProjectMessageHandler({
   reconcileBurst: () => void;
   isReconcilePending: () => boolean;
 }) {
+  const projectReads = createProjectReads(queryClient, projectId);
   const pendingMessages = new Map<string, ProjectBroadcastMessage>();
   const taskVersions = new Map<string, number>();
   const titleVersions = new Map<string, number>();
@@ -166,8 +165,10 @@ export function createProjectMessageHandler({
         message.projectId === projectId &&
         typeof message.taskId === "string" &&
         message.taskId
-      )
-        invalidateTaskFieldChange(queryClient, projectId, message.taskId);
+      ) {
+        projectReads.fields();
+        invalidateTaskFieldDetails(queryClient, projectId, message.taskId);
+      }
       return;
     }
     if (
@@ -290,7 +291,7 @@ export function createProjectMessageHandler({
         .catch(() => {});
     }
     if (["TASK_CREATED", "TASK_DELETED", "TASK_MOVED"].includes(message.type)) {
-      invalidateProjectFieldValues(queryClient, projectId);
+      projectReads.fields();
       queryClient.invalidateQueries({
         queryKey: ["integration-sync", projectId],
       });
@@ -329,9 +330,7 @@ export function createProjectMessageHandler({
       message.type === "TASK_DELETED" ||
       message.type === "TASK_MOVED"
     ) {
-      queryClient.invalidateQueries({
-        queryKey: ["task-relations", "project", message.projectId],
-      });
+      projectReads.hierarchy();
     }
 
     if (message.type === "TASK_MOVED" && message.taskId) {
@@ -574,5 +573,5 @@ export function createProjectMessageHandler({
     }
   }
 
-  return { dispatch, invalidateDetails, pendingMessages };
+  return { dispatch, invalidateDetails, pendingMessages, projectReads };
 }

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { CustomFieldDefinition } from "@/components/project/custom-fields/types";
 import useGetCustomFieldFilterValues from "@/hooks/queries/custom-field/use-get-custom-field-filter-values";
@@ -15,16 +16,14 @@ export function useTaskFilterOptions(
   projectId: string | undefined,
   workspaceId: string,
 ) {
+  const client = useQueryClient();
   const { data: users } = useGetActiveWorkspaceUsers(workspaceId);
   const { data: labels = [] } = useGetLabelsByWorkspace(workspaceId);
   const { data: rawCustomFields = [] } = useGetCustomFieldsByProject(
     projectId ?? "",
   );
-  const {
-    data: filterValues = [],
-    isFetching,
-    isSuccess,
-  } = useGetCustomFieldFilterValues(projectId ?? "");
+  const choices = useGetCustomFieldFilterValues(projectId ?? "");
+  const { data: filterValues = [] } = choices;
 
   const customFields = useMemo<CustomFieldDefinition[]>(
     () =>
@@ -49,8 +48,15 @@ export function useTaskFilterOptions(
     labels,
     customFields,
     usedCustomFieldValues,
-    // A failed lookup cannot disambiguate a saved literal from a combination.
+    // Between a cancelled read and the end of a burst, the old choices
+    // are still visible but cannot safely disambiguate a saved literal.
     filterValuesForMigration:
-      isSuccess && !isFetching ? usedCustomFieldValues : null,
+      customFields.some((field) => field.type === "multiselect") &&
+      choices.isSuccess &&
+      !choices.isFetching &&
+      client.getQueryState(["custom-field-filter-values", projectId])
+        ?.isInvalidated === false
+        ? usedCustomFieldValues
+        : null,
   };
 }
