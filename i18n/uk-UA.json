@@ -218,7 +218,9 @@
 				"opening": "Відкриваємо {{provider}}…",
 				"stuck": "Нічого не відбувається?",
 				"continue": "Перейти до {{provider}}"
-			}
+			},
+			"useCode": "Email me a code instead",
+			"usePassword": "Use a password instead"
 		},
 		"providers": {
 			"google": "Google",
@@ -1730,7 +1732,7 @@
 				"createdForSso": "Користувача створено для входу через SSO.",
 				"createdLinkFailed": "Користувача створено, але лист із паролем не надіслано. Скористайтеся дією «Надіслати посилання для скидання пароля».",
 				"createdLinkSent": "Користувача створено. Посилання для встановлення пароля надіслано на {{email}}.",
-				"createdNoSmtp": "Користувача створено. Щоб надіслати посилання для встановлення пароля, задайте SMTP_HOST.",
+				"createdNoSmtp": "Користувача створено. Щоб надіслати посилання для встановлення пароля, налаштуйте електронну пошту.",
 				"createError": "Не вдалося створити користувача",
 				"emailError": "Не вдалося надіслати лист",
 				"emailVerified": "Пошту позначено як підтверджену",
@@ -1744,7 +1746,7 @@
 				"submit": "Створити користувача",
 				"title": "Створити користувача",
 				"nameRequired": "Введіть ім'я",
-				"hintNoEmail": "Щоб надсилати посилання для встановлення пароля, задайте SMTP_HOST."
+				"hintNoEmail": "Щоб надсилати посилання для встановлення пароля, налаштуйте електронну пошту."
 			},
 			"details": {
 				"emailStatus": "Пошта",
@@ -2665,7 +2667,10 @@
 				"webhookCreated": "Створено вебхук",
 				"webhookDeleted": "Видалено вебхук",
 				"webhookSecretRotated": "Змінено секрет вебхука",
-				"webhookUpdated": "Оновлено вебхук"
+				"webhookUpdated": "Оновлено вебхук",
+				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
+				"instanceEmailRemoved": "Removed email settings",
+				"instanceEmailUpdated": "Updated email settings"
 			},
 			"categories": {
 				"all": "Усі дії",
@@ -2746,7 +2751,7 @@
 			"checkedAt": "Перевірено {{time}}",
 			"email": {
 				"down": "Не вдається підключитися до поштового сервера ({{code}})",
-				"notConfigured": "Задайте SMTP_HOST і SMTP_FROM, щоб увімкнути електронну пошту.",
+				"notConfigured": "Налаштуйте поштовий сервер у налаштуваннях, щоб увімкнути електронну пошту.",
 				"ok": "Підключено до поштового сервера",
 				"send": "Надіслати тестовий лист",
 				"sending": "Надсилання…",
@@ -2861,8 +2866,8 @@
 			"warnings": {
 				"noSecondAdmin": "Доступ має лише один адміністратор. Призначте другого в розділі «Користувачі».",
 				"redisUnreachable": "Redis недоступний. Перевірте з'єднання.",
-				"registrationWithoutEmail": "Реєстрація відкрита без електронної пошти. Налаштуйте SMTP або задайте DISABLE_REGISTRATION=true.",
-				"smtpNotConfigured": "Електронну пошту не налаштовано. Задайте SMTP_HOST і SMTP_FROM.",
+				"registrationWithoutEmail": "Реєстрація відкрита без електронної пошти. Налаштуйте поштовий сервер або закрийте реєстрацію в налаштуваннях.",
+				"smtpNotConfigured": "Електронну пошту не налаштовано. Додайте поштовий сервер у налаштуваннях.",
 				"smtpUnreachable": "Електронна пошта недоступна. Перевірте налаштування SMTP.",
 				"storageIncomplete": "Сховище налаштовано не повністю. Перевірте налаштування S3.",
 				"storageUnreachable": "Сховище потребує уваги. Перевірте доступ до S3."
@@ -3029,6 +3034,36 @@
 			"secretHint": "Залиште поле порожнім, щоб зберегти поточний секрет. У Tangled використовуйте той самий секрет.",
 			"webhookUrl": "URL-адреса вебхука",
 			"repositoryDidHint": "Щоб змінити DID репозиторію, від'єднайте та знову підключіть Tangled."
+		},
+		"adminEmail": {
+			"codeSignIn": "Sign in with email codes",
+			"codeSignInDescription": "Sends a code by email. People with a password can still use it.",
+			"codeSignInNeedsTest": "Send a test email first",
+			"confirmAction": "It arrived, turn on",
+			"confirmDescription": "People will be asked for a code from their inbox. Anyone without a password can only sign in while email works.",
+			"confirmTitle": "Did the test email arrive?",
+			"edit": "Edit",
+			"fields": {
+				"from": "Sender address",
+				"host": "Host",
+				"password": "Password",
+				"port": "Port",
+				"security": "Security",
+				"username": "Username"
+			},
+			"loadError": "Couldn't load email settings.",
+			"verificationLock": "Перед зміною поштового сервера вимкніть обов’язкове підтвердження електронної пошти.",
+			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
+			"notTested": "Not tested with these settings",
+			"passwordKept": "Saved. Leave empty to keep it",
+			"remove": "Remove",
+			"removeDescription": "Kaneo stops sending email and deletes the saved password. People who never set a password can't sign in until email works again.",
+			"removeTitle": "Remove the mail server?",
+			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
+			"server": "Mail server",
+			"setUp": "Set up",
+			"tested": "Last accepted {{date}}",
+			"title": "Email"
 		}
 	},
 	"navigation": {

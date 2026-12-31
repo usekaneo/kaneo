@@ -1,16 +1,17 @@
-import { type EmailResult, isSmtpConfigured } from "@kaneo/email";
+import type { EmailResult } from "@kaneo/email";
 import { ApiError } from "../../errors/api-error";
+import { isEmailConfigured } from "../../instance-email/is-email-configured";
 import type { AdminTargetUser } from "./find-admin-target-user";
 
 /** Guests have generated addresses, and nothing can be sent without SMTP. */
-export function assertEmailDeliverable(user: AdminTargetUser) {
+export async function assertEmailDeliverable(user: AdminTargetUser) {
   if (user.isAnonymous) {
     throw new ApiError(409, {
       code: "GUEST_ACCOUNT",
       message: "Guest accounts have no email address to send to.",
     });
   }
-  if (!isSmtpConfigured()) throw notConfigured();
+  if (!(await isEmailConfigured())) throw notConfigured();
 }
 
 function notConfigured() {

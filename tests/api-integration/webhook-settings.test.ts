@@ -73,6 +73,26 @@ it.each(["generic-webhook", "mattermost"])(
   },
 );
 
+it.each(["generic-webhook", "mattermost"])(
+  "pauses a %s connection whose address is refused, but won't resume it",
+  async (type) => {
+    const { request, read } = await setup(type);
+    expect((await request("POST", { webhookUrl })).status).toBe(200);
+    vi.mocked(assertPublicDestination).mockRejectedValue(new Error("refused"));
+    expect((await request("PATCH", { isActive: false })).status).toBe(200);
+    expect((await read()).isActive).toBe(false);
+    expect((await request("PATCH", { isActive: true })).status).toBe(400);
+    const other = "https://hooks.example.test/other";
+    expect(
+      (await request("PATCH", { isActive: false, webhookUrl: other })).status,
+    ).toBe(400);
+    expect(await read()).toMatchObject({
+      isActive: false,
+      config: { webhookUrl },
+    });
+  },
+);
+
 it("keeps delivery history on event changes and resets it for a new target", async () => {
   const { request, read, where } = await setup("generic-webhook");
   const secret = "testing-secret";

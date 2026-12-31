@@ -57,7 +57,7 @@ const updateSettingsRoute = createRoute({
   responses: {
     200: jsonResponse("The saved settings", instanceSettingsSchema),
     400: errorResponse(
-      "Invalid value, `admin` as the default role, an unknown role or integration, or email verification without SMTP",
+      "Invalid value, `admin` as the default role, an unknown role or integration, or email verification without environment SMTP or a tested mail server",
     ),
     403: errorResponse(
       "The caller lacks the instance permission, used an API key, or chose a default role with permissions they lack",

@@ -35,6 +35,7 @@ import PageTitle from "@/components/page-title";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import useGetConfig from "@/hooks/queries/config/use-get-config";
 import useInstanceStatus from "@/hooks/queries/instance/use-instance-status";
+import { cn } from "@/lib/cn";
 import { authClient } from "@/lib/auth-client";
 import { toast } from "@/lib/toast";
 
@@ -63,6 +64,7 @@ function SignIn() {
     isError: isInstanceStatusError,
     error: instanceStatusError,
   } = useInstanceStatus();
+  const [usePassword, setUsePassword] = useState(false);
   const [autoLoginFailed, setAutoLoginFailed] = useState(false);
   const autoLoginTriggered = useRef(false);
   const lastUsed = authClient.getLastUsedLoginMethod();
@@ -74,7 +76,11 @@ function SignIn() {
     (invitationId ? `/invitation/accept/${invitationId}` : "/dashboard");
   const baseUrl = import.meta.env.VITE_CLIENT_URL;
   const providers = getProviders(config);
-  const emailMethod = getEmailMethod(config);
+  const offeredMethod = getEmailMethod(config);
+  const canUsePassword =
+    offeredMethod === "code" && config?.hasPasswordFallback === true;
+  const emailMethod =
+    canUsePassword && usePassword ? "password" : offeredMethod;
   const getName = useProviderName(config?.customOAuthName);
   const { pending: providerPending, signIn: signInWithProvider } =
     useProviderSignIn({
@@ -201,6 +207,18 @@ function SignIn() {
             disabled={busy}
             onSuccess={() => navigate({ to: destination })}
           />
+        ) : null}
+        {canUsePassword ? (
+          <button
+            type="button"
+            className={cn(authLinkClassName, "mt-4 self-center text-sm")}
+            disabled={busy || captcha.pending}
+            onClick={() => setUsePassword(!usePassword)}
+          >
+            {usePassword
+              ? t("auth:signIn.useCode")
+              : t("auth:signIn.usePassword")}
+          </button>
         ) : null}
         {emailMethod && providers.length > 0 ? <AuthDivider /> : null}
         {!emailMethod && captcha.siteKey ? (
