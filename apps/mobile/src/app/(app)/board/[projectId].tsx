@@ -60,6 +60,10 @@ import {
   useWorkspaceLabels,
   useWorkspaces,
 } from "@/lib/hooks";
+import {
+  createBoardEventHandlers,
+  refreshProjectQuery,
+} from "@/lib/project-events";
 import { qk, useAction } from "@/lib/query";
 import { useRealtime } from "@/lib/realtime";
 import { useRequiredSession } from "@/lib/session";
@@ -94,7 +98,6 @@ export default function BoardScreen() {
   const [page, setPage] = useState(showPlanned ? 1 : 0);
   const pager = useRef<FlatList<Lane>>(null);
   const tabs = useRef<ScrollViewInstance>(null);
-  const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const board = useQuery({
     queryKey: qk.board(projectId),
@@ -108,14 +111,18 @@ export default function BoardScreen() {
     workspaces.data?.find((w) => w.id === workspaceId)?.name ??
     t("mobile:board.projects");
 
-  // Collapse bursts of realtime hints (a reorder touches many tasks) into one reload.
-  useRealtime(`api/ws/${projectId}`, () => {
-    if (reloadTimer.current) clearTimeout(reloadTimer.current);
-    reloadTimer.current = setTimeout(
-      () => void client.invalidateQueries({ queryKey: qk.board(projectId) }),
-      400,
-    );
-  });
+  const boardEvents = useMemo(
+    () =>
+      createBoardEventHandlers(
+        () => void refreshProjectQuery(client, qk.board(projectId)),
+      ),
+    [client, projectId],
+  );
+  useRealtime(
+    `api/ws/${projectId}`,
+    boardEvents.onEvent,
+    boardEvents.reconnect,
+  );
 
   const lanes = useMemo(
     () =>

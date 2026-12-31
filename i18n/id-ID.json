@@ -1197,6 +1197,8 @@
 			"threadIdPlaceholder": "Untuk topik forum",
 			"chatLabelLabel": "Nama chat",
 			"chatLabelPlaceholder": "Engineering Updates",
+			"disableLinkPreviewLabel": "Sembunyikan pratinjau tautan",
+			"disableLinkPreviewHint": "Notifikasi Telegram tidak akan menampilkan pratinjau halaman Kaneo.",
 			"connect": "Hubungkan Telegram",
 			"botTokenSavedPlaceholder": "Tersimpan. Tempel token baru untuk menggantinya.",
 			"loadError": "Tidak dapat memuat pengaturan Telegram."
@@ -1519,7 +1521,12 @@
 			"rowActions": "Tindakan untuk {{name}}",
 			"sectionDescription": "Mengganti nama atau warna label akan memperbarui semua tugas yang menggunakannya.",
 			"sectionTitle": "Label ruang kerja",
-			"subtitleWithWorkspace": "Label digunakan bersama oleh semua proyek di {{workspaceName}}."
+			"subtitleWithWorkspace": "Label digunakan bersama oleh semua proyek di {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"mattermostIntegration": {
 			"connect": "Connect Mattermost",
@@ -3482,7 +3489,8 @@
 				"saved": "Saved",
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
-				"retrySave": "Retry"
+				"retrySave": "Retry",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Ciutkan",

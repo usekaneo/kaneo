@@ -1,4 +1,5 @@
 import { markBoardCacheChanged } from "@/lib/board-cache-version";
+import { reconcileProjectTaskDetails } from "@/lib/reconcile-project-task-details";
 import { windowId, type ProjectBroadcastMessage } from "@kaneo/libs";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -6,7 +7,7 @@ import { useEffect } from "react";
 import { getApiUrl } from "@/fetchers/get-api-url";
 import { authClient } from "@/lib/auth-client";
 import { evictProjectCache } from "@/lib/evict-project-cache";
-import { reconcileProjectFields } from "@/lib/invalidate-project-field-values";
+import { reconcileTaskFieldDetails } from "@/lib/invalidate-project-field-values";
 import { createProjectMessageHandler } from "./project-message-handler";
 
 function getWsUrl(projectId: string) {
@@ -34,6 +35,7 @@ export function useProjectWebSocket(projectId: string) {
     // Each effect owns its sockets and timers. Late events from an old project
     // or session must not alter the next effect's connection or reconnect it.
     let disposed = false;
+    let recovery = 0;
     let needsReconcile = false;
     let needsFieldReconcile = false;
     let flushQueued = false;
@@ -72,7 +74,29 @@ export function useProjectWebSocket(projectId: string) {
       }
     }
 
-    function connect() {
+    function reconcile(recovering: boolean) {
+      needsReconcile = true;
+      needsFieldReconcile = true;
+      if (recovering) {
+        // The fresh snapshot also covers reads and bursts from before a
+        // Redis gap, even when the browser kept the same socket.
+        recovery++;
+        if (burstReconcileTimer !== null) clearTimeout(burstReconcileTimer);
+        burstReconcileTimer = null;
+        reconcileProjectTaskDetails(queryClient, projectId);
+      }
+      flushPending();
+    }
+
+    function dispatch(message: ProjectBroadcastMessage, socket: WebSocket) {
+      const observed = recovery;
+      messages.dispatch(
+        message,
+        () => !disposed && activeSocket === socket && recovery === observed,
+      );
+    }
+
+    function connect(reconnecting = false) {
       if (disposed) return;
       retryTimeout = null;
       const url = getWsUrl(projectId);
@@ -81,9 +105,7 @@ export function useProjectWebSocket(projectId: string) {
 
       ws.onopen = () => {
         if (disposed || activeSocket !== ws) return;
-        needsReconcile = true;
-        needsFieldReconcile = true;
-        flushPending();
+        reconcile(reconnecting);
         if (healthyTimeout !== null) clearTimeout(healthyTimeout);
         healthyTimeout = setTimeout(() => {
           healthyTimeout = null;
@@ -107,7 +129,11 @@ export function useProjectWebSocket(projectId: string) {
         if (disposed || activeSocket !== ws) return;
         try {
           const message: ProjectBroadcastMessage = JSON.parse(event.data);
-          messages.dispatch(message, () => !disposed && activeSocket === ws);
+          if (message.type === "PROJECT_UPDATED" && message.resync) {
+            if (message.projectId === projectId) reconcile(true);
+            return;
+          }
+          dispatch(message, ws);
         } catch {
           // Ignore malformed messages.
         }
@@ -121,6 +147,8 @@ export function useProjectWebSocket(projectId: string) {
           healthyTimeout = null;
         }
         activeSocket = null;
+        if (event?.code === 4001 || event?.code === 1008)
+          messages.projectReads.cancel();
 
         // The provider ended this socket's session. Reconnect if another tab signed in again.
         if (event?.code === 4001) {
@@ -129,7 +157,7 @@ export function useProjectWebSocket(projectId: string) {
             .then(({ data, error }) => {
               if (disposed) return;
               if (error && error.status !== 401) throw error;
-              if (data?.user.id === userId) connect();
+              if (data?.user.id === userId) connect(true);
               else disposed = true;
             })
             .catch(() => {
@@ -185,17 +213,17 @@ export function useProjectWebSocket(projectId: string) {
       if (retries < MAX_RETRIES) {
         const delay = BASE_DELAY * 2 ** retries; // 1s, 2s, 4s, 8s, 16s
         retries += 1;
-        retryTimeout = setTimeout(connect, delay);
+        retryTimeout = setTimeout(() => connect(true), delay);
       } else if (fallbackInterval === null) {
         // Refresh only when realtime delivery could not reconnect.
         fallbackInterval = setInterval(() => {
+          reconcileProjectTaskDetails(queryClient, projectId, "poll");
           void queryClient.invalidateQueries({
             queryKey: ["tasks", projectId],
           });
-          reconcileProjectFields(queryClient, projectId);
-          void queryClient.invalidateQueries({
-            queryKey: ["task-relations", "project", projectId],
-          });
+          messages.projectReads.fields("reconcile");
+          reconcileTaskFieldDetails(queryClient, projectId);
+          messages.projectReads.hierarchy("reconcile");
         }, 30_000);
         flushPending();
       }
@@ -221,7 +249,8 @@ export function useProjectWebSocket(projectId: string) {
           return;
         if (needsFieldReconcile) {
           needsFieldReconcile = false;
-          reconcileProjectFields(queryClient, projectId);
+          messages.projectReads.fields("reconcile");
+          reconcileTaskFieldDetails(queryClient, projectId);
         }
         if (needsReconcile) {
           needsReconcile = false;
@@ -231,19 +260,13 @@ export function useProjectWebSocket(projectId: string) {
           });
           // A relation change missed while the socket was down reaches the
           // list's hierarchy through no message, so it is refetched too.
-          void queryClient.invalidateQueries({
-            queryKey: ["task-relations", "project", projectId],
-          });
+          messages.projectReads.hierarchy("reconcile");
         }
         const pending = Array.from(messages.pendingMessages.values());
         messages.pendingMessages.clear();
         const socket = activeSocket;
         for (const message of pending) {
-          if (socket)
-            messages.dispatch(
-              message,
-              () => !disposed && activeSocket === socket,
-            );
+          if (socket) dispatch(message, socket);
           else messages.invalidateDetails(message);
         }
       });
@@ -261,6 +284,7 @@ export function useProjectWebSocket(projectId: string) {
       unsubscribe();
       if (healthyTimeout !== null) clearTimeout(healthyTimeout);
       messages.pendingMessages.clear();
+      messages.projectReads.cancel();
       if (burstReconcileTimer !== null) clearTimeout(burstReconcileTimer);
       disposed = true;
       clearPing();

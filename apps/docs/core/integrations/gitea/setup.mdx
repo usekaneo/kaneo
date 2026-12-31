@@ -5,6 +5,8 @@ description: Verify repository access, configure webhooks, and import existing i
 
 Connect a Kaneo project to one Gitea repository to sync issues and respond to branch and pull-request activity. You need permission to manage the Kaneo project, a Gitea token that can read the account and repository and write issues, and repository admin access to create its webhook.
 
+The same steps work with Forgejo 16.0.6. That release was tested with Kaneo 2.46.2: verify access, repository browsing, issue import, two-way issue and comment sync, and the branch, pull request, and merge events that move a task. Forgejo sends `X-Gitea-Event` and `X-Gitea-Signature` next to its own webhook headers, for both the Forgejo and the Gitea webhook types, so no separate setup is needed. A later Forgejo release can still drift from this.
+
 ## Connect the repository
 
 1. Create a personal access token in Gitea under **Settings → Applications**. Give it the scopes needed to read your user and repository and write issues. The token’s account must also have write access to the target repository.

@@ -7,6 +7,9 @@ const projectMessageFields = v.object({
   targetTaskId: v.optional(v.string()),
   linksChanged: v.optional(v.boolean()),
   taskTitleChanged: v.optional(v.boolean()),
+  statusChangeId: v.optional(v.string()),
+  statusTaskId: v.optional(v.string()),
+  resync: v.optional(v.boolean()),
   parentIndicatorOnly: v.optional(v.boolean()),
 });
 

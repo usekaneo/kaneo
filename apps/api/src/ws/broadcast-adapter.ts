@@ -21,6 +21,9 @@ export type UserBroadcast = {
 };
 
 export type BroadcastAdapter = {
+  /** Latest Redis resubscription and access checks, if the transport restarted. */
+  readonly recovery?: Promise<void>;
+
   /** Publish a message to all instances watching this project */
   publish(msg: BroadcastMessage): Promise<void>;
 

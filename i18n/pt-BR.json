@@ -1136,7 +1136,12 @@
 			"rowActions": "Ações para {{name}}",
 			"sectionDescription": "Renomear uma etiqueta ou mudar a cor dela atualiza todas as tarefas que a usam.",
 			"sectionTitle": "Etiquetas do espaço de trabalho",
-			"subtitleWithWorkspace": "As etiquetas são compartilhadas por todos os projetos de {{workspaceName}}."
+			"subtitleWithWorkspace": "As etiquetas são compartilhadas por todos os projetos de {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"projectGeneral": {
 			"pageTitle": "Configurações do projeto",
@@ -1461,6 +1466,8 @@
 			"threadIdPlaceholder": "Para tópicos de fórum",
 			"chatLabelLabel": "Nome do chat",
 			"chatLabelPlaceholder": "Atualizações de Engenharia",
+			"disableLinkPreviewLabel": "Ocultar prévia do link",
+			"disableLinkPreviewHint": "As notificações do Telegram não mostrarão uma prévia da página do Kaneo.",
 			"connect": "Conectar Telegram",
 			"botTokenSavedPlaceholder": "Salvo. Cole um novo token para substituí-lo.",
 			"loadError": "Não foi possível carregar as configurações do Telegram."
@@ -3590,7 +3597,8 @@
 				"saved": "Salvo",
 				"saving": "Salvando…",
 				"saveFailed": "Não foi possível salvar as alterações",
-				"retrySave": "Tentar novamente"
+				"retrySave": "Tentar novamente",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Recolher",

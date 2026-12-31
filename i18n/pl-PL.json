@@ -1940,6 +1940,8 @@
 			"chatIdPlaceholder": "-1001234567890 lub @team_updates",
 			"chatLabelLabel": "Nazwa czatu",
 			"chatLabelPlaceholder": "Aktualizacje zespołu",
+			"disableLinkPreviewLabel": "Ukryj podgląd linku",
+			"disableLinkPreviewHint": "Powiadomienia Telegram nie będą wyświetlać podglądu strony Kaneo.",
 			"connect": "Połącz Telegram",
 			"threadIdLabel": "ID tematu",
 			"threadIdPlaceholder": "Dla tematów na forum",
@@ -2052,7 +2054,12 @@
 			"rowActions": "Akcje dla {{name}}",
 			"sectionDescription": "Zmiana nazwy lub koloru etykiety aktualizuje każde zadanie, które jej używa.",
 			"sectionTitle": "Etykiety obszaru roboczego",
-			"subtitleWithWorkspace": "Etykiety są wspólne dla wszystkich projektów w {{workspaceName}}."
+			"subtitleWithWorkspace": "Etykiety są wspólne dla wszystkich projektów w {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"workspaceRoles": {
 			"allChangesSaved": "Wszystkie zmiany zostały zapisane",
@@ -4042,7 +4049,8 @@
 				"saved": "Saved",
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
-				"retrySave": "Retry"
+				"retrySave": "Retry",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"noActivity": "Nie znaleziono aktywności",
 			"openInFullPage": "Otwórz na pełnej stronie",

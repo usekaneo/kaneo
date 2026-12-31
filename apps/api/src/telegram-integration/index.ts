@@ -168,6 +168,7 @@ const telegramIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
       chatId: body.chatId,
       threadId: body.threadId,
       chatLabel: body.chatLabel,
+      disableLinkPreview: body.disableLinkPreview,
       events: body.events,
     });
 

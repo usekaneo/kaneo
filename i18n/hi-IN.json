@@ -1127,7 +1127,12 @@
 			"rowActions": "{{name}} के लिए कार्रवाइयाँ",
 			"sectionDescription": "किसी लेबल का नाम या रंग बदलने से उसका उपयोग करने वाले सभी कार्य अपडेट हो जाते हैं।",
 			"sectionTitle": "वर्कस्पेस लेबल",
-			"subtitleWithWorkspace": "लेबल {{workspaceName}} के सभी प्रोजेक्ट में साझा होते हैं।"
+			"subtitleWithWorkspace": "लेबल {{workspaceName}} के सभी प्रोजेक्ट में साझा होते हैं।",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"projectGeneral": {
 			"pageTitle": "प्रोजेक्ट सेटिंग",
@@ -1452,6 +1457,8 @@
 			"threadIdPlaceholder": "फ़ोरम टॉपिक के लिए",
 			"chatLabelLabel": "चैट का नाम",
 			"chatLabelPlaceholder": "इंजीनियरिंग अपडेट",
+			"disableLinkPreviewLabel": "लिंक पूर्वावलोकन छिपाएँ",
+			"disableLinkPreviewHint": "Telegram सूचनाएँ Kaneo पृष्ठ का पूर्वावलोकन नहीं दिखाएँगी।",
 			"connect": "Telegram कनेक्ट करें",
 			"botTokenSavedPlaceholder": "सहेजा गया। बदलने के लिए नया टोकन चिपकाएँ।",
 			"loadError": "Telegram सेटिंग लोड नहीं हो सकीं।"
@@ -3536,7 +3543,8 @@
 				"saved": "Saved",
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
-				"retrySave": "Retry"
+				"retrySave": "Retry",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "संक्षिप्त करें",

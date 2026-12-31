@@ -1205,6 +1205,8 @@
 			"threadIdPlaceholder": "За теми во форум",
 			"chatLabelLabel": "Име на разговорот",
 			"chatLabelPlaceholder": "Тимски ажурирања",
+			"disableLinkPreviewLabel": "Сокриј преглед на врска",
+			"disableLinkPreviewHint": "Известувањата на Telegram нема да прикажуваат преглед на страницата на Kaneo.",
 			"connect": "Поврзи Telegram",
 			"botTokenSavedPlaceholder": "Зачувано. Залепи нов токен за да го замениш.",
 			"loadError": "Не може да се вчитаат поставките за Telegram."
@@ -1528,7 +1530,12 @@
 			"rowActions": "Акции за {{name}}",
 			"sectionDescription": "Преименувањето на ознака или промената на нејзината боја ја ажурира секоја задача што ја користи.",
 			"sectionTitle": "Ознаки на работниот простор",
-			"subtitleWithWorkspace": "Ознаките се споделени меѓу сите проекти во {{workspaceName}}."
+			"subtitleWithWorkspace": "Ознаките се споделени меѓу сите проекти во {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"mattermostIntegration": {
 			"connect": "Connect Mattermost",
@@ -3536,7 +3543,8 @@
 				"saved": "Saved",
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
-				"retrySave": "Retry"
+				"retrySave": "Retry",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Собери",

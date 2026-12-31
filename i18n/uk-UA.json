@@ -1221,6 +1221,8 @@
 			"threadIdPlaceholder": "Для тем форуму",
 			"chatLabelLabel": "Назва чату",
 			"chatLabelPlaceholder": "Оновлення розробки",
+			"disableLinkPreviewLabel": "Приховати попередній перегляд посилання",
+			"disableLinkPreviewHint": "Сповіщення Telegram не показуватимуть попередній перегляд сторінки Kaneo.",
 			"connect": "Підключити Telegram",
 			"botTokenSavedPlaceholder": "Збережено. Вставте новий токен, щоб замінити його.",
 			"loadError": "Не вдалося завантажити налаштування Telegram."
@@ -1546,7 +1548,12 @@
 			"rowActions": "Дії для {{name}}",
 			"sectionDescription": "Перейменування мітки або зміна її кольору оновлює всі завдання, де вона використовується.",
 			"sectionTitle": "Мітки робочого простору",
-			"subtitleWithWorkspace": "Мітки спільні для всіх проєктів у {{workspaceName}}."
+			"subtitleWithWorkspace": "Мітки спільні для всіх проєктів у {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"mattermostIntegration": {
 			"connect": "Підключити Mattermost",
@@ -3644,7 +3651,8 @@
 				"saved": "Збережено",
 				"saving": "Збереження…",
 				"saveFailed": "Не вдалося зберегти зміни",
-				"retrySave": "Повторити"
+				"retrySave": "Повторити",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Згорнути",

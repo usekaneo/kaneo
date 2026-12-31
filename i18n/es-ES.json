@@ -1470,7 +1470,12 @@
 			"rowActions": "Acciones para {{name}}",
 			"sectionDescription": "Si cambias el nombre o el color de una etiqueta, se actualizan todas las tareas que la usan.",
 			"sectionTitle": "Etiquetas del espacio de trabajo",
-			"subtitleWithWorkspace": "Todos los proyectos de {{workspaceName}} comparten las etiquetas."
+			"subtitleWithWorkspace": "Todos los proyectos de {{workspaceName}} comparten las etiquetas.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"giteaIntegration": {
 			"validation": {
@@ -1535,6 +1540,8 @@
 			"threadIdPlaceholder": "Para temas de foros",
 			"chatLabelLabel": "Nombre del chat",
 			"chatLabelPlaceholder": "Actualizaciones de ingeniería",
+			"disableLinkPreviewLabel": "Ocultar vista previa del enlace",
+			"disableLinkPreviewHint": "Las notificaciones de Telegram no mostrarán una vista previa de la página de Kaneo.",
 			"connect": "Conectar Telegram",
 			"botTokenSavedPlaceholder": "Guardado. Pega un token nuevo para reemplazarlo.",
 			"loadError": "No se han podido cargar los ajustes de Telegram."
@@ -3590,7 +3597,8 @@
 				"saved": "Guardado",
 				"saving": "Guardando…",
 				"saveFailed": "No se pudieron guardar los cambios",
-				"retrySave": "Reintentar"
+				"retrySave": "Reintentar",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Contraer",

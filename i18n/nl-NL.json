@@ -1461,7 +1461,12 @@
 			"rowActions": "Acties voor {{name}}",
 			"sectionDescription": "Als je een label hernoemt of de kleur wijzigt, wordt elke taak met dat label bijgewerkt.",
 			"sectionTitle": "Werkruimtelabels",
-			"subtitleWithWorkspace": "Labels worden gedeeld door alle projecten in {{workspaceName}}."
+			"subtitleWithWorkspace": "Labels worden gedeeld door alle projecten in {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"giteaIntegration": {
 			"validation": {
@@ -1526,6 +1531,8 @@
 			"threadIdPlaceholder": "Voor forumtopics",
 			"chatLabelLabel": "Chatnaam",
 			"chatLabelPlaceholder": "Engineering-updates",
+			"disableLinkPreviewLabel": "Linkvoorbeeld verbergen",
+			"disableLinkPreviewHint": "Telegram-meldingen tonen geen voorbeeld van de Kaneo-pagina.",
 			"connect": "Verbind Telegram",
 			"botTokenSavedPlaceholder": "Opgeslagen. Plak een nieuw token om het te vervangen.",
 			"loadError": "De Telegram-instellingen konden niet worden geladen."
@@ -3536,7 +3543,8 @@
 				"saved": "Saved",
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
-				"retrySave": "Retry"
+				"retrySave": "Retry",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Inklappen",

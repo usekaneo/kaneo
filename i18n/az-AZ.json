@@ -1127,7 +1127,12 @@
 			"rowActions": "{{name}} üçün əməliyyatlar",
 			"sectionDescription": "Etiketin adını və ya rəngini dəyişmək onu istifadə edən bütün tapşırıqları yeniləyir.",
 			"sectionTitle": "İş sahəsinin etiketləri",
-			"subtitleWithWorkspace": "Etiketlər {{workspaceName}} iş sahəsindəki bütün layihələr üçün ortaqdır."
+			"subtitleWithWorkspace": "Etiketlər {{workspaceName}} iş sahəsindəki bütün layihələr üçün ortaqdır.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"projectGeneral": {
 			"pageTitle": "Layihə parametrləri",
@@ -1470,6 +1475,8 @@
 			"threadIdPlaceholder": "Forum mövzuları üçün",
 			"chatLabelLabel": "Söhbətin adı",
 			"chatLabelPlaceholder": "Mühəndislik yenilikləri",
+			"disableLinkPreviewLabel": "Keçid önizləməsini gizlət",
+			"disableLinkPreviewHint": "Telegram bildirişləri Kaneo səhifəsinin önizləməsini göstərməyəcək.",
 			"connect": "Telegram-a qoşul",
 			"botTokenSavedPlaceholder": "Yadda saxlanılıb. Əvəzləmək üçün yeni giriş nişanı yapışdırın.",
 			"loadError": "Telegram parametrlərini yükləmək alınmadı."
@@ -3536,7 +3543,8 @@
 				"saved": "Saved",
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
-				"retrySave": "Retry"
+				"retrySave": "Retry",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Yığ",

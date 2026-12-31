@@ -25,6 +25,7 @@ import { setBackgroundChecks } from "@/lib/background";
 import { loadDeviceLocale } from "@/lib/i18n";
 import { queryClient } from "@/lib/query";
 import { sessionStore, useSessionState } from "@/lib/session";
+import { clearAttachmentDownloads } from "@/lib/share-attachment";
 import { useColors } from "@/theme";
 
 SplashScreen.preventAutoHideAsync();
@@ -80,6 +81,16 @@ function AppStack() {
   const toast = useToast();
   const { t } = useTranslation(["mobile"]);
   const signedIn = !!session;
+
+  // Remove abandoned downloads on startup and whenever the account changes.
+  useEffect(() => {
+    clearAttachmentDownloads();
+  }, [
+    session?.serverUrl,
+    session?.userId,
+    session?.credentialType,
+    session?.token,
+  ]);
 
   // A 401 on a signed-in request means the session was revoked elsewhere.
   useEffect(

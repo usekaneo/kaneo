@@ -6140,6 +6140,21 @@
 						},
 						"loadError": {
 							"type": "string"
+						},
+						"pickColor": {
+							"type": "string"
+						},
+						"customColor": {
+							"type": "string"
+						},
+						"customColorPlaceholder": {
+							"type": "string"
+						},
+						"colorInvalid": {
+							"type": "string"
+						},
+						"useColor": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -6177,7 +6192,12 @@
 						"resume",
 						"emptyTitle",
 						"emptyDescription",
-						"loadError"
+						"loadError",
+						"pickColor",
+						"customColor",
+						"customColorPlaceholder",
+						"colorInvalid",
+						"useColor"
 					]
 				},
 				"workspacePlugins": {
@@ -9543,6 +9563,12 @@
 						"chatLabelPlaceholder": {
 							"type": "string"
 						},
+						"disableLinkPreviewLabel": {
+							"type": "string"
+						},
+						"disableLinkPreviewHint": {
+							"type": "string"
+						},
 						"connect": {
 							"type": "string"
 						},
@@ -9569,6 +9595,8 @@
 						"threadIdPlaceholder",
 						"chatLabelLabel",
 						"chatLabelPlaceholder",
+						"disableLinkPreviewLabel",
+						"disableLinkPreviewHint",
 						"connect",
 						"loadError",
 						"botTokenSavedPlaceholder"
@@ -14406,6 +14434,9 @@
 								},
 								"retrySave": {
 									"type": "string"
+								},
+								"videoNotSupported": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -14428,7 +14459,8 @@
 								"saved",
 								"saving",
 								"saveFailed",
-								"retrySave"
+								"retrySave",
+								"videoNotSupported"
 							]
 						}
 					},

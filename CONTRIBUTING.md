@@ -192,6 +192,11 @@ currently marked latest on GitHub.
 
 We use **Vite+** for development, workspace tasks, testing, formatting, and linting.
 It is pinned in `pnpm-workspace.yaml`; a global `vp` installation is optional.
+
+The pre-commit hook checks the working copies of staged files. It checks the
+whole repo when the root tooling or ignore rules change. It never writes to
+your files or stages additional changes. CI runs the full check on every PR.
+
 Before you commit:
 
 ```bash

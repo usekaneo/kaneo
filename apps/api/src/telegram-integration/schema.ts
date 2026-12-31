@@ -20,6 +20,7 @@ export const createTelegramBody = z.object({
   chatId: z.string().min(1),
   threadId: z.number().optional(),
   chatLabel: z.string().optional(),
+  disableLinkPreview: z.boolean().optional(),
   events: integrationEventToggles.optional(),
 });
 
@@ -36,6 +37,7 @@ export const updateTelegramBody = z.object({
   chatId: z.string().optional(),
   threadId: z.number().nullable().optional(),
   chatLabel: z.string().nullable().optional(),
+  disableLinkPreview: z.boolean().optional(),
   isActive: z.boolean().optional(),
   events: integrationEventToggles.optional(),
 });

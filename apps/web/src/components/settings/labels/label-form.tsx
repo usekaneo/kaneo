@@ -2,6 +2,7 @@ import { TagIcon } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LabelColorSwatches } from "@/components/settings/labels/label-color-swatches";
+import { LabelCustomColor } from "@/components/settings/labels/label-custom-color";
 import { LabelPreview } from "@/components/settings/labels/label-preview";
 import type { WorkspaceLabel } from "@/components/settings/labels/workspace-label";
 import { Button } from "@/components/ui/button";
@@ -14,8 +15,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import labelColors from "@/constants/label-colors";
 import useCreateLabel from "@/hooks/mutations/label/use-create-label";
 import useUpdateLabel from "@/hooks/mutations/label/use-update-label";
+import { toHexLabelColor } from "@/lib/label-color";
 import { toast } from "@/lib/toast";
 
 type LabelFormProps = {
@@ -31,11 +34,19 @@ export function LabelForm({ label, workspaceId, onClose }: LabelFormProps) {
   const [name, setName] = useState(label?.name ?? "");
   const [color, setColor] = useState(label?.color ?? "gray");
   const [error, setError] = useState("");
+  const [colorError, setColorError] = useState("");
   const nameId = useId();
   const errorId = useId();
   const colorId = useId();
   const isEditing = label !== null;
   const isPending = createLabel.isPending || updateLabel.isPending;
+
+  const isPreset = labelColors.some((preset) => preset.value === color);
+
+  const changeColor = (value: string) => {
+    setColor(value);
+    setColorError("");
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -47,14 +58,30 @@ export function LabelForm({ label, workspaceId, onClose }: LabelFormProps) {
       return;
     }
 
+    // Imported labels can hold other CSS colors; keep those when unchanged.
+    const savedColor =
+      isPreset || color === label?.color ? color : toHexLabelColor(color);
+    if (!savedColor) {
+      setColorError(t("settings:workspaceLabels.colorInvalid"));
+      return;
+    }
+
     try {
       if (label) {
-        await updateLabel.mutateAsync({ id: label.id, name: trimmed, color });
+        await updateLabel.mutateAsync({
+          id: label.id,
+          name: trimmed,
+          color: savedColor,
+        });
         toast.success(t("settings:workspaceLabels.updateSuccess"), {
           icon: TagIcon,
         });
       } else {
-        await createLabel.mutateAsync({ name: trimmed, color, workspaceId });
+        await createLabel.mutateAsync({
+          name: trimmed,
+          color: savedColor,
+          workspaceId,
+        });
         toast.success(t("settings:workspaceLabels.createSuccess"), {
           icon: TagIcon,
         });
@@ -119,11 +146,19 @@ export function LabelForm({ label, workspaceId, onClose }: LabelFormProps) {
           </span>
           <LabelColorSwatches
             value={color}
-            onChange={setColor}
+            onChange={changeColor}
             labelledBy={colorId}
           />
+          <LabelCustomColor
+            value={isPreset ? "" : color}
+            error={colorError}
+            onChange={changeColor}
+          />
         </div>
-        <LabelPreview name={name.trim()} color={color} />
+        <LabelPreview
+          name={name.trim()}
+          color={toHexLabelColor(color) ?? color}
+        />
       </DialogPanel>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose}>

@@ -1205,6 +1205,8 @@
 			"threadIdPlaceholder": "Για θέματα φόρουμ",
 			"chatLabelLabel": "Όνομα συνομιλίας",
 			"chatLabelPlaceholder": "Ενημερώσεις ομάδας μηχανικών",
+			"disableLinkPreviewLabel": "Απόκρυψη προεπισκόπησης συνδέσμου",
+			"disableLinkPreviewHint": "Οι ειδοποιήσεις Telegram δεν θα εμφανίζουν προεπισκόπηση της σελίδας Kaneo.",
 			"connect": "Σύνδεση Telegram",
 			"botTokenSavedPlaceholder": "Αποθηκεύτηκε. Επικολλήστε νέο token για να το αντικαταστήσετε.",
 			"loadError": "Δεν ήταν δυνατή η φόρτωση των ρυθμίσεων Telegram."
@@ -1528,7 +1530,12 @@
 			"rowActions": "Ενέργειες για {{name}}",
 			"sectionDescription": "Η μετονομασία μιας ετικέτας ή η αλλαγή του χρώματός της ενημερώνει κάθε εργασία που τη χρησιμοποιεί.",
 			"sectionTitle": "Ετικέτες χώρου εργασίας",
-			"subtitleWithWorkspace": "Οι ετικέτες είναι κοινές για όλα τα έργα του {{workspaceName}}."
+			"subtitleWithWorkspace": "Οι ετικέτες είναι κοινές για όλα τα έργα του {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"mattermostIntegration": {
 			"connect": "Connect Mattermost",
@@ -3536,7 +3543,8 @@
 				"saved": "Saved",
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
-				"retrySave": "Retry"
+				"retrySave": "Retry",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Σύμπτυξη",

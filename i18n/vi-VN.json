@@ -1127,7 +1127,12 @@
 			"rowActions": "Thao tác cho {{name}}",
 			"sectionDescription": "Đổi tên hoặc màu của nhãn sẽ cập nhật mọi công việc đang dùng nhãn đó.",
 			"sectionTitle": "Nhãn không gian làm việc",
-			"subtitleWithWorkspace": "Nhãn được dùng chung cho mọi dự án trong {{workspaceName}}."
+			"subtitleWithWorkspace": "Nhãn được dùng chung cho mọi dự án trong {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"projectGeneral": {
 			"pageTitle": "Cài đặt dự án",
@@ -1452,6 +1457,8 @@
 			"threadIdPlaceholder": "Dành cho chủ đề diễn đàn",
 			"chatLabelLabel": "Tên cuộc trò chuyện",
 			"chatLabelPlaceholder": "Cập nhật kỹ thuật",
+			"disableLinkPreviewLabel": "Ẩn bản xem trước liên kết",
+			"disableLinkPreviewHint": "Thông báo Telegram sẽ không hiển thị bản xem trước của trang Kaneo.",
 			"connect": "Kết nối Telegram",
 			"botTokenSavedPlaceholder": "Đã lưu. Dán token mới để thay thế.",
 			"loadError": "Không thể tải cài đặt Telegram."
@@ -3536,7 +3543,8 @@
 				"saved": "Saved",
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
-				"retrySave": "Retry"
+				"retrySave": "Retry",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Thu gọn",

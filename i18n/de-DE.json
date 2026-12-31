@@ -1368,6 +1368,8 @@
 			"threadIdPlaceholder": "Für Forenthemen",
 			"chatLabelLabel": "Chatname",
 			"chatLabelPlaceholder": "Entwicklungsupdates",
+			"disableLinkPreviewLabel": "Linkvorschau ausblenden",
+			"disableLinkPreviewHint": "Telegram-Benachrichtigungen zeigen keine Vorschau der Kaneo-Seite an.",
 			"connect": "Telegram verbinden",
 			"botTokenSavedPlaceholder": "Gespeichert. Füge einen neuen Token ein, um ihn zu ersetzen.",
 			"loadError": "Die Telegram-Einstellungen konnten nicht geladen werden."
@@ -1691,7 +1693,12 @@
 			"rowActions": "Aktionen für {{name}}",
 			"sectionDescription": "Wenn du ein Label umbenennst oder seine Farbe änderst, wird jede Aufgabe mit diesem Label aktualisiert.",
 			"sectionTitle": "Workspace-Labels",
-			"subtitleWithWorkspace": "Labels gelten für alle Projekte in {{workspaceName}}."
+			"subtitleWithWorkspace": "Labels gelten für alle Projekte in {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"mattermostIntegration": {
 			"connect": "Mattermost verbinden",
@@ -3536,7 +3543,8 @@
 				"saved": "Gespeichert",
 				"saving": "Wird gespeichert…",
 				"saveFailed": "Speichern fehlgeschlagen",
-				"retrySave": "Erneut speichern"
+				"retrySave": "Erneut speichern",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Einklappen",

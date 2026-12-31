@@ -89,7 +89,8 @@ jobs:
         working-directory: apps/mobile/android
         env:
           KANEO_ANDROID_KEYSTORE: ""
-        run: ./gradlew assembleRelease --no-daemon
+        # setup-java restores Gradle's local cache on later pushes to this PR.
+        run: ./gradlew assembleRelease --no-daemon --build-cache
 
       - &name_apk
         name: Name the APK

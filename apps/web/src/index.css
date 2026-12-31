@@ -8,7 +8,7 @@ input:-webkit-autofill:focus,
 input:-webkit-autofill:active {
   -webkit-text-fill-color: var(--foreground) !important;
   -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
-  transition: background-color 5000s ease-in-out 0s;
+  background-clip: text;
 }
 
 @custom-variant dark (&:is(.dark *));
@@ -1209,9 +1209,24 @@ input:-webkit-autofill:active {
 
   .kaneo-attachment-node {
     display: inline-flex;
+    flex-direction: column;
+    gap: 0.35rem;
     max-width: 100%;
     vertical-align: middle;
     margin: 0.35rem 0;
+  }
+
+  .kaneo-attachment-video {
+    width: 28rem;
+    max-width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: calc(var(--radius) + 1px);
+    background: black;
+  }
+
+  .kaneo-attachment-video-error {
+    color: var(--muted-foreground);
+    font-size: 0.85rem;
   }
 
   .kaneo-attachment-card {

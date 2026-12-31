@@ -23,6 +23,10 @@ const SAFE_INLINE_ASSET_TYPES = new Set([
   "image/webp",
 ]);
 
+const PLAYABLE_VIDEO_TYPES = new Set(["video/mp4", "video/webm"]);
+
+const SINGLE_BYTE_RANGE = /^bytes=(?:\d+-\d*|-\d+)$/;
+
 function buildContentDisposition(filename: string, inline: boolean) {
   const normalized = filename
     .normalize("NFC")
@@ -58,7 +62,7 @@ export function registerPublicAssetRoutes(
       tags: ["Assets"],
       summary: "Download asset",
       description:
-        "Download an uploaded asset. Readable without signing in only when it belongs to a public project; image types are served inline, everything else as an attachment.",
+        "Download an uploaded asset. Readable without signing in only when it belongs to a public project; image types are served inline, everything else as an attachment. MP4 and WebM videos keep their content type and accept a single byte range.",
       security: [],
       request: { params: z.object({ id: z.string() }) },
       responses: {
@@ -66,11 +70,16 @@ export function registerPublicAssetRoutes(
           description: "The requested asset binary stream",
           content: { "*/*": { schema: { type: "string", format: "binary" } } },
         },
+        206: {
+          description: "The requested byte range of a video",
+          content: { "*/*": { schema: { type: "string", format: "binary" } } },
+        },
         304: { description: "Not modified" },
         403: errorResponse(
           "Staged upload owned by another user, or no access to the asset's project",
         ),
         404: errorResponse("Asset not found"),
+        416: errorResponse("The byte range is outside the video"),
         429: rateLimitResponse,
       },
     }),
@@ -84,6 +93,7 @@ export function registerPublicAssetRoutes(
           filename: schema.assetTable.filename,
           surface: schema.assetTable.surface,
           createdBy: schema.assetTable.createdBy,
+          size: schema.assetTable.size,
           workspaceId: schema.assetTable.workspaceId,
           projectId: schema.assetTable.projectId,
           isPublic: schema.projectTable.isPublic,
@@ -107,17 +117,31 @@ export function registerPublicAssetRoutes(
 
       await authorizeAssetAccess(c, asset);
 
+      const rangeHeader = c.req.header("Range");
+      const range =
+        PLAYABLE_VIDEO_TYPES.has(asset.mimeType.toLowerCase()) &&
+        rangeHeader &&
+        SINGLE_BYTE_RANGE.test(rangeHeader)
+          ? rangeHeader
+          : undefined;
+
       try {
-        const object = await getPrivateObject(asset.objectKey);
+        const object = await getPrivateObject(asset.objectKey, range);
         const storedContentType =
           (object.contentType || asset.mimeType)
             .toLowerCase()
             .split(";")[0]
             ?.trim() ?? "";
         const inline = SAFE_INLINE_ASSET_TYPES.has(storedContentType);
+        const playable = PLAYABLE_VIDEO_TYPES.has(storedContentType);
 
         return new Response(object.body as BodyInit, {
+          status: object.contentRange ? 206 : 200,
           headers: {
+            ...(playable ? { "Accept-Ranges": "bytes" } : {}),
+            ...(object.contentRange
+              ? { "Content-Range": object.contentRange }
+              : {}),
             "Cache-Control": isPublicAsset(asset)
               ? "public, max-age=300"
               : "private, max-age=120",
@@ -126,15 +150,27 @@ export function registerPublicAssetRoutes(
               inline,
             ),
             "Content-Length": object.contentLength?.toString() || "",
-            "Content-Type": inline
-              ? storedContentType
-              : "application/octet-stream",
+            // Players ignore the attachment disposition, so opening the file
+            // still downloads it.
+            "Content-Type":
+              inline || playable
+                ? storedContentType
+                : "application/octet-stream",
             "X-Content-Type-Options": "nosniff",
             ETag: object.etag || "",
             "Last-Modified": object.lastModified?.toUTCString() || "",
           },
         });
       } catch (error) {
+        if (error instanceof Error && error.name === "InvalidRange") {
+          throw new HTTPException(416, {
+            message: "Range not satisfiable",
+            res: new Response(null, {
+              status: 416,
+              headers: { "Content-Range": `bytes */${asset.size}` },
+            }),
+          });
+        }
         console.error("Failed to stream asset:", error);
         throw new HTTPException(404, { message: "Asset object not found" });
       }

@@ -1118,7 +1118,12 @@
 			"rowActions": "{{name}} の操作",
 			"sectionDescription": "ラベルの名前や色を変更すると、そのラベルを使用しているすべてのタスクに反映されます。",
 			"sectionTitle": "ワークスペースのラベル",
-			"subtitleWithWorkspace": "ラベルは {{workspaceName}} のすべてのプロジェクトで共有されます。"
+			"subtitleWithWorkspace": "ラベルは {{workspaceName}} のすべてのプロジェクトで共有されます。",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"projectGeneral": {
 			"pageTitle": "プロジェクト設定",
@@ -1443,6 +1448,8 @@
 			"threadIdPlaceholder": "フォーラムのトピック用",
 			"chatLabelLabel": "チャット名",
 			"chatLabelPlaceholder": "開発チームの更新",
+			"disableLinkPreviewLabel": "リンクプレビューを非表示",
+			"disableLinkPreviewHint": "Telegram通知にKaneoページのプレビューを表示しません。",
 			"connect": "Telegram に接続",
 			"botTokenSavedPlaceholder": "保存済みです。置き換えるには新しいトークンを貼り付けてください。",
 			"loadError": "Telegram の設定を読み込めませんでした。"
@@ -3482,7 +3489,8 @@
 				"saved": "Saved",
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
-				"retrySave": "Retry"
+				"retrySave": "Retry",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "折りたたむ",

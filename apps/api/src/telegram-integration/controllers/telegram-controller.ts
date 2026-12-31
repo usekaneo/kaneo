@@ -40,6 +40,10 @@ export function buildNextTelegramConfigFromPatch(
       body.chatLabel === undefined
         ? currentConfig.chatLabel
         : (body.chatLabel ?? undefined),
+    disableLinkPreview:
+      body.disableLinkPreview === undefined
+        ? currentConfig.disableLinkPreview
+        : body.disableLinkPreview,
     events: {
       ...defaultNotificationEvents,
       ...currentConfig.events,
@@ -124,6 +128,7 @@ function toResponse(integration: TelegramIntegrationRecord) {
     chatId: config.chatId,
     threadId: config.threadId ?? null,
     chatLabel: config.chatLabel ?? null,
+    disableLinkPreview: config.disableLinkPreview === true,
     botTokenConfigured: Boolean(config.botToken),
     maskedBotToken: config.botToken ? maskBotToken(config.botToken) : "",
     events: {

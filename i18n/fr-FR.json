@@ -1213,6 +1213,8 @@
 			"threadIdPlaceholder": "Pour les sujets de forum",
 			"chatLabelLabel": "Nom du chat",
 			"chatLabelPlaceholder": "Mises à jour engineering",
+			"disableLinkPreviewLabel": "Masquer l'aperçu du lien",
+			"disableLinkPreviewHint": "Les notifications Telegram n'afficheront pas d'aperçu de la page Kaneo.",
 			"connect": "Connecter Telegram",
 			"botTokenSavedPlaceholder": "Enregistré. Collez un nouveau jeton pour le remplacer.",
 			"loadError": "Impossible de charger les paramètres Telegram."
@@ -1537,7 +1539,12 @@
 			"rowActions": "Actions pour {{name}}",
 			"sectionDescription": "Renommer un label ou changer sa couleur met à jour toutes les tâches qui l'utilisent.",
 			"sectionTitle": "Labels de l'espace de travail",
-			"subtitleWithWorkspace": "Les labels sont partagés par tous les projets de {{workspaceName}}."
+			"subtitleWithWorkspace": "Les labels sont partagés par tous les projets de {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"mattermostIntegration": {
 			"connect": "Connecter Mattermost",
@@ -3590,7 +3597,8 @@
 				"saved": "Enregistré",
 				"saving": "Enregistrement…",
 				"saveFailed": "Impossible d'enregistrer les modifications",
-				"retrySave": "Réessayer"
+				"retrySave": "Réessayer",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Réduire",

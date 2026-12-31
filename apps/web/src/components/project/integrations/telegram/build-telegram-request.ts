@@ -103,6 +103,7 @@ export function buildTelegramRequest(
         chatId,
         threadId: parsedThreadId,
         chatLabel: chatLabel || undefined,
+        disableLinkPreview: values.disableLinkPreview,
         events: values.events,
       },
     };
@@ -117,6 +118,7 @@ export function buildTelegramRequest(
       chatId,
       threadId: parsedThreadId ?? null,
       chatLabel: chatLabel || null,
+      disableLinkPreview: values.disableLinkPreview,
       events: values.events,
     },
   };

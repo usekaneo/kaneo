@@ -1560,7 +1560,12 @@
 			"resume": "Genoptag",
 			"emptyTitle": "Ingen etiketter endnu",
 			"emptyDescription": "Tilføj etiketter for at sortere og filtrere opgaver på tværs af projekter.",
-			"loadError": "Kunne ikke indlæse etiketter. Prøv igen."
+			"loadError": "Kunne ikke indlæse etiketter. Prøv igen.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"workspacePlugins": {
 			"pageTitle": "Plugin-indstillinger",
@@ -2351,6 +2356,8 @@
 			"threadIdPlaceholder": "Til forumemner",
 			"chatLabelLabel": "Chatnavn",
 			"chatLabelPlaceholder": "Udviklingsopdateringer",
+			"disableLinkPreviewLabel": "Skjul linkforhåndsvisning",
+			"disableLinkPreviewHint": "Telegram-notifikationer viser ikke en forhåndsvisning af Kaneo-siden.",
 			"connect": "Forbind Telegram",
 			"loadError": "Kunne ikke indlæse Telegram-indstillingerne.",
 			"botTokenSavedPlaceholder": "Gemt. Indsæt et nyt token for at erstatte det."
@@ -3523,7 +3530,8 @@
 				"saved": "Gemt",
 				"saving": "Gemmer…",
 				"saveFailed": "Ændringerne kunne ikke gemmes",
-				"retrySave": "Prøv igen"
+				"retrySave": "Prøv igen",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Skjul",

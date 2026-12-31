@@ -1221,6 +1221,8 @@
 			"threadIdPlaceholder": "Для тем форума",
 			"chatLabelLabel": "Название чата",
 			"chatLabelPlaceholder": "Обновления разработки",
+			"disableLinkPreviewLabel": "Скрыть предпросмотр ссылки",
+			"disableLinkPreviewHint": "Уведомления Telegram не будут показывать предпросмотр страницы Kaneo.",
 			"connect": "Подключить Telegram",
 			"botTokenSavedPlaceholder": "Сохранено. Вставьте новый токен, чтобы заменить его.",
 			"loadError": "Не удалось загрузить настройки Telegram."
@@ -1554,7 +1556,12 @@
 			"rowActions": "Действия для {{name}}",
 			"sectionDescription": "Переименование метки или смена её цвета обновляет все задачи, где она используется.",
 			"sectionTitle": "Метки рабочей области",
-			"subtitleWithWorkspace": "Метки общие для всех проектов в {{workspaceName}}."
+			"subtitleWithWorkspace": "Метки общие для всех проектов в {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"mattermostIntegration": {
 			"connect": "Подключить Mattermost",
@@ -3652,7 +3659,8 @@
 				"saved": "Сохранено",
 				"saving": "Сохранение…",
 				"saveFailed": "Не удалось сохранить изменения",
-				"retrySave": "Повторить"
+				"retrySave": "Повторить",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Свернуть",

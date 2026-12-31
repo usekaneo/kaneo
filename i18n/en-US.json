@@ -1560,7 +1560,12 @@
 			"resume": "Resume",
 			"emptyTitle": "No labels yet",
 			"emptyDescription": "Add labels to sort and filter tasks across projects.",
-			"loadError": "Could not load labels. Please try again."
+			"loadError": "Could not load labels. Please try again.",
+			"pickColor": "Pick a custom color",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"useColor": "Use this color"
 		},
 		"workspacePlugins": {
 			"pageTitle": "Plugin Settings",
@@ -2351,6 +2356,8 @@
 			"threadIdPlaceholder": "For forum topics",
 			"chatLabelLabel": "Chat name",
 			"chatLabelPlaceholder": "Engineering Updates",
+			"disableLinkPreviewLabel": "Hide link preview",
+			"disableLinkPreviewHint": "Telegram notifications won't show a preview of the Kaneo page.",
 			"connect": "Connect Telegram",
 			"loadError": "Couldn't load the Telegram settings.",
 			"botTokenSavedPlaceholder": "Saved. Paste a new token to replace it."
@@ -3527,7 +3534,8 @@
 				"saved": "Saved",
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
-				"retrySave": "Retry"
+				"retrySave": "Retry",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			}
 		},
 		"entity": {

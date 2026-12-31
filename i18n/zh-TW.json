@@ -1117,7 +1117,12 @@
 			"rowActions": "{{name}} 的操作",
 			"sectionDescription": "重新命名標籤或變更顏色，會更新所有使用該標籤的任務。",
 			"sectionTitle": "工作區標籤",
-			"subtitleWithWorkspace": "標籤由 {{workspaceName}} 的所有專案共用。"
+			"subtitleWithWorkspace": "標籤由 {{workspaceName}} 的所有專案共用。",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"projectGeneral": {
 			"pageTitle": "專案設定",
@@ -1460,6 +1465,8 @@
 			"threadIdPlaceholder": "用於論壇主題",
 			"chatLabelLabel": "聊天名稱",
 			"chatLabelPlaceholder": "工程團隊動態",
+			"disableLinkPreviewLabel": "隱藏連結預覽",
+			"disableLinkPreviewHint": "Telegram 通知將不會顯示 Kaneo 頁面的預覽。",
 			"connect": "連線 Telegram",
 			"botTokenSavedPlaceholder": "已儲存。貼上新的 Token 即可取代。",
 			"loadError": "無法載入 Telegram 設定。"
@@ -3482,7 +3489,8 @@
 				"saved": "已儲存",
 				"saving": "儲存中…",
 				"saveFailed": "無法儲存變更",
-				"retrySave": "重試"
+				"retrySave": "重試",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "收合",
