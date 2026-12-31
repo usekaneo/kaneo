@@ -47,7 +47,8 @@ export default defineConfig({
         },
       },
       "check:types": {
-        command: "tsc -p tsconfig.json",
+        command:
+          "tsc --noEmit --incremental --checkers 2 --tsBuildInfoFile .cache/typecheck.tsbuildinfo -p tsconfig.json",
         dependsOn: [
           { task: "compile", from: ["dependencies", "devDependencies"] },
         ],

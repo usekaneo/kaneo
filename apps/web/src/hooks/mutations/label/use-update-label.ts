@@ -1,15 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import updateLabel from "@/fetchers/label/update-label";
+import { invalidateLabels } from "@/lib/invalidate-labels";
 
 function useUpdateLabel() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: updateLabel,
-    onSuccess: (_updatedLabel) => {
-      void queryClient.invalidateQueries({
-        queryKey: ["labels"],
-      });
+    onSuccess: () => {
+      invalidateLabels(queryClient);
       void queryClient.invalidateQueries({
         queryKey: ["tasks"],
       });

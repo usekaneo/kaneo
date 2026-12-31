@@ -12,9 +12,15 @@ function useGetPublicProject(id: string) {
       setProgress(undefined);
       const hasCachedBoard = !!queryClient.getQueryData(["public-project", id]);
       try {
-        return await getPublicProject({ id }, signal, (board) => {
-          if (!hasCachedBoard && !signal.aborted) setProgress(board);
-        });
+        return await getPublicProject(
+          { id },
+          signal,
+          hasCachedBoard
+            ? undefined
+            : (board) => {
+                if (!signal.aborted) setProgress(board);
+              },
+        );
       } finally {
         if (!signal.aborted) setProgress(undefined);
       }

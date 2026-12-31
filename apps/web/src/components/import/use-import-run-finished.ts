@@ -1,3 +1,4 @@
+import { invalidateLabels } from "@/lib/invalidate-labels";
 import { useQueryClient } from "@tanstack/react-query";
 import { ImportIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
@@ -18,6 +19,7 @@ export function useImportRunFinished(run: ImportRun | undefined) {
     previousStatus.current = run.status;
     if (!wasRunning || run.status === "running") return;
 
+    invalidateLabels(queryClient, run.workspaceId);
     queryClient.invalidateQueries({ queryKey: ["projects", run.workspaceId] });
     queryClient.invalidateQueries({
       queryKey: ["import-runs", run.workspaceId],

@@ -13,6 +13,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { useRestoreTaskFocus } from "@/components/project/task-view-keys/use-restore-task-focus";
 import { writeExpandedRows } from "@/lib/expanded-rows-storage";
 import { shortcutRegistry } from "@/lib/shortcuts/registry";
 import { ShortcutTestWrapper } from "@/lib/shortcuts/shortcut-test-wrapper";
@@ -20,7 +21,7 @@ import useBulkSelectionStore from "@/store/bulk-selection";
 import type { ProjectWithTasks } from "@/types/project";
 import ListView from ".";
 
-const mocks = vi.hoisted(() => ({ reorder: vi.fn() }));
+const mocks = vi.hoisted(() => ({ reorder: vi.fn(), scroll: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
   useRouter: () => ({ preloadRoute: () => Promise.resolve() }),
@@ -48,23 +49,29 @@ vi.mock("@/hooks/queries/task-relation/use-get-project-task-relations", () => ({
   }),
 }));
 vi.mock("./task-row", () => ({
-  default: ({
+  default: function TaskRow({
     task,
     rowId,
   }: {
     task: { id: string; position: number };
     rowId: string;
-  }) => (
-    <button
-      type="button"
-      data-task-id={task.id}
-      data-task-position={task.position}
-      data-task-row-id={rowId}
-      onFocus={() =>
-        useBulkSelectionStore.getState().setFocusedTask(task.id, rowId)
-      }
-    />
-  ),
+  }) {
+    useRestoreTaskFocus(task.id, useBulkSelectionStore, rowId);
+    return (
+      <button
+        type="button"
+        ref={(node) => {
+          if (node && !node.scrollIntoView) node.scrollIntoView = mocks.scroll;
+        }}
+        data-task-id={task.id}
+        data-task-position={task.position}
+        data-task-row-id={rowId}
+        onFocus={() =>
+          useBulkSelectionStore.getState().setFocusedTask(task.id, rowId)
+        }
+      />
+    );
+  },
 }));
 vi.mock("../bulk-selection/bulk-toolbar", () => ({ default: () => null }));
 vi.mock("../shared/modals/create-task-modal", () => ({ default: () => null }));
@@ -72,7 +79,10 @@ vi.mock("../shared/modals/archive-tasks-modal", () => ({
   ArchiveTasksModal: () => null,
 }));
 
-function mount({ hideSubtasks = false }: { hideSubtasks?: boolean } = {}) {
+function mount({
+  hideSubtasks = false,
+  extraTasks = 0,
+}: { hideSubtasks?: boolean; extraTasks?: number } = {}) {
   writeExpandedRows("keyboard-project", { parent: true });
   const originalProject = {
     id: "keyboard-project",
@@ -85,6 +95,11 @@ function mount({ hideSubtasks = false }: { hideSubtasks?: boolean } = {}) {
         tasks: [
           { id: "parent", status: "todo", position: 0 },
           { id: "sibling", status: "todo", position: 1 },
+          ...Array.from({ length: extraTasks }, (_, index) => ({
+            id: "middle-" + index,
+            status: "todo",
+            position: index + 2,
+          })),
         ],
       },
       {
@@ -143,13 +158,17 @@ function mount({ hideSubtasks = false }: { hideSubtasks?: boolean } = {}) {
 const press = (key: string, code: string, altKey = false) =>
   fireEvent.keyDown(document.body, { key, code, altKey });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  // Keyboard moves restore focus on the next frame. Let that callback finish
+  // before another fixture mounts rows with the same IDs.
+  await new Promise((resolve) => requestAnimationFrame(resolve));
   shortcutRegistry.reset();
   localStorage.clear();
   useBulkSelectionStore.getState().clearFocus();
   useBulkSelectionStore.getState().clearSelection();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 it("visits both child rows but lists the task once for range selection", () => {
@@ -283,4 +302,158 @@ it("skips nested-only children when moving a top-level row by keyboard", () => {
     originalProject,
   );
   expect(mocks.reorder).not.toHaveBeenCalled();
+});
+
+function mountLongList(extraTasks = 250) {
+  vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(410);
+  return mount({ extraTasks });
+}
+
+const renderedRow = (id: string) =>
+  document.querySelector<HTMLElement>(`[data-task-row-id="${id}"]`);
+
+it("navigates and selects across unmounted rows, including a repeated child", () => {
+  mountLongList();
+
+  const mounted = () => document.querySelectorAll("[data-task-row-id]");
+  expect(mounted().length).toBeLessThan(80);
+  expect(renderedRow("middle-120")).toBeNull();
+  const firstRepeat = renderedRow("parent/child")?.closest("li");
+  expect(firstRepeat).toHaveAttribute("aria-posinset", "2");
+  expect(firstRepeat).toHaveAttribute("aria-setsize", "253");
+
+  press("k", "KeyK");
+  expect(renderedRow("last")).toHaveFocus();
+  press("k", "KeyK");
+  expect(renderedRow("child")).toHaveFocus();
+  press("k", "KeyK");
+  expect(renderedRow("middle-249")).toHaveFocus();
+  press("k", "KeyK");
+  expect(renderedRow("middle-248")).toHaveFocus();
+  expect(mounted().length).toBeLessThan(80);
+
+  act(() => {
+    const selection = useBulkSelectionStore.getState();
+    selection.setSelectionAnchor("child");
+    selection.selectRange("last");
+  });
+  const selected = useBulkSelectionStore.getState().selectedTaskIds;
+  expect(selected.size).toBe(253);
+  expect(selected.has("middle-120")).toBe(true);
+  expect(selected.has("parent")).toBe(false);
+
+  act(() => useBulkSelectionStore.getState().clearSelection());
+  press("Escape", "Escape");
+  press("j", "KeyJ");
+  press("j", "KeyJ");
+  expect(renderedRow("parent/child")).toHaveFocus();
+  expect(renderedRow("child")).not.toHaveFocus();
+});
+
+it("keeps the focused occurrence and its controls mounted while scrolling", () => {
+  mountLongList();
+  const scroll = screen
+    .getByRole("button", { name: /^To do/ })
+    .closest(".h-full")!;
+  press("j", "KeyJ");
+  press("j", "KeyJ");
+  expect(renderedRow("parent/child")).toHaveFocus();
+
+  fireEvent.scroll(scroll, { target: { scrollTop: 41 * 125 } });
+  expect(renderedRow("middle-125")).toBeInTheDocument();
+  expect(renderedRow("middle-12")).toBeNull();
+  expect(renderedRow("parent/child")).toHaveFocus();
+  press("j", "KeyJ");
+  expect(renderedRow("sibling")).toHaveFocus();
+  fireEvent.pointerDown(renderedRow("middle-125")!);
+
+  fireEvent.scroll(scroll, { target: { scrollTop: 0 } });
+  expect(renderedRow("middle-125")).toBeInTheDocument();
+  expect(renderedRow("middle-120")).toBeNull();
+  fireEvent.pointerDown(renderedRow("sibling")!);
+  expect(renderedRow("middle-125")).toBeNull();
+});
+
+it("keeps the scrolled viewport and focus when an incoming task makes the list long", async () => {
+  const { queryClient, originalProject } = mountLongList(55);
+  const scroll = screen
+    .getByRole("button", { name: /^To do/ })
+    .closest(".h-full")!;
+  fireEvent.scroll(scroll, { target: { scrollTop: 41 * 40 } });
+  const focused = renderedRow("middle-44")!;
+  act(() => focused.focus());
+
+  const key = ["tasks", originalProject.id];
+  const [todo, doing] = originalProject.columns;
+  const incoming = { ...todo.tasks[0], id: "incoming", position: 100 };
+  act(() =>
+    queryClient.setQueryData(key, {
+      ...originalProject,
+      columns: [{ ...todo, tasks: [...todo.tasks, incoming] }, doing],
+    }),
+  );
+  await waitFor(() => {
+    expect(renderedRow("incoming")).toBeInTheDocument();
+    expect(renderedRow("middle-25")).toBeNull();
+    expect(renderedRow("middle-40")).toBeInTheDocument();
+  });
+  expect(focused).toHaveFocus();
+
+  act(() => queryClient.setQueryData(key, originalProject));
+  await waitFor(() => expect(renderedRow("middle-25")).toBeInTheDocument());
+  expect(focused).toHaveFocus();
+});
+
+it("restores focus without scrolling after a live move to another section", async () => {
+  const { queryClient, originalProject } = mountLongList();
+  const previous = renderedRow("sibling")!;
+  act(() => previous.focus());
+
+  mocks.scroll.mockClear();
+  const [todo, doing] = originalProject.columns;
+  const [parent, sibling, ...others] = todo.tasks;
+  const moved = { ...sibling, status: "done", position: 0 };
+  act(() =>
+    queryClient.setQueryData(["tasks", originalProject.id], {
+      ...originalProject,
+      columns: [
+        { ...todo, tasks: [parent, ...others] },
+        doing,
+        { ...doing, id: "done", slug: "done", name: "Done", tasks: [moved] },
+      ],
+    }),
+  );
+  await waitFor(() => expect(previous).not.toBeInTheDocument());
+  expect(renderedRow("sibling")).toHaveFocus();
+  expect(mocks.scroll).not.toHaveBeenCalled();
+  press("k", "KeyK");
+  expect(mocks.scroll).toHaveBeenCalled();
+});
+
+it("keeps the window anchored to its section when the first row moves to the end", async () => {
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: HTMLElement) {
+      return new DOMRect(0, Number.parseFloat(this.style.top) || 0, 500, 41);
+    },
+  );
+  mountLongList();
+  press("j", "KeyJ");
+  const parent = renderedRow("parent")!;
+  const positions: Array<string | null> = [];
+  parent.scrollIntoView = () =>
+    positions.push(parent.closest("li")!.getAttribute("aria-posinset"));
+  fireEvent.keyDown(parent, {
+    key: "ArrowDown",
+    code: "ArrowDown",
+    altKey: true,
+    shiftKey: true,
+  });
+  await waitFor(() =>
+    expect(parent.closest("li")).toHaveAttribute("aria-posinset", "252"),
+  );
+  expect(parent).toHaveFocus();
+  expect(positions).toContain("252");
+  // jsdom never scrolls. A stale measurement from the moved row would
+  // leave a gap even though the viewport is still at the top.
+  expect(renderedRow("middle-9")).toBeInTheDocument();
 });

@@ -1,6 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Layout, List } from "lucide-react";
-import { createElement, useEffect, useMemo, useState } from "react";
+import {
+  createElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import PageTitle from "@/components/page-title";
 import { CopyUrlButton } from "@/components/public-project/copy-url-button";
@@ -61,9 +67,9 @@ function RouteComponent() {
     }
   }, [viewMode]);
 
-  const handleTaskClick = (task: Task) => {
+  const handleTaskClick = useCallback((task: Task) => {
     setSelectedTaskId(task.id);
-  };
+  }, []);
 
   const handleTaskModalClose = () => {
     setSelectedTaskId(null);

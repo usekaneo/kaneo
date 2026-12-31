@@ -29,7 +29,8 @@ export const qk = {
   activity: (workspaceId: string) => ["activity", workspaceId] as const,
   members: (workspaceId: string, projectId?: string) =>
     ["members", workspaceId, projectId ?? null] as const,
-  labels: (workspaceId: string) => ["labels", workspaceId] as const,
+  labels: (workspaceId: string) =>
+    ["labels", workspaceId, "definitions"] as const,
   task: (id: string) => ["task", id] as const,
   taskExtras: (id: string) => ["taskExtras", id] as const,
   columns: (projectId: string) => ["columns", projectId] as const,

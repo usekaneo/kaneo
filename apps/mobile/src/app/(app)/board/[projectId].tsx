@@ -98,7 +98,7 @@ export default function BoardScreen() {
 
   const board = useQuery({
     queryKey: qk.board(projectId),
-    queryFn: () => loadFullBoard(projectId),
+    queryFn: ({ signal }) => loadFullBoard(projectId, signal),
   });
   const members = useMembers(workspaceId, projectId);
   const labels = useWorkspaceLabels(workspaceId);

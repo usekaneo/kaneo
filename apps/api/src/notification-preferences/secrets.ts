@@ -46,23 +46,11 @@ function isEncryptedSecret(value: string | null | undefined): boolean {
   return typeof value === "string" && value.startsWith(SECRET_PREFIX);
 }
 
-function isValidEncryptedSecret(value: string): boolean {
-  try {
-    decryptSecret(value);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
+/** Encrypts any text as given, whatever it looks like. */
 export function encryptSecret(
   value: string | null | undefined,
 ): string | null | undefined {
   if (value === undefined || value === null) {
-    return value;
-  }
-
-  if (isEncryptedSecret(value) && isValidEncryptedSecret(value)) {
     return value;
   }
 

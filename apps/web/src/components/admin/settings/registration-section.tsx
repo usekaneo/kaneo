@@ -28,7 +28,7 @@ export function RegistrationSection({
   const locked = (setting: AdminSettings["lockedByEnv"][number]) =>
     settings.lockedByEnv.includes(setting);
   const verificationUnavailable =
-    !settings.emailDeliveryConfigured && !settings.requireEmailVerification;
+    !settings.canRequireEmailVerification && !settings.requireEmailVerification;
 
   return (
     <SettingsSection
@@ -67,7 +67,9 @@ export function RegistrationSection({
           title={t("settings:adminSettings.requireEmailVerification")}
           description={
             verificationUnavailable
-              ? t("settings:adminSettings.requiresSmtp")
+              ? settings.emailDeliveryConfigured
+                ? t("settings:adminEmail.codeSignInNeedsTest")
+                : t("settings:adminSettings.requiresSmtp")
               : undefined
           }
           checked={settings.requireEmailVerification}

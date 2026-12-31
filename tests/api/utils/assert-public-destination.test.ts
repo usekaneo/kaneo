@@ -25,6 +25,47 @@ describe("isDisallowedAddress", () => {
     expect(isDisallowedAddress("100.127.255.255")).toBe(true);
   });
 
+  it.each([
+    "192.0.0.1",
+    "192.0.2.1",
+    "192.88.99.1",
+    "198.18.0.1",
+    "198.19.255.255",
+    "198.51.100.1",
+    "203.0.113.1",
+    "224.0.0.1",
+    "240.0.0.1",
+    "255.255.255.255",
+    "::ffff:198.18.0.1",
+    "2002:c612:1::1",
+    "ff02::1",
+    "fec0::1",
+    "2001:db8::1",
+    "2001:2::1",
+    "2001:20::1",
+    "3fff::1",
+    "3fff:fff::1",
+    "4000::1",
+  ])("blocks the reserved address %s", (address) => {
+    expect(isDisallowedAddress(address)).toBe(true);
+  });
+
+  it.each([
+    "192.0.1.1",
+    "192.88.98.1",
+    "198.17.255.255",
+    "198.20.0.1",
+    "198.51.99.1",
+    "203.0.112.1",
+    "223.255.255.255",
+    "2001:200::1",
+    "2001:4860:4860::8888",
+    "3fff:1000::1",
+    "2a00:1450:4001::1",
+  ])("leaves the public neighbor %s alone", (address) => {
+    expect(isDisallowedAddress(address)).toBe(false);
+  });
+
   it("leaves the rest of 100.0.0.0/8 alone", () => {
     expect(isDisallowedAddress("100.63.255.255")).toBe(false);
     expect(isDisallowedAddress("100.128.0.0")).toBe(false);

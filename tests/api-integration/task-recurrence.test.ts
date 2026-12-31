@@ -79,6 +79,46 @@ async function waitForNextOccurrence(projectId: string, taskId: string) {
   });
 }
 
+async function duringRuleChange<T>(
+  taskId: string,
+  recurrence: typeof schema.taskTable.$inferSelect.recurrence,
+  attempt: () => T | Promise<T>,
+) {
+  const locked = Promise.withResolvers<void>();
+  const change = db.transaction(async (tx) => {
+    const [holder] = await tx
+      .update(schema.taskTable)
+      .set({ recurrence })
+      .where(eq(schema.taskTable.id, taskId))
+      .returning({ pid: sql<number>`pg_backend_pid()` });
+    if (!holder) throw new Error("Missing recurring task");
+    locked.resolve();
+
+    await vi.waitFor(
+      async () => {
+        const { rows } = await db.execute(sql`
+          SELECT 1 FROM pg_stat_activity
+          WHERE datname = current_database()
+            AND ${holder.pid} = ANY(pg_blocking_pids(pid))
+        `);
+        if (!rows.length)
+          throw new Error(
+            "Expected the competing request to wait for the rule change",
+          );
+      },
+      { timeout: 3000, interval: 20 },
+    );
+  });
+
+  // A failed update must reject the waiter too. Let both operations finish
+  // after commit or rollback before the next test locks the tables for reset.
+  const competing = Promise.race([locked.promise, change]).then(attempt);
+  const [write, result] = await Promise.allSettled([change, competing]);
+  if (write.status === "rejected") throw write.reason;
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 describe("API integration: recurring tasks", () => {
   beforeEach(async () => {
     await resetTestDatabase();
@@ -330,41 +370,17 @@ describe("API integration: recurring tasks", () => {
 
     // An edit holds the row while the occurrence reads the old rule and waits
     // for the lock.
-    let commitEdit = () => {};
-    const editCommitted = new Promise<void>((resolve) => {
-      commitEdit = resolve;
-    });
-    let editLocked = () => {};
-    const locked = new Promise<void>((resolve) => {
-      editLocked = resolve;
-    });
-    const edit = db.transaction(async (tx) => {
-      await tx
-        .update(schema.taskTable)
-        .set({ recurrence: daily })
-        .where(eq(schema.taskTable.id, task.id));
-      editLocked();
-      await editCommitted;
-    });
-    await locked;
-    const occurrence = createNextOccurrence(task.id, null);
-    await vi.waitFor(async () => {
-      const { rows } = await db.execute(
-        sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
-      );
-      if (!rows.length) throw new Error("The claim is not waiting yet");
-    });
-    commitEdit();
-    await edit;
-
-    await expect(occurrence).resolves.toMatchObject({
+    const occurrence = await duringRuleChange(task.id, daily, () =>
+      createNextOccurrence(task.id, null),
+    );
+    expect(occurrence).toMatchObject({
       startDate: new Date("2026-03-10T00:00:00.000Z"),
       dueDate: new Date("2026-03-11T00:00:00.000Z"),
       recurrence: daily,
     });
   });
 
-  it("only lets a completed task edit the rule it still holds", async () => {
+  it("passes a completed task's edited rule to its next occurrence", async () => {
     const { project, columns, app } = await seedProject();
     const task = await seedTask(project.id, columns.done.id, {
       status: "done",
@@ -374,43 +390,34 @@ describe("API integration: recurring tasks", () => {
       interval: 3,
       timeZone: "Europe/Madrid",
     } as const;
+
+    const updated = await request(
+      app,
+      "PUT",
+      `/api/task/recurrence/${task.id}`,
+      {
+        recurrence: monthly,
+      },
+    );
+    expect(updated.status).toBe(200);
+    expect(await updated.json()).toMatchObject({ recurrence: monthly });
+    const next = await waitForNextOccurrence(project.id, task.id);
+    expect(next.recurrence).toEqual(monthly);
+  });
+
+  it("only lets a completed task edit the rule it still holds", async () => {
+    // A successful setup edit would start a real handoff and race the claim.
+    const { project, columns, app } = await seedProject();
+    const task = await seedTask(project.id, columns.done.id, {
+      status: "done",
+      recurrence: { ...weekly, frequency: "monthly" },
+    });
     const setRule = (recurrence: unknown) =>
       request(app, "PUT", `/api/task/recurrence/${task.id}`, { recurrence });
 
-    // The rule has not moved yet, so the next task will take the edit.
-    const updated = await setRule(monthly);
-    expect(updated.status).toBe(200);
-    expect(await updated.json()).toMatchObject({ recurrence: monthly });
-
     // Another request claims the rule while this edit waits for the row.
-    let commitClaim = () => {};
-    const claimCommitted = new Promise<void>((resolve) => {
-      commitClaim = resolve;
-    });
-    let claimLocked = () => {};
-    const locked = new Promise<void>((resolve) => {
-      claimLocked = resolve;
-    });
-    const claim = db.transaction(async (tx) => {
-      await tx
-        .update(schema.taskTable)
-        .set({ recurrence: null })
-        .where(eq(schema.taskTable.id, task.id));
-      claimLocked();
-      await claimCommitted;
-    });
-    await locked;
-    const edit = setRule(weekly);
-    await vi.waitFor(async () => {
-      const { rows } = await db.execute(
-        sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
-      );
-      if (!rows.length) throw new Error("The edit is not waiting yet");
-    });
-    commitClaim();
-    await claim;
-
-    expect((await edit).status).toBe(409);
+    const edit = await duringRuleChange(task.id, null, () => setRule(weekly));
+    expect(edit.status).toBe(409);
     expect((await setRule(null)).status).toBe(200);
     const stored = await db.query.taskTable.findFirst({
       where: eq(schema.taskTable.id, task.id),

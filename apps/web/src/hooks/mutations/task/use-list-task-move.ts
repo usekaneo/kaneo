@@ -16,12 +16,14 @@ export function useListTaskMove({
   projectId,
   disabled,
   completeProject,
+  onKeyboardMove,
   move,
 }: {
   projectId: string;
   disabled: boolean;
   completeProject?: ProjectWithTasks;
   move: typeof moveBoardTask;
+  onKeyboardMove?: (taskId: string) => void;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -59,6 +61,8 @@ export function useListTaskMove({
       for (const task of moved.tasks)
         markBoardCacheChanged(queryClient, projectId, task.id);
       queryClient.setQueryData(queryKey, moved.project);
+      if (queued.expectedGroupId !== undefined)
+        onKeyboardMove?.(queued.activeId);
       reorder(
         {
           projectId,

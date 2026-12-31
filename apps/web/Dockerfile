@@ -1,12 +1,6 @@
 # syntax=docker/dockerfile:1
 FROM --platform=$BUILDPLATFORM node:24.22.2-alpine AS builder
 
-# Only public Sentry identifiers belong in image metadata.
-ARG SENTRY_ORG
-ARG SENTRY_PROJECT
-ENV SENTRY_ORG=$SENTRY_ORG
-ENV SENTRY_PROJECT=$SENTRY_PROJECT
-
 RUN apk add --no-cache python3 make g++ && \
   corepack enable
 
@@ -30,14 +24,28 @@ COPY packages/calendar ./packages/calendar
 COPY packages/permissions ./packages/permissions
 COPY packages/editor ./packages/editor
 COPY packages/plugin-sdk ./packages/plugin-sdk
+
+# Compile workspace dependencies once, before copying web sources and translations.
+RUN pnpm exec vp run --fail-if-no-match --filter '@kaneo/web^...' compile
+
 COPY i18n ./i18n
-COPY apps/web ./apps/web
+COPY apps/web/.env.production apps/web/index.html apps/web/*.json apps/web/*.config.* ./apps/web/
+COPY apps/web/vite-plugins ./apps/web/vite-plugins
+COPY apps/web/public ./apps/web/public
+COPY apps/web/src ./apps/web/src
 
 WORKDIR /app/apps/web
+
+# Only public Sentry identifiers belong in image metadata.
+ARG SENTRY_ORG
+ARG SENTRY_PROJECT
+ENV SENTRY_ORG=$SENTRY_ORG
+ENV SENTRY_PROJECT=$SENTRY_PROJECT
+
 # Mount the optional upload token only for the build.
 RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,required=false \
     if [ -f /run/secrets/SENTRY_AUTH_TOKEN ]; then export SENTRY_AUTH_TOKEN="$(cat /run/secrets/SENTRY_AUTH_TOKEN)"; fi; \
-    pnpm run build && find dist -type f -name '*.map' -delete
+    pnpm exec vp run --ignore-depends-on compile && find dist -type f -name '*.map' -delete
 
 FROM nginx:1.30.6-alpine AS runtime
 

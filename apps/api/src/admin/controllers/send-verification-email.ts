@@ -17,7 +17,7 @@ async function sendVerificationEmail(userId: string, audit: AdminAuditRequest) {
       message: "This email address is already verified.",
     });
   }
-  assertEmailDeliverable(user);
+  await assertEmailDeliverable(user);
   await deliverOrThrow(() => emailVerificationLink(user));
 
   await recordAdminAction({

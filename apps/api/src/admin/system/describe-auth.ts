@@ -1,4 +1,5 @@
 import { isSmtpConfigured } from "@kaneo/email";
+import type { EmailStatus } from "../../instance-email/get-email-status";
 import {
   DEFAULT_STORED_SETTINGS,
   type InstanceSettings,
@@ -63,6 +64,11 @@ export function describeAuth(
     DEFAULT_STORED_SETTINGS,
     process.env,
   ),
+  email: EmailStatus = {
+    configured: isSmtpConfigured(),
+    codeSignIn: true,
+    passwordFallback: false,
+  },
 ) {
   const disableLoginForm = process.env.DISABLE_LOGIN_FORM === "true";
   const disableRegistration = !instance.registrationEnabled;
@@ -105,7 +111,8 @@ export function describeAuth(
     passwordSignIn: !disableLoginForm,
     // Mirrors isEmailCodeSignInAvailable in auth.ts.
     emailOtpSignIn:
-      isSmtpConfigured() &&
+      email.configured &&
+      email.codeSignIn &&
       process.env.DISABLE_EMAIL_OTP_SIGN_IN !== "true" &&
       !disableLoginForm,
     registration: !disableRegistration,

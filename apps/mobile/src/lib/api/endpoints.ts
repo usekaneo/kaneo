@@ -197,12 +197,23 @@ export const api = {
     put<unknown>(`api/project/${id}/move`, { workspaceId }),
 
   // --- Tasks ---
-  board: (projectId: string, page?: number, relatedPage?: number) =>
-    get<BoardResponse>(`api/task/tasks/${projectId}`, {
+  board: (
+    projectId: string,
+    page?: number,
+    relatedPage?: number,
+    signal?: AbortSignal,
+  ) => {
+    const query = {
       page,
       relatedPage,
+      includeDescriptions: "false",
       limit: 100,
-    }),
+    };
+    return request<BoardResponse>(`api/task/tasks/${projectId}`, {
+      query,
+      signal,
+    });
+  },
   assignedTasks: (workspaceId: string) =>
     get<AssignedTasks>("api/task/assigned", { workspaceId }),
   task: (id: string) => get<Task>(`api/task/${id}`, { view: "detail" }),
@@ -305,8 +316,10 @@ export const api = {
     del<unknown>("api/activity/comment", { activityId }),
 
   // --- Labels ---
-  workspaceLabels: (workspaceId: string) =>
-    get<Label[]>(`api/label/workspace/${workspaceId}`),
+  workspaceLabels: (
+    workspaceId: string,
+    query?: { definitionsOnly?: "true" | "false" },
+  ) => get<Label[]>(`api/label/workspace/${workspaceId}`, query),
   taskLabels: (taskId: string) => get<Label[]>(`api/label/task/${taskId}`),
   createLabel: (body: {
     name: string;

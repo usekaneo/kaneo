@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import db, { getDatabasePool, schema } from "../../apps/api/src/database";
+import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import {
   BOARD_DESCRIPTION_MAX_BYTES,
@@ -9,6 +9,7 @@ import {
 } from "../../apps/api/src/task/description-pages";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
+import { expectTaskReadTimeout } from "./helpers/expect-task-read-timeout";
 import {
   insertFixture,
   createProjectFixture,
@@ -38,7 +39,49 @@ async function fixture(description: string | null, isPublic = false) {
   return { ...createApp(), member, project, task };
 }
 
-describe("large task descriptions", () => {
+describe("task descriptions", () => {
+  it("defers only nonempty task text when a board requests summaries", async () => {
+    const { app, project, task } = await fixture("A short note");
+    await db
+      .update(schema.projectTable)
+      .set({ description: "Project notes" })
+      .where(eq(schema.projectTable.id, project.id));
+    const base = { projectId: project.id, title: "Another task" };
+    const large = "é".repeat(BOARD_DESCRIPTION_MAX_BYTES / 2 + 1);
+    await db.insert(schema.taskTable).values([
+      { ...base, number: 2, status: "planned", description: null },
+      { ...base, number: 3, status: "archived", description: "" },
+      { ...base, number: 4, status: "archived", description: large },
+    ]);
+
+    const path = `/api/task/tasks/${project.id}?includeDescriptions=false&sortBy=number`;
+    const response = await app.request(path);
+    expect(response.status).toBe(200);
+    const { data } = await response.json();
+    expect(data.description).toBe("Project notes");
+    const deferred = { description: null, descriptionDeferred: true };
+    const empty = { description: null, descriptionDeferred: false };
+    expect(
+      data.columns.flatMap((column: { tasks: unknown[] }) => column.tasks),
+    ).toMatchObject([{ id: task.id, ...deferred }]);
+    expect(data.plannedTasks).toMatchObject([{ number: 2, ...empty }]);
+    expect(data.archivedTasks).toMatchObject([
+      { number: 3, ...empty },
+      { number: 4, ...deferred },
+    ]);
+
+    for (const [id, description] of [
+      [task.id, "A short note"],
+      [data.archivedTasks[1].id, large],
+    ]) {
+      const detail = await app.request(`/api/task/${id}?view=detail`);
+      expect(detail.status).toBe(200);
+      expect(await detail.json()).toMatchObject({ description });
+    }
+    mockAnonymousSession();
+    expect((await app.request(path)).status).toBe(401);
+  });
+
   it("omits large text from both boards while retaining exact boundary-sized text", async () => {
     const body = "😺".repeat(BOARD_DESCRIPTION_MAX_BYTES / 4 + 1);
     const { app, project, task } = await fixture(body, true);
@@ -49,8 +92,13 @@ describe("large task descriptions", () => {
       status: "to-do",
       description: "a".repeat(BOARD_DESCRIPTION_MAX_BYTES),
     });
-    for (const prefix of ["task/tasks", "public-project"]) {
-      const response = await app.request(`/api/${prefix}/${project.id}`);
+    for (const path of [
+      `/api/task/tasks/${project.id}`,
+      `/api/task/tasks/${project.id}?includeDescriptions=true`,
+      `/api/public-project/${project.id}`,
+      `/api/public-project/${project.id}?includeDescriptions=false`,
+    ]) {
+      const response = await app.request(path);
       expect(response.status).toBe(200);
       const json = await response.json();
       const tasks = (json.data ?? json).columns.flatMap(
@@ -307,20 +355,10 @@ describe("large task descriptions", () => {
   });
   it("bounds description database work and returns a retryable error after a statement timeout", async () => {
     const { task } = await fixture("body");
-    const lock = await getDatabasePool().connect();
-    try {
-      await lock.query("BEGIN");
-      await lock.query('LOCK TABLE "task" IN ACCESS EXCLUSIVE MODE');
-      await expect(
-        getDescriptionPage(task.id, { offset: 0 }),
-      ).rejects.toMatchObject({
-        status: 503,
-        message: "Description request took too long; retry later",
-      });
-    } finally {
-      await lock.query("ROLLBACK");
-      lock.release();
-    }
+    await expectTaskReadTimeout(
+      () => getDescriptionPage(task.id, { offset: 0 }),
+      "Description request took too long; retry later",
+    );
   });
   it("validates offsets, versions and search length, including the public route", async () => {
     const { app, project, task } = await fixture(null, true);

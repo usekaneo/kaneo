@@ -8,7 +8,7 @@ function isDisallowedIpv4(ip: string): boolean {
     return true;
   }
 
-  const [a, b] = parts as [number, number, number, number];
+  const [a, b, c] = parts as [number, number, number, number];
 
   return (
     a === 0 ||
@@ -20,7 +20,14 @@ function isDisallowedIpv4(ip: string): boolean {
     (a === 100 && b >= 64 && b <= 127) ||
     (a === 169 && b === 254) ||
     (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168)
+    (a === 192 && b === 168) ||
+    // Reserved ranges from the IANA special-purpose registry.
+    (a === 192 && b === 0 && (c === 0 || c === 2)) ||
+    (a === 192 && b === 88 && c === 99) ||
+    (a === 198 && (b === 18 || b === 19)) ||
+    (a === 198 && b === 51 && c === 100) ||
+    (a === 203 && b === 0 && c === 113) ||
+    a >= 224
   );
 }
 
@@ -93,17 +100,14 @@ function isDisallowedIpv6(ip: string): boolean {
     );
   }
 
+  // Only 2000::/3 is global unicast. Inside it, 2001::/23 is for protocols
+  // (Teredo returned above), and 2001:db8::/32 and 3fff::/20 for documentation.
+  const [first, second] = words as [number, number];
   return (
-    normalized === "::" ||
-    normalized === "::1" ||
-    normalized.startsWith("fe8") ||
-    normalized.startsWith("fe9") ||
-    normalized.startsWith("fea") ||
-    normalized.startsWith("feb") ||
-    // RFC 8215 reserves this prefix for network-local translation.
-    (words[0] === 0x64 && words[1] === 0xff9b && words[2] === 1) ||
-    normalized.startsWith("fc") ||
-    normalized.startsWith("fd")
+    first < 0x2000 ||
+    first > 0x3fff ||
+    (first === 0x2001 && (second < 0x200 || second === 0xdb8)) ||
+    (first === 0x3fff && second < 0x1000)
   );
 }
 

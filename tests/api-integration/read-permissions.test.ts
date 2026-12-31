@@ -104,6 +104,10 @@ async function fixture(
     { path: `/api/task-relation/${task.id}`, resources: ["task"] },
     { path: `/api/label/task/${task.id}`, resources: ["label"] },
     { path: `/api/label/workspace/${workspaceId}`, resources: ["label"] },
+    {
+      path: `/api/label/workspace/${workspaceId}?definitionsOnly=true`,
+      resources: ["label"],
+    },
     { path: `/api/label/${label.id}`, resources: ["label"] },
     { path: `/api/workspace/${workspaceId}/members`, resources: ["workspace"] },
     ...[

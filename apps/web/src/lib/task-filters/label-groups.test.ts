@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  groupLabels,
   expandLabelFilter,
-  isLabelGroupSelected,
+  groupLabels,
   toggleLabelGroup,
 } from "./label-groups";
 
@@ -10,15 +9,29 @@ const design = { id: "a1", name: "Design", color: "#bb87fc" };
 const copy = { ...design, id: "a2", color: "#BB87FC" };
 const other = { ...design, id: "b1", name: "Engineering" };
 const differentColor = { ...design, id: "a3", color: "red" };
-const labels = [design, copy, other, differentColor];
+const labels = [design, other, copy, differentColor];
 
 describe("label groups", () => {
-  it("groups by name and case-insensitive color when selecting and clearing", () => {
-    expect(groupLabels(labels)).toEqual([design, other, differentColor]);
+  it("keeps the first label and group order when a later copy is selected", () => {
+    const { groupsByKey, selectedGroupIds } = groupLabels(labels, [
+      "b1",
+      "deleted",
+      "a2",
+    ]);
+    expect([...groupsByKey.values()]).toEqual([design, other, differentColor]);
+    expect(selectedGroupIds).toEqual(["a1", "b1"]);
+  });
+
+  it("keeps all groups available with no selection", () => {
+    const { groupsByKey, selectedGroupIds } = groupLabels(labels, null);
+    expect([...groupsByKey.values()]).toEqual([design, other, differentColor]);
+    expect(selectedGroupIds).toEqual([]);
+  });
+
+  it("toggles every copy with the same name and case-insensitive color", () => {
     const selected = toggleLabelGroup(labels, design, ["b1"]);
     expect(selected).toEqual(["b1", "a1", "a2"]);
     expect(toggleLabelGroup(labels, design, selected)).toEqual(["b1"]);
-    expect(isLabelGroupSelected(labels, design, ["a2"])).toBe(true);
     expect(toggleLabelGroup(labels, design, ["a2"])).toBeNull();
   });
 

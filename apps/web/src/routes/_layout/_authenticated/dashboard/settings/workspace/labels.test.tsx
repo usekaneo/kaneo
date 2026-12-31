@@ -15,6 +15,7 @@ import {
   it,
   vi,
 } from "vite-plus/test";
+import useGetLabelsByWorkspace from "@/hooks/queries/label/use-get-labels-by-workspace";
 import { Route } from "./labels";
 
 vi.mock("@/lib/i18n", () => ({ i18n: { t: (key: string) => key } }));
@@ -56,11 +57,11 @@ vi.mock("@/hooks/use-workspace-permission", () => ({
   }),
 }));
 vi.mock("@/hooks/queries/label/use-get-labels-by-workspace", () => ({
-  default: () => ({
+  default: vi.fn(() => ({
     data: m.isPending ? undefined : m.labels,
     isPending: m.isPending,
     isError: false,
-  }),
+  })),
 }));
 vi.mock("@/hooks/queries/workspace-users/use-get-my-project-access", () => ({
   default: () => ({ data: { projectAccess: m.projectAccess } }),
@@ -152,11 +153,13 @@ describe("workspace labels list", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("hides task-level label copies and the row menu without permissions", () => {
-    m.labels = [bug, { ...bug, id: "copy", taskId: "task-1" }];
+  it("requests only definitions and hides the row menu without permissions", () => {
     m.canUpdate = false;
     m.canDelete = false;
     render(<Component />);
+    expect(useGetLabelsByWorkspace).toHaveBeenCalledWith("workspace", {
+      definitionsOnly: true,
+    });
     expect(screen.getAllByText("Bug")).toHaveLength(1);
     expect(
       screen.queryByRole("button", {

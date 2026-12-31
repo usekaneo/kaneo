@@ -33,7 +33,11 @@ async function fixture() {
         userId: member.user.id,
         resourceType: "task",
         resourceId: task.id,
-        eventData: { workspaceId: other.workspace.id },
+        eventData: {
+          workspaceId: other.workspace.id,
+          projectId: "stale",
+          taskTitle: task.title,
+        },
         createdAt: new Date(0),
       },
       {
@@ -58,6 +62,7 @@ async function fixture() {
   return {
     member,
     other,
+    project,
     local,
     workspace,
     foreign,
@@ -85,6 +90,34 @@ describe("workspace inbox", () => {
     expect(
       ((await response.json()) as Array<{ id: string }>).map((n) => n.id),
     ).toEqual([workspace.id, local.id]);
+  });
+
+  it("enriches the last visible task when two notifications tie for 50th place", async () => {
+    const { member, project, local, workspace, app } = await fixture();
+    const recent = Array.from({ length: 48 }, (_, index) => ({
+      id: `personal-${index}`,
+      userId: member.user.id,
+      createdAt: new Date(index + 1),
+    }));
+    const tied = { ...local, id: "tied-task" };
+    await db.insert(schema.notificationTable).values([...recent, tied]);
+
+    const response = await app.request(
+      `/api/notification?workspaceId=${member.workspace.id}`,
+    );
+    expect(response.status).toBe(200);
+    const rows = (await response.json()) as Array<{ id: string }>;
+    expect(rows).toHaveLength(50);
+    expect(rows.slice(0, 49).map((row) => row.id)).toEqual([
+      workspace.id,
+      ...recent.map((row) => row.id).reverse(),
+    ]);
+    expect([local.id, tied.id]).toContain(rows[49]?.id);
+    expect(rows[49]).toHaveProperty("eventData", {
+      workspaceId: member.workspace.id,
+      projectId: project.id,
+      taskTitle: "Local task",
+    });
   });
 
   it("marks and clears only this user's notifications in the selected workspace", async () => {

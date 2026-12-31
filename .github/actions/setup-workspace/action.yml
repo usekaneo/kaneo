@@ -13,6 +13,9 @@ inputs:
   directory:
     description: Directory whose lockfile to install. Each has its own cache.
     default: "."
+  package:
+    description: Install only this package, its workspace dependencies and the root tooling.
+    default: ""
   install-args:
     description: Extra arguments for pnpm install.
     default: ""
@@ -28,14 +31,22 @@ runs:
         path: |
           ~/setup-pnpm
           ${{ runner.tool_cache }}/node/${{ inputs.node-version }}
-        key: workspace-${{ runner.os }}-${{ runner.arch }}-node-${{ inputs.node-version }}-${{ hashFiles(format('{0}/pnpm-lock.yaml', inputs.directory), 'package.json') }}
+        # Keep the Node version, pnpm manifests and install directory fixed.
+        # A previous lockfile can seed the store. The frozen install still runs.
+        key: workspace-${{ runner.os }}-${{ runner.arch }}-node-${{ inputs.node-version }}-${{ inputs.directory }}-${{ hashFiles('package.json', format('{0}/package.json', inputs.directory)) }}-${{ hashFiles(format('{0}/pnpm-lock.yaml', inputs.directory)) }}
+        # Only read-only jobs may restore an older store. The primary job
+        # saves a fresh archive on a miss, so stale packages cannot accumulate.
+        restore-keys: >-
+          ${{ inputs.primary != 'true' && format('workspace-{0}-{1}-node-{2}-{3}-{4}-',
+          runner.os, runner.arch, inputs.node-version, inputs.directory,
+          hashFiles('package.json', format('{0}/package.json', inputs.directory))) || '' }}
 
     - name: Install pnpm
-      if: steps.cache.outputs.cache-hit != 'true'
+      if: steps.cache.outputs.cache-matched-key == ''
       uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
     - name: Use cached pnpm
-      if: steps.cache.outputs.cache-hit == 'true'
+      if: steps.cache.outputs.cache-matched-key != ''
       shell: bash
       run: |
         bin="$HOME/setup-pnpm/node_modules/.bin"
@@ -54,9 +65,13 @@ runs:
       env:
         PRIMARY: ${{ inputs.primary }}
         DIRECTORY: ${{ inputs.directory }}
+        PACKAGE: ${{ inputs.package }}
         INSTALL_ARGS: ${{ inputs.install-args }}
       run: |
         read -ra args <<< "$INSTALL_ARGS"
+        if [[ -n "$PACKAGE" ]]; then
+          args+=(--filter=kaneo "--filter=${PACKAGE}...")
+        fi
         [[ "$PRIMARY" == true ]] || args+=(--trust-lockfile)
         pnpm --dir "$DIRECTORY" install --frozen-lockfile "${args[@]}"
 

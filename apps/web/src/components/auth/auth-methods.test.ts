@@ -15,6 +15,7 @@ function config(overrides: Partial<GetConfigResponse> = {}) {
     disableRegistration: false,
     disablePasswordRegistration: false,
     disableEmailOtpSignIn: false,
+    hasPasswordFallback: false,
     disableWorkspaceCreation: false,
     disabledIntegrations: [],
     isDemoMode: false,

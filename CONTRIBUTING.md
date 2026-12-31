@@ -205,11 +205,12 @@ safe lint fixes. Install the recommended Vite Plus extension pack for editor sup
 
 The existing `pnpm build`, `pnpm dev`, `pnpm test`, and `pnpm test:integration`
 commands use the Vite+ task runner. Package tasks in `vite.config.ts` build their
-workspace dependencies before compiling, testing, or checking types. Build and
-typecheck results are cached; tests and development servers always run. Web builds
-always run too, so a cached build cannot skip a Sentry source-map upload.
+workspace dependencies before compiling, testing, or checking types. Vite+ can
+reuse package builds. Type checks always invoke TypeScript, which can reuse
+unchanged work from local `.tsbuildinfo` files. Tests and development servers
+always run. Web builds bypass the cache so Sentry source maps still upload.
 
-`pnpm dev` builds the workspace packages, then starts the API and the web app.
+`pnpm dev` starts the API and the web app as their dependencies finish building.
 Press Ctrl-C once to stop both. You can also run each service in its own terminal.
 
 | Command | Starts |
@@ -220,14 +221,36 @@ Press Ctrl-C once to stop both. You can also run each service in its own termina
 | `pnpm dev:site` | Public site and docs on http://localhost:3001 |
 | `pnpm dev:email` | Email template previews on http://localhost:3002 |
 
-`dev:api` and `dev:web` build the workspace packages first. To try the CLI,
+`dev:api` and `dev:web` build only their own workspace dependencies. Run
+`pnpm build:dependencies` to build every package and plugin. To try the CLI,
 start the API and run `pnpm --filter @kaneo/cli dev login`. The development CLI
 keeps a separate login and reads `KANEO_API_URL` from the root `.env`.
 It defaults to `http://localhost:1337`.
 
+`pnpm test` runs up to two packages at a time. Each Vitest suite chooses
+its own worker count. On a shared machine, set `VITEST_MAX_WORKERS=2` to
+limit each package to two test workers, or run just the affected package.
+
 `pnpm exec vp run --filter @kaneo/api test` runs API unit tests with dependency
 builds. `pnpm exec vp test run` runs the unit-test projects directly; PostgreSQL
 integration tests remain behind `pnpm test:integration`.
+
+To run one API unit test file and build its dependencies, run this from the
+repository root. The path is relative to `apps/api`.
+
+```bash
+pnpm --filter @kaneo/api exec vp run test:run ../../tests/api/client-ip.test.ts
+```
+
+For related tests, replace the filename with a directory such as
+`../../tests/api/ws` to share startup and dependency builds. If memory is
+limited, prefix the command with `VITEST_MAX_WORKERS=1` to run one file at a time.
+
+With dependencies built, you can also use
+`pnpm exec vp test run tests/api/client-ip.test.ts` from the root.
+Passing a filename to `pnpm test` or `pnpm --filter @kaneo/api test` still
+runs the full unit suite in scope. Both scripts pass the filename to the
+final MCP check.
 
 Vite+ built-ins and package scripts are distinct: `vp build` builds a Vite app,
 while `vp run build` runs the package's build script. The API still uses esbuild,

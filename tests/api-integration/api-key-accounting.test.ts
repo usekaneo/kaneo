@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { auth } from "../../apps/api/src/auth";
 import db, { getDatabasePool, schema } from "../../apps/api/src/database";
 import { verifyApiKey } from "../../apps/api/src/utils/verify-api-key";
@@ -119,10 +119,13 @@ it("reads a key without waiting for its row lock", async () => {
 });
 
 it("rejects a key that expires while waiting for its row lock", async () => {
-  const expiresAt = new Date(Date.now() + 1200);
+  const now = Date.now();
+  const expiresAt = new Date(now + 60_000);
   const { key, row } = await seedKey({ expiresAt, remaining: 1 });
   const { release, holder } = await holdRowLock(row.id);
   try {
+    // Keep PostgreSQL and polling on real time while controlling key expiry.
+    vi.useFakeTimers({ toFake: ["Date"], now });
     const verification = verifyApiKey(key);
     let waiting = false;
     for (let attempt = 0; attempt < 100 && !waiting; attempt++) {
@@ -133,9 +136,7 @@ it("rejects a key that expires while waiting for its row lock", async () => {
       if (!waiting) await new Promise((resolve) => setTimeout(resolve, 10));
     }
     expect(waiting).toBe(true);
-    await new Promise((resolve) =>
-      setTimeout(resolve, Math.max(0, expiresAt.getTime() - Date.now() + 50)),
-    );
+    vi.setSystemTime(expiresAt);
     release();
     await expect(verification).resolves.toBeNull();
     const [saved] = await db
@@ -144,6 +145,7 @@ it("rejects a key that expires while waiting for its row lock", async () => {
       .where(eq(schema.apikeyTable.id, row.id));
     expect(saved).toMatchObject({ remaining: 1, requestCount: 0 });
   } finally {
+    vi.useRealTimers();
     release();
     await holder;
   }

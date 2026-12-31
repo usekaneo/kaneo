@@ -4,8 +4,6 @@ import { assessGate } from "./ci-gate.mjs";
 
 const successfulCiJobs = {
   "smoke-dependencies": "success",
-  "peekareq-tests": "success",
-  "slop-labeler-tests": "success",
   quality: "success",
   typecheck: "success",
   unit: "success",
@@ -58,13 +56,15 @@ test("only known non-PR events may skip smoke", () => {
 test("even scheduled runs require job results and reject non-successes", () => {
   const eventName = "schedule";
   const jobs = { ...successfulCiJobs, smoke: "skipped" };
-  for (const job of ["smoke", "quality"]) {
+  for (const job of ["smoke", "smoke-dependencies", "quality"]) {
     const incomplete = { ...jobs };
     delete incomplete[job];
     assert.equal(assessGate({ eventName, jobs: incomplete }), "failure", job);
   }
   for (const [job, status] of [
     ["smoke", "failure"],
+    ["smoke-dependencies", "failure"],
+    ["smoke-dependencies", "skipped"],
     ["quality", "cancelled"],
     ["quality", "skipped"],
     ["integration", "skipped"],

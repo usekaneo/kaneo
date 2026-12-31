@@ -19,8 +19,19 @@ vi.mock("@kaneo/email", () => ({
 }));
 
 const { default: db, schema } = await import("../../apps/api/src/database");
+const sendsBeforePause: number[] = [];
+// Only the scheduler imports this substitute. Leave global timers and the
+// database clock alone, and observe the send count after an async boundary.
+vi.doMock("node:timers/promises", () => ({
+  setTimeout: async (ms: number) => {
+    expect(ms).toBe(600);
+    await Promise.resolve();
+    sendsBeforePause.push(sendTrialReminderEmail.mock.calls.length);
+  },
+}));
 const { checkTrialReminders } =
   await import("../../apps/api/src/scheduler/trial-reminders");
+vi.doUnmock("node:timers/promises");
 const { resetTestDatabase } = await import("./helpers/database");
 const { createWorkspaceMember } = await import("./helpers/fixtures");
 
@@ -82,6 +93,7 @@ describe("trial reminder emails", () => {
   beforeEach(async () => {
     await resetTestDatabase();
     sendTrialReminderEmail.mockClear();
+    sendsBeforePause.length = 0;
   });
 
   it("warns the owner before the trial ends", async () => {
@@ -152,6 +164,7 @@ describe("trial reminder emails", () => {
     await checkTrialReminders();
     expect(sendTrialReminderEmail).toHaveBeenCalledTimes(4);
     expect(new Set(recipients()).size).toBe(4);
+    expect(sendsBeforePause).toEqual([1, 3]);
     expect(
       await db.select().from(schema.billingReminderSentTable),
     ).toHaveLength(4);
@@ -179,6 +192,7 @@ describe("trial reminder emails", () => {
     try {
       expect(await checkTrialReminders()).toEqual({ degraded: true });
       expect(recipients()).toHaveLength(2);
+      expect(sendsBeforePause).toEqual([1]);
       expect(log).toHaveBeenCalledWith("Sent 1 trial reminder email(s)");
       expect(await checkTrialReminders()).toEqual({ degraded: false });
       expect(recipients()).toHaveLength(3);

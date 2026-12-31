@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { boardColumnKeys } from "@/lib/board-column-keys";
 import { getColumnIcon } from "@/lib/column";
@@ -10,7 +11,10 @@ type PublicListViewProps = {
   onTaskClick: (task: Task) => void;
 };
 
-export function PublicListView({ project, onTaskClick }: PublicListViewProps) {
+export const PublicListView = memo(function PublicListView({
+  project,
+  onTaskClick,
+}: PublicListViewProps) {
   const { t } = useTranslation();
   const columns = project.columns ?? [];
   const keys = boardColumnKeys(columns);
@@ -59,4 +63,4 @@ export function PublicListView({ project, onTaskClick }: PublicListViewProps) {
       </div>
     </div>
   );
-}
+});

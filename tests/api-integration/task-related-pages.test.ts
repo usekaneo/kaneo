@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
 import { assert, beforeEach, describe, expect, it } from "vite-plus/test";
-import db, { getDatabasePool, schema } from "../../apps/api/src/database";
+import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import getTasks from "../../apps/api/src/task/controllers/get-tasks";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
+import { expectTaskReadTimeout } from "./helpers/expect-task-read-timeout";
 import {
   insertFixture,
   createProjectFixture,
@@ -152,21 +153,27 @@ describe("bounded board related pages", () => {
       }
     },
   );
-  it.each([false, true])(
-    "returns bounded rows and all related records on the public=%s path",
-    async (isPublic) => {
+  it.each(["private", "public", "summary"])(
+    "returns bounded rows and all related records on the %s board",
+    async (view) => {
       const { app, project, task } = await fixture({
         columns: 237,
         labels: 237,
         links: 203,
       });
+      const isPublic = view === "public";
       if (isPublic) mockAnonymousSession();
+      const endpoint = isPublic ? "public-project" : "task/tasks";
+      const filters =
+        view === "summary"
+          ? `&includeDescriptions=false&status=${task.status}`
+          : "";
       const labels = new Set<string>();
       const links = new Set<string>();
       const columns = new Set<string>();
       for (let relatedPage = 1; relatedPage <= 3; relatedPage++) {
         const response = await app.request(
-          `/api/${isPublic ? "public-project" : "task/tasks"}/${project.id}?relatedPage=${relatedPage}`,
+          `/api/${endpoint}/${project.id}?relatedPage=${relatedPage}${filters}`,
         );
         expect(response.status).toBe(200);
         const json = await response.json();
@@ -189,7 +196,11 @@ describe("bounded board related pages", () => {
           }) => column.tasks,
         );
         expect(tasks).toHaveLength(1);
-        expect(tasks[0].id).toBe(task.id);
+        expect(tasks[0]).toMatchObject({
+          id: task.id,
+          description: view === "summary" ? null : "Body",
+          descriptionDeferred: view === "summary",
+        });
         expect(tasks[0].labels.length).toBeLessThanOrEqual(100);
         expect(tasks[0].externalLinks.length).toBeLessThanOrEqual(100);
         for (const value of tasks[0].labels) labels.add(value.id);
@@ -216,12 +227,13 @@ describe("bounded board related pages", () => {
       ).toBeNull();
     }
   });
-  it("rejects other workspaces, revoked public visibility and invalid metadata pages", async () => {
+  it("rejects other workspaces, revoked public visibility and invalid board options", async () => {
     const { app, project } = await fixture();
     for (const query of [
       "relatedPage=0",
       "relatedPage=1000001",
       "relatedPage=1e4",
+      "includeDescriptions=0",
     ])
       expect(
         (await app.request(`/api/task/tasks/${project.id}?${query}`)).status,
@@ -261,18 +273,10 @@ describe("bounded board related pages", () => {
   });
   it("limits expensive list queries with a retryable database timeout", async () => {
     const { project } = await fixture();
-    const lock = await getDatabasePool().connect();
-    try {
-      await lock.query("BEGIN");
-      await lock.query('LOCK TABLE "task" IN ACCESS EXCLUSIVE MODE');
-      await expect(getTasks(project.id)).rejects.toMatchObject({
-        status: 503,
-        message: "Task list request took too long; retry later",
-      });
-    } finally {
-      await lock.query("ROLLBACK");
-      lock.release();
-    }
+    await expectTaskReadTimeout(
+      () => getTasks(project.id),
+      "Task list request took too long; retry later",
+    );
   });
 });
 

@@ -112,8 +112,10 @@ describe("user WebSocket lifecycle", () => {
   it("restarts a pending calendar label request and keeps the cached catalog visible", async () => {
     const untouched = ["labels", "other", "calendar", "project"];
     const catalog = ["labels", "workspace"];
+    const definitions = [...catalog, "definitions"];
     cache.setQueryData(untouched, ["unchanged"]);
     cache.setQueryData(catalog, ["previous"]);
+    cache.setQueryData(definitions, ["previous definition"]);
     const queryFn = vi
       .fn()
       .mockImplementationOnce(() => new Promise(() => {}))
@@ -132,6 +134,8 @@ describe("user WebSocket lifecycle", () => {
     expect(queryFn).toHaveBeenCalledTimes(2);
     expect(cache.getQueryState(catalog)?.isInvalidated).toBe(true);
     expect(cache.getQueryData(catalog)).toEqual(["previous"]);
+    expect(cache.getQueryState(definitions)?.isInvalidated).toBe(true);
+    expect(cache.getQueryData(definitions)).toEqual(["previous definition"]);
     expect(cache.getQueryState(untouched)?.isInvalidated).toBe(false);
     expect(observer.getCurrentResult().data).toEqual(["latest"]);
     unsubscribe();
@@ -187,6 +191,24 @@ describe("user WebSocket lifecycle", () => {
     });
     expect(cache.getQueryData(revoked)).toBeUndefined();
     expect(navigate).toHaveBeenCalledWith({ to: "/dashboard" });
+  });
+
+  it("refreshes cached label lists after a lost connection", () => {
+    const keys = [
+      ["labels", "workspace"],
+      ["labels", "other", "definitions"],
+    ];
+    for (const key of keys) cache.setQueryData(key, []);
+    connect();
+    const first = TestSocket.instances[0];
+    first.open();
+    for (const key of keys)
+      expect(cache.getQueryState(key)?.isInvalidated).toBe(false);
+    first.onclose?.();
+    vi.advanceTimersByTime(1000);
+    TestSocket.instances[1].open();
+    for (const key of keys)
+      expect(cache.getQueryState(key)?.isInvalidated).toBe(true);
   });
 
   it("refreshes plugins for one workspace on edits and all workspaces on reconnect", () => {

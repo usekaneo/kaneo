@@ -25,10 +25,10 @@ export function LabelsSettings() {
   const hasFullProjectAccess = projectAccess?.projectAccess === "all";
   const canUpdate = hasFullProjectAccess && canUpdateLabels();
   const canDelete = hasFullProjectAccess && canDeleteLabels();
-  const labelsQuery = useGetLabelsByWorkspace(workspaceId);
-  const workspaceLabels = (labelsQuery.data ?? []).filter(
-    (label) => !label.taskId,
-  );
+  const labelsQuery = useGetLabelsByWorkspace(workspaceId, {
+    definitionsOnly: true,
+  });
+  const workspaceLabels = labelsQuery.data ?? [];
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingLabel, setEditingLabel] = useState<WorkspaceLabel | null>(null);

@@ -43,6 +43,7 @@ export type GetTasksOptions = {
   dueAfter?: string;
   dueBefore?: string;
   dueDateFilterTimeZone?: string;
+  includeDescriptions?: boolean;
   limit?: number;
   page?: number;
   relatedPage?: number;
@@ -141,7 +142,10 @@ async function getTasksPage(
   const relatedOffset = (relatedPage - 1) * relatedPageSize;
 
   const sort = sortValue(options);
-  const orderByClause = (options.sortOrder === "desc" ? desc : asc)(sort);
+  const taskOrder = [
+    (options.sortOrder === "desc" ? desc : asc)(sort),
+    asc(taskTable.id),
+  ];
 
   const taskCountQuery = db
     .select({
@@ -166,6 +170,16 @@ async function getTasksPage(
 
   const total = Number(taskCount?.count ?? 0);
 
+  // Keep card data out of the page sort. The joins can reorder the selected IDs.
+  const pageIds = db
+    .select({ id: taskTable.id })
+    .from(taskTable)
+    .where(whereClause)
+    .orderBy(...taskOrder)
+    .limit(pageSize)
+    .offset(offset)
+    .as("page_ids");
+
   // Legacy statuses can name more than one column. Prefer the saved link.
   // With no valid link, choose one open column before a final one.
   const fallbackColumn = db
@@ -183,6 +197,8 @@ async function getTasksPage(
       asc(columnTable.id),
     )
     .limit(1);
+  const omitDescriptions =
+    !options.publicOnly && options.includeDescriptions === false;
   const taskSelection = {
     boardColumnId: sql<string | null>`case
       when ${taskTable.status} in ('planned', 'archived') then null
@@ -191,8 +207,10 @@ async function getTasksPage(
     isSubtask: options.publicOnly ? sql<boolean>`false` : isSubtask,
     title: taskTable.title,
     number: taskTable.number,
-    description: boardDescription,
-    descriptionDeferred,
+    description: omitDescriptions ? sql<null>`null::text` : boardDescription,
+    descriptionDeferred: omitDescriptions
+      ? sql<boolean>`coalesce(octet_length(${taskTable.description}) > 0, false)`
+      : descriptionDeferred,
     status: taskTable.status,
     priority: taskTable.priority,
     startDate: taskTable.startDate,
@@ -208,9 +226,13 @@ async function getTasksPage(
     projectId: taskTable.projectId,
   };
 
-  const query = db
-    .select(taskSelection)
-    .from(taskTable)
+  const query = db.select(taskSelection).from(taskTable);
+  // When every match fits, avoid looking up the same tasks a second time.
+  const paginatedTasks = await (
+    total <= pageSize
+      ? query.where(whereClause).limit(pageSize).offset(offset)
+      : query.innerJoin(pageIds, eq(taskTable.id, pageIds.id))
+  )
     .leftJoin(
       columnTable,
       and(
@@ -220,11 +242,7 @@ async function getTasksPage(
       ),
     )
     .leftJoin(userTable, eq(taskTable.userId, userTable.id))
-    .leftJoin(projectTable, eq(taskTable.projectId, projectTable.id))
-    .where(whereClause)
-    .orderBy(orderByClause, asc(taskTable.id));
-
-  const paginatedTasks = await query.limit(pageSize).offset(offset);
+    .orderBy(...taskOrder);
 
   const taskIds = paginatedTasks.map((task) => task.id);
 
