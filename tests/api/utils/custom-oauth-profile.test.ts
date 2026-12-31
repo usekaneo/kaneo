@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  isCustomOAuthEmailVerified,
   mapCustomOAuthProfileToUser,
   readCustomOAuthPicture,
 } from "../../../apps/api/src/utils/custom-oauth-profile";
@@ -51,6 +52,23 @@ describe("mapCustomOAuthProfileToUser", () => {
       ),
     ).toEqual({ name: "Jane Doe", locale: "de" });
   });
+});
+
+describe("isCustomOAuthEmailVerified", () => {
+  it.each([true, 1, "true", "1"])("accepts %o", (value) => {
+    expect(isCustomOAuthEmailVerified({ xms_edov: value }, "xms_edov")).toBe(
+      true,
+    );
+  });
+
+  it.each([false, 0, "false", "0", "", null, undefined, ["true"], {}])(
+    "rejects %o",
+    (value) => {
+      expect(isCustomOAuthEmailVerified({ xms_edov: value }, "xms_edov")).toBe(
+        false,
+      );
+    },
+  );
 });
 
 describe("readCustomOAuthPicture", () => {
