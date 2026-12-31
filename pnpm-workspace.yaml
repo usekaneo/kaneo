@@ -15,7 +15,7 @@ overrides:
   markdown-it: 15.0.3
   minimatch: 11.0.10
   mongodb: 7.8.0
-  glob: 14.0.6
+  glob: 15.0.14
   node-forge: 1.4.4
   rollup: 4.65.1
   seroval: 1.6.11
