@@ -16,7 +16,8 @@ async function validateDestination(url: string) {
   }
 }
 
-// Omitted fields keep their saved values. A disabled channel may also be
+// Omitted fields keep their saved values. A disabled channel contacts nothing,
+// so its address is only checked when it changes. A disabled channel may also be
 // disconnected by explicitly clearing its destination and credentials.
 export async function validateChannels(
   patch: UpdateNotificationPreferenceInput,
@@ -47,7 +48,9 @@ export async function validateChannels(
           message: "ntfy requires a server URL and topic",
         });
       }
-      await validateDestination(next.ntfyServerUrl);
+      if (next.ntfyEnabled || next.ntfyServerUrl !== existing?.ntfyServerUrl) {
+        await validateDestination(next.ntfyServerUrl);
+      }
     }
   }
 
@@ -62,7 +65,12 @@ export async function validateChannels(
           message: "Gotify requires a server URL and app token",
         });
       }
-      await validateDestination(next.gotifyServerUrl);
+      if (
+        next.gotifyEnabled ||
+        next.gotifyServerUrl !== existing?.gotifyServerUrl
+      ) {
+        await validateDestination(next.gotifyServerUrl);
+      }
     }
   }
 
@@ -77,7 +85,9 @@ export async function validateChannels(
           message: "Webhook notifications require an endpoint URL",
         });
       }
-      await validateDestination(next.webhookUrl);
+      if (next.webhookEnabled || next.webhookUrl !== existing?.webhookUrl) {
+        await validateDestination(next.webhookUrl);
+      }
     }
   }
 }

@@ -62,7 +62,11 @@ export function webhookStore({
       if (!existing) throw notFound();
       const current: Config = JSON.parse(existing.config);
       const next = patch(current);
-      const config = await serialize(next);
+      // Pausing contacts nothing, so an address that is now refused or offline
+      // must not get in the way.
+      const pausing =
+        isActive === false && next.webhookUrl === current.webhookUrl;
+      const config = pausing ? JSON.stringify(next) : await serialize(next);
 
       // Validation can wait on DNS. A delivery during that wait may update health,
       // but a replacement connection must never be overwritten by this request.

@@ -107,7 +107,7 @@ Make sure [`KANEO_CLIENT_URL`](/core/installation/environment-variables) is set 
 If `api.telegram.org` is not reachable from your server, you can run your own [Telegram Bot API server](https://github.com/tdlib/telegram-bot-api) or a mirror and point Kaneo at it. Kaneo sends messages to `<server URL>/bot<token>/sendMessage`, so a path prefix like `https://proxy.example.com/telegram` works too.
 
 - The URL must use `https`. Plain `http` is only accepted when `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true`, because the bot token is part of the request URL.
-- By default Kaneo refuses a server that resolves to a private or loopback address. If your Bot API server runs on the same host or inside your network, for example `http://127.0.0.1:8081`, set [`KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true`](/core/installation/environment-variables) on the API. The same variable lifts the check for Gitea, GitLab, and notification destinations, so only enable it on a trusted deployment.
+- By default Kaneo refuses a server that resolves to a private, loopback, or reserved address. If your Bot API server runs on the same host or inside your network, for example `http://127.0.0.1:8081`, set [`KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true`](/core/installation/environment-variables) on the API. The same variable lifts the check for Gitea, GitLab, and notification destinations, so only enable it on a trusted deployment.
 
 ## Updating credentials
 

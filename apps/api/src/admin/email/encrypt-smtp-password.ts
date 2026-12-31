@@ -1,5 +1,5 @@
 import { ApiError } from "../../errors/api-error";
-import { encryptPlaintext } from "../../notification-preferences/secrets";
+import { encryptSecret } from "../../notification-preferences/secrets";
 import { resolveFileSecret } from "../../utils/file-secret";
 
 export function encryptSmtpPassword(password: string) {
@@ -10,5 +10,5 @@ export function encryptSmtpPassword(password: string) {
         "This server can't store passwords yet. Ask whoever runs it to set NOTIFICATION_SECRET_ENCRYPTION_KEY.",
     });
   }
-  return encryptPlaintext(password);
+  return encryptSecret(password)!;
 }

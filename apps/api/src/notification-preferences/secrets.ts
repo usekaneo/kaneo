@@ -46,15 +46,7 @@ function isEncryptedSecret(value: string | null | undefined): boolean {
   return typeof value === "string" && value.startsWith(SECRET_PREFIX);
 }
 
-function isValidEncryptedSecret(value: string): boolean {
-  try {
-    decryptSecret(value);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
+/** Encrypts any text as given, whatever it looks like. */
 export function encryptSecret(
   value: string | null | undefined,
 ): string | null | undefined {
@@ -62,19 +54,6 @@ export function encryptSecret(
     return value;
   }
 
-  if (isEncryptedSecret(value) && isValidEncryptedSecret(value)) {
-    return value;
-  }
-
-  return encryptPlaintext(value);
-}
-
-/**
- * Encrypts anything, including text that is already ciphertext. Use it for
- * values people type: passing ciphertext through would let someone holding a
- * stored secret have it decrypted and sent to a server they choose.
- */
-export function encryptPlaintext(value: string): string {
   const iv = randomBytes(SECRET_IV_BYTES);
   const cipher = createCipheriv(
     SECRET_ALGORITHM,
