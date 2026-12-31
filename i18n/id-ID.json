@@ -1521,7 +1521,12 @@
 			"rowActions": "Tindakan untuk {{name}}",
 			"sectionDescription": "Mengganti nama atau warna label akan memperbarui semua tugas yang menggunakannya.",
 			"sectionTitle": "Label ruang kerja",
-			"subtitleWithWorkspace": "Label digunakan bersama oleh semua proyek di {{workspaceName}}."
+			"subtitleWithWorkspace": "Label digunakan bersama oleh semua proyek di {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"mattermostIntegration": {
 			"connect": "Connect Mattermost",

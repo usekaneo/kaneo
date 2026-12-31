@@ -1521,7 +1521,12 @@
 			"rowActions": "{{name}} 메뉴",
 			"sectionDescription": "라벨 이름이나 색상을 바꾸면 해당 라벨을 사용하는 모든 작업에 반영됩니다.",
 			"sectionTitle": "워크스페이스 라벨",
-			"subtitleWithWorkspace": "라벨은 {{workspaceName}}의 모든 프로젝트에서 공유됩니다."
+			"subtitleWithWorkspace": "라벨은 {{workspaceName}}의 모든 프로젝트에서 공유됩니다.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"mattermostIntegration": {
 			"connect": "Connect Mattermost",

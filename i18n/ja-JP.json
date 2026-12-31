@@ -1118,7 +1118,12 @@
 			"rowActions": "{{name}} の操作",
 			"sectionDescription": "ラベルの名前や色を変更すると、そのラベルを使用しているすべてのタスクに反映されます。",
 			"sectionTitle": "ワークスペースのラベル",
-			"subtitleWithWorkspace": "ラベルは {{workspaceName}} のすべてのプロジェクトで共有されます。"
+			"subtitleWithWorkspace": "ラベルは {{workspaceName}} のすべてのプロジェクトで共有されます。",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"projectGeneral": {
 			"pageTitle": "プロジェクト設定",

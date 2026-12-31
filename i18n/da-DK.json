@@ -1560,7 +1560,12 @@
 			"resume": "Genoptag",
 			"emptyTitle": "Ingen etiketter endnu",
 			"emptyDescription": "Tilføj etiketter for at sortere og filtrere opgaver på tværs af projekter.",
-			"loadError": "Kunne ikke indlæse etiketter. Prøv igen."
+			"loadError": "Kunne ikke indlæse etiketter. Prøv igen.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"workspacePlugins": {
 			"pageTitle": "Plugin-indstillinger",

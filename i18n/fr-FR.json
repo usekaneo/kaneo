@@ -1539,7 +1539,12 @@
 			"rowActions": "Actions pour {{name}}",
 			"sectionDescription": "Renommer un label ou changer sa couleur met à jour toutes les tâches qui l'utilisent.",
 			"sectionTitle": "Labels de l'espace de travail",
-			"subtitleWithWorkspace": "Les labels sont partagés par tous les projets de {{workspaceName}}."
+			"subtitleWithWorkspace": "Les labels sont partagés par tous les projets de {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"mattermostIntegration": {
 			"connect": "Connecter Mattermost",

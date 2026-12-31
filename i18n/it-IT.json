@@ -1136,7 +1136,12 @@
 			"rowActions": "Azioni per {{name}}",
 			"sectionDescription": "Se rinomini un'etichetta o ne cambi il colore, vengono aggiornate tutte le attività che la usano.",
 			"sectionTitle": "Etichette del workspace",
-			"subtitleWithWorkspace": "Le etichette sono condivise da tutti i progetti di {{workspaceName}}."
+			"subtitleWithWorkspace": "Le etichette sono condivise da tutti i progetti di {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"projectGeneral": {
 			"pageTitle": "Impostazioni Progetto",

@@ -1530,7 +1530,12 @@
 			"rowActions": "{{name}} için işlemler",
 			"sectionDescription": "Bir etiketi yeniden adlandırmak veya rengini değiştirmek, onu kullanan tüm talepleri günceller.",
 			"sectionTitle": "Çalışma alanı etiketleri",
-			"subtitleWithWorkspace": "Etiketler {{workspaceName}} içindeki tüm projelerde ortaktır."
+			"subtitleWithWorkspace": "Etiketler {{workspaceName}} içindeki tüm projelerde ortaktır.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"mattermostIntegration": {
 			"connect": "Mattermost bağla",

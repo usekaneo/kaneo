@@ -424,6 +424,33 @@ describe("CreateTaskModal", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("creates a label with a custom color without submitting the task", async () => {
+    showModal({ projectId: "project-1", status: "to-do" });
+    enterTitle();
+    fireEvent.click(screen.getByText("common:modals.createTask.labels"));
+    fireEvent.change(
+      await screen.findByPlaceholderText(
+        "common:modals.createTask.searchLabels",
+      ),
+      { target: { value: "design" } },
+    );
+    fireEvent.click(screen.getByText("common:modals.createTask.createLabel"));
+    fireEvent.change(
+      screen.getByLabelText("settings:workspaceLabels.customColor"),
+      { target: { value: "#1d4ed8" } },
+    );
+    fireEvent.click(screen.getByText("settings:workspaceLabels.useColor"));
+
+    await vi.waitFor(() =>
+      expect(assignLabel).toHaveBeenCalledWith({
+        name: "design",
+        color: "#1d4ed8",
+        workspaceId: "workspace-1",
+      }),
+    );
+    expect(createTask).not.toHaveBeenCalled();
+  });
+
   it("allows creating a task without offering labels when task updates are denied", async () => {
     canUpdateTasks = false;
     showModal();

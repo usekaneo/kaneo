@@ -1548,7 +1548,12 @@
 			"rowActions": "Дії для {{name}}",
 			"sectionDescription": "Перейменування мітки або зміна її кольору оновлює всі завдання, де вона використовується.",
 			"sectionTitle": "Мітки робочого простору",
-			"subtitleWithWorkspace": "Мітки спільні для всіх проєктів у {{workspaceName}}."
+			"subtitleWithWorkspace": "Мітки спільні для всіх проєктів у {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"mattermostIntegration": {
 			"connect": "Підключити Mattermost",
