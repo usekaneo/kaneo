@@ -5,35 +5,20 @@ import { isDisallowedAddress } from "../../utils/assert-public-destination";
 
 function isPublicAddress(address: string): boolean {
   if (isDisallowedAddress(address)) return false;
-  if (isIP(address) === 4) {
-    const [first, second, third] = address.split(".").map(Number);
-    return !(
-      first === undefined ||
-      second === undefined ||
-      third === undefined ||
-      first >= 224 ||
-      (first === 192 &&
-        ((second === 0 && (third === 0 || third === 2)) ||
-          (second === 88 && third === 99))) ||
-      (first === 198 &&
-        (second === 18 || second === 19 || (second === 51 && third === 100))) ||
-      (first === 203 && second === 0 && third === 113)
-    );
-  }
-  if (isIP(address) === 6) {
-    const normalized = new URL(`https://[${address}]`).hostname.slice(1, -1);
-    const [first = "", second = "0"] = normalized.split(":");
-    const prefix = Number.parseInt(first, 16);
-    const subnet = Number.parseInt(second || "0", 16);
-    // Fail closed on transition, documentation, and special-purpose prefixes.
-    return (
-      prefix >= 0x2000 &&
-      prefix < 0x3fff &&
-      prefix !== 0x2002 &&
-      !(prefix === 0x2001 && (subnet < 0x200 || subnet === 0xdb8))
-    );
-  }
-  return false;
+  if (isIP(address) === 4) return true;
+  if (isIP(address) !== 6) return false;
+  const normalized = new URL(`https://[${address}]`).hostname.slice(1, -1);
+  const [first = "", second = "0"] = normalized.split(":");
+  const prefix = Number.parseInt(first, 16);
+  const subnet = Number.parseInt(second || "0", 16);
+  // Stricter than the shared check: refuse prefixes that can carry an IPv4
+  // destination, even a public one, and all of 3fff::/16.
+  return (
+    prefix >= 0x2000 &&
+    prefix < 0x3fff &&
+    prefix !== 0x2002 &&
+    !(prefix === 0x2001 && subnet < 0x200)
+  );
 }
 
 export function createTangledLookup(

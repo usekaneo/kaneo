@@ -54,6 +54,10 @@ describe("Tangled connection-time DNS checks", () => {
     "::ffff:127.0.0.1",
     "64:ff9b::808:808",
     "2002:808:808::",
+    "::ffff:808:808",
+    "2001:0:808:808:0:0:f7f7:f7f7",
+    "2001:2::1",
+    "3fff:1000::1",
   ])(
     "rejects private, special-use or non-routable DNS result %s",
     async (address) => {

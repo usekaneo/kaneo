@@ -6,8 +6,8 @@ minimumReleaseAgeExclude:
 overrides:
   # get-uri still requests basic-ftp 5.x. See patches/README.md.
   "get-uri>basic-ftp": 6.2.4
-  minimatch: 11.0.10
-  glob: 14.0.6
+  minimatch: 11.0.25
+  glob: 15.0.14
   follow-redirects: 1.16.2
 allowBuilds:
   protobufjs: false

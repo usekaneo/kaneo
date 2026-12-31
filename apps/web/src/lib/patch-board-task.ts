@@ -65,10 +65,14 @@ export function patchBoardTask(
       if (index !== -1 && tasks[index].position === task.position) {
         next.splice(index, 0, task);
       } else {
-        next.push(task);
-        next.sort(
-          (left, right) => (left.position ?? 0) - (right.position ?? 0),
+        // Match the board query: position ASC NULLS LAST, then task ID.
+        const position = task.position ?? Infinity;
+        const before = next.findIndex(
+          (other) =>
+            (other.position ?? Infinity) > position ||
+            (other.position === task.position && other.id > task.id),
         );
+        next.splice(before === -1 ? next.length : before, 0, task);
       }
     }
     return next;

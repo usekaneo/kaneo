@@ -1,0 +1,1 @@
+CREATE INDEX "external_link_deferred_label_fields_idx" ON "external_link" USING btree ("id") WHERE "external_link"."resource_type" = 'issue' AND "external_link"."metadata" LIKE '%"syncLabelFieldsDeferred":"%';

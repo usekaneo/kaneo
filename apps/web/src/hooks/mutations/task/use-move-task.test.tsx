@@ -91,8 +91,8 @@ it("refreshes only the two affected projects when reopening them after a move", 
     }
     for (const fetch of [mocks.values, mocks.filters]) {
       expect(fetch.mock.calls).toEqual([
-        [{ projectId: "from" }],
-        [{ projectId: "to" }],
+        [{ projectId: "from" }, expect.any(AbortSignal)],
+        [{ projectId: "to" }, expect.any(AbortSignal)],
       ]);
     }
   } finally {

@@ -10,6 +10,10 @@ export const configSchema = z
     disableRegistration: z.boolean(),
     disablePasswordRegistration: z.boolean(),
     disableEmailOtpSignIn: z.boolean(),
+    hasPasswordFallback: z.boolean().openapi({
+      description:
+        "Whether to offer password sign-in next to email codes, so a mail server problem can't lock everyone out.",
+    }),
     disableWorkspaceCreation: z.boolean(),
     disabledIntegrations: z.array(z.string()).openapi({
       description:

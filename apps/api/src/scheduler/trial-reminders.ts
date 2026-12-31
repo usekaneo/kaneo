@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { isSmtpConfigured, sendTrialReminderEmail } from "@kaneo/email";
+import { sendTrialReminderEmail } from "@kaneo/email";
 import { and, asc, eq, gt, isNotNull, isNull, lte } from "drizzle-orm";
 import { isBillingEnabled, trialDays } from "../billing/config";
 import db from "../database";
@@ -10,6 +10,7 @@ import {
   workspaceTable,
   workspaceUserTable,
 } from "../database/schema";
+import { isEmailConfigured } from "../instance-email/is-email-configured";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -122,7 +123,7 @@ async function getWorkspacesNeedingReminder(
 }
 
 export async function checkTrialReminders(): Promise<{ degraded: boolean }> {
-  if (!isBillingEnabled() || !isSmtpConfigured()) {
+  if (!isBillingEnabled() || !(await isEmailConfigured())) {
     return { degraded: false };
   }
 

@@ -218,7 +218,9 @@
 				"opening": "Opening {{provider}}…",
 				"stuck": "Not moving?",
 				"continue": "Continue to {{provider}}"
-			}
+			},
+			"usePassword": "Use a password instead",
+			"useCode": "Email me a code instead"
 		},
 		"providers": {
 			"google": "Google",
@@ -743,7 +745,7 @@
 				"actionError": "Failed to update user status",
 				"createdLinkSent": "User created. Password link sent to {{email}}.",
 				"createdForSso": "User created for single sign-on.",
-				"createdNoSmtp": "User created. Set SMTP_HOST to send a password link.",
+				"createdNoSmtp": "User created. Set up email to send a password link.",
 				"createdLinkFailed": "User created. Password email failed; retry “Send password reset link”.",
 				"createError": "Failed to create user",
 				"passwordResetSent": "Password reset link sent to {{email}}",
@@ -774,7 +776,7 @@
 				"nameRequired": "Enter a name",
 				"submit": "Create user",
 				"creating": "Creating…",
-				"hintNoEmail": "Set SMTP_HOST to send password links."
+				"hintNoEmail": "Set up email to send password links."
 			},
 			"details": {
 				"emailStatus": "Email",
@@ -990,7 +992,10 @@
 				"webhookCreated": "Created webhook",
 				"webhookUpdated": "Updated webhook",
 				"webhookDeleted": "Deleted webhook",
-				"webhookSecretRotated": "Rotated webhook secret"
+				"webhookSecretRotated": "Rotated webhook secret",
+				"instanceEmailUpdated": "Updated email settings",
+				"instanceEmailRemoved": "Removed email settings",
+				"instanceEmailCodeSignInUpdated": "Changed email code sign-in"
 			},
 			"fields": {
 				"name": "name",
@@ -1555,7 +1560,12 @@
 			"resume": "Resume",
 			"emptyTitle": "No labels yet",
 			"emptyDescription": "Add labels to sort and filter tasks across projects.",
-			"loadError": "Could not load labels. Please try again."
+			"loadError": "Could not load labels. Please try again.",
+			"pickColor": "Pick a custom color",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"useColor": "Use this color"
 		},
 		"workspacePlugins": {
 			"pageTitle": "Plugin Settings",
@@ -1885,6 +1895,14 @@
 			"backgroundRemoveSuccess": "Project background removed",
 			"backgroundRemoveError": "Failed to remove project background",
 			"dangerZone": "Danger zone",
+			"archiveProject": "Archive project",
+			"archiveProjectDescription": "Hides {{name}} from the project list. Its tasks are kept.",
+			"archiveModalTitle": "Archive project?",
+			"archiveModalDescription": "{{name}} will move to Archived in Projects. All tasks and history will be kept.",
+			"archiveModalConfirm": "Archive project",
+			"archiving": "Archiving…",
+			"toastArchived": "Project archived",
+			"toastArchiveError": "Failed to archive project",
 			"deleteProject": "Delete project",
 			"deleteProjectDescription": "Permanently deletes {{name}} and all of its tasks.",
 			"deleteModalTitle": "Delete project?",
@@ -2346,6 +2364,8 @@
 			"threadIdPlaceholder": "For forum topics",
 			"chatLabelLabel": "Chat name",
 			"chatLabelPlaceholder": "Engineering Updates",
+			"disableLinkPreviewLabel": "Hide link preview",
+			"disableLinkPreviewHint": "Telegram notifications won't show a preview of the Kaneo page.",
 			"connect": "Connect Telegram",
 			"loadError": "Couldn't load the Telegram settings.",
 			"botTokenSavedPlaceholder": "Saved. Paste a new token to replace it."
@@ -2750,7 +2770,7 @@
 			"email": {
 				"title": "Email",
 				"smtp": "SMTP",
-				"notConfigured": "Set SMTP_HOST and SMTP_FROM to turn on email.",
+				"notConfigured": "Set up a mail server in Settings to turn on email.",
 				"ok": "Connected to the mail server",
 				"down": "Can't connect to the mail server ({{code}})",
 				"sendTest": "Test email",
@@ -2805,12 +2825,12 @@
 			"noActions": "No administrative actions",
 			"loadError": "Could not load the overview.",
 			"warnings": {
-				"smtpNotConfigured": "Email is not configured. Set SMTP_HOST and SMTP_FROM.",
+				"smtpNotConfigured": "Email is not set up. Add a mail server in Settings.",
 				"smtpUnreachable": "Email is unavailable. Check SMTP settings.",
 				"redisUnreachable": "Redis is unavailable. Check the connection.",
 				"storageIncomplete": "Storage setup is incomplete. Check S3 settings.",
 				"storageUnreachable": "Storage needs attention. Check S3 access.",
-				"registrationWithoutEmail": "Registration is open without email. Configure SMTP or set DISABLE_REGISTRATION=true.",
+				"registrationWithoutEmail": "Registration is open without email. Set up a mail server or close registration in Settings.",
 				"noSecondAdmin": "Only one administrator has access. Assign a second admin in User management."
 			}
 		},
@@ -2931,6 +2951,36 @@
 				"response": "Invalid response"
 			},
 			"save": "Save"
+		},
+		"adminEmail": {
+			"title": "Email",
+			"loadError": "Couldn't load email settings.",
+			"server": "Mail server",
+			"verificationLock": "Turn off required email verification before changing the mail server.",
+			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
+			"setUp": "Set up",
+			"edit": "Edit",
+			"remove": "Remove",
+			"removeTitle": "Remove the mail server?",
+			"removeDescription": "Kaneo stops sending email and deletes the saved password. People who never set a password can't sign in until email works again.",
+			"tested": "Last accepted {{date}}",
+			"notTested": "Not tested with these settings",
+			"codeSignIn": "Sign in with email codes",
+			"codeSignInDescription": "Sends a code by email. People with a password can still use it.",
+			"codeSignInNeedsTest": "Send a test email first",
+			"confirmTitle": "Did the test email arrive?",
+			"confirmDescription": "People will be asked for a code from their inbox. Anyone without a password can only sign in while email works.",
+			"confirmAction": "It arrived, turn on",
+			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
+			"passwordKept": "Saved. Leave empty to keep it",
+			"fields": {
+				"host": "Host",
+				"port": "Port",
+				"security": "Security",
+				"username": "Username",
+				"password": "Password",
+				"from": "Sender address"
+			}
 		}
 	},
 	"navigation": {
@@ -3492,7 +3542,8 @@
 				"saved": "Saved",
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
-				"retrySave": "Retry"
+				"retrySave": "Retry",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			}
 		},
 		"entity": {
@@ -4056,7 +4107,13 @@
 				"notFoundTitle": "Project not found",
 				"notFoundDescription": "This project doesn't exist or has been deleted.",
 				"backToWorkspace": "Back to workspace"
-			}
+			},
+			"active": "Active",
+			"archived": "Archived",
+			"noArchived": "No archived projects",
+			"retry": "Retry",
+			"restore": "Restore project",
+			"restored": "Project restored"
 		},
 		"search": {
 			"pageTitle": "Search",

@@ -218,7 +218,9 @@
 				"opening": "Abriendo {{provider}}…",
 				"stuck": "¿No avanza?",
 				"continue": "Continuar a {{provider}}"
-			}
+			},
+			"useCode": "Email me a code instead",
+			"usePassword": "Use a password instead"
 		},
 		"providers": {
 			"google": "Google",
@@ -817,7 +819,15 @@
 			"moveDialogTitle": "¿Mover a otro espacio de trabajo?",
 			"moveTargetLabel": "Espacio de trabajo",
 			"moving": "Moviendo...",
-			"tasksTitle": "Tareas"
+			"tasksTitle": "Tareas",
+			"archiveModalConfirm": "Archivar proyecto",
+			"archiveModalDescription": "{{name}} pasará a la sección Archivados de Proyectos. Se conservarán todas las tareas y el historial.",
+			"archiveModalTitle": "¿Archivar el proyecto?",
+			"archiveProject": "Archivar proyecto",
+			"archiveProjectDescription": "Oculta {{name}} de la lista de proyectos. Sus tareas se conservan.",
+			"archiving": "Archivando…",
+			"toastArchived": "Proyecto archivado",
+			"toastArchiveError": "No se pudo archivar el proyecto"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Integraciones",
@@ -1468,7 +1478,12 @@
 			"rowActions": "Acciones para {{name}}",
 			"sectionDescription": "Si cambias el nombre o el color de una etiqueta, se actualizan todas las tareas que la usan.",
 			"sectionTitle": "Etiquetas del espacio de trabajo",
-			"subtitleWithWorkspace": "Todos los proyectos de {{workspaceName}} comparten las etiquetas."
+			"subtitleWithWorkspace": "Todos los proyectos de {{workspaceName}} comparten las etiquetas.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"giteaIntegration": {
 			"validation": {
@@ -1533,6 +1548,8 @@
 			"threadIdPlaceholder": "Para temas de foros",
 			"chatLabelLabel": "Nombre del chat",
 			"chatLabelPlaceholder": "Actualizaciones de ingeniería",
+			"disableLinkPreviewLabel": "Ocultar vista previa del enlace",
+			"disableLinkPreviewHint": "Las notificaciones de Telegram no mostrarán una vista previa de la página de Kaneo.",
 			"connect": "Conectar Telegram",
 			"botTokenSavedPlaceholder": "Guardado. Pega un token nuevo para reemplazarlo.",
 			"loadError": "No se han podido cargar los ajustes de Telegram."
@@ -1720,7 +1737,7 @@
 				"createdForSso": "Usuario creado para el inicio de sesión único.",
 				"createdLinkFailed": "Usuario creado. El correo de contraseña falló; reintenta «Enviar un enlace para restablecer la contraseña».",
 				"createdLinkSent": "Usuario creado. Enlace de contraseña enviado a {{email}}.",
-				"createdNoSmtp": "Usuario creado. Configura SMTP_HOST para enviar el enlace de contraseña.",
+				"createdNoSmtp": "Usuario creado. Configura el correo para enviar el enlace de contraseña.",
 				"createError": "No se pudo crear el usuario",
 				"emailError": "No se pudo enviar el correo",
 				"emailVerified": "Correo marcado como verificado",
@@ -1734,7 +1751,7 @@
 				"submit": "Crear usuario",
 				"title": "Crear usuario",
 				"nameRequired": "Escribe un nombre",
-				"hintNoEmail": "Configura SMTP_HOST para enviar los enlaces de contraseña."
+				"hintNoEmail": "Configura el correo para enviar los enlaces de contraseña."
 			},
 			"details": {
 				"emailStatus": "Correo",
@@ -2623,7 +2640,10 @@
 				"webhookCreated": "Creó un webhook",
 				"webhookDeleted": "Eliminó un webhook",
 				"webhookSecretRotated": "Rotó el secreto de un webhook",
-				"webhookUpdated": "Actualizó un webhook"
+				"webhookUpdated": "Actualizó un webhook",
+				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
+				"instanceEmailRemoved": "Removed email settings",
+				"instanceEmailUpdated": "Updated email settings"
 			},
 			"categories": {
 				"all": "Todas las acciones",
@@ -2703,7 +2723,7 @@
 			"checkedAt": "Comprobado {{time}}",
 			"email": {
 				"down": "No se puede conectar con el servidor de correo ({{code}})",
-				"notConfigured": "Configura SMTP_HOST y SMTP_FROM para activar el correo.",
+				"notConfigured": "Configura un servidor de correo en Ajustes para activar el correo.",
 				"ok": "Conectado al servidor de correo",
 				"send": "Enviar correo de prueba",
 				"sending": "Enviando…",
@@ -2815,8 +2835,8 @@
 			"warnings": {
 				"noSecondAdmin": "Solo un administrador tiene acceso. Asigna un segundo administrador en la gestión de usuarios.",
 				"redisUnreachable": "Redis no está disponible. Revisa la conexión.",
-				"registrationWithoutEmail": "El registro está abierto sin correo. Configura SMTP o define DISABLE_REGISTRATION=true.",
-				"smtpNotConfigured": "El correo no está configurado. Configura SMTP_HOST y SMTP_FROM.",
+				"registrationWithoutEmail": "El registro está abierto sin correo. Configura un servidor de correo o cierra el registro en Ajustes.",
+				"smtpNotConfigured": "El correo no está configurado. Añade un servidor de correo en Ajustes.",
 				"smtpUnreachable": "El correo no está disponible. Revisa los ajustes de SMTP.",
 				"storageIncomplete": "La configuración del almacenamiento está incompleta. Revisa los ajustes de S3.",
 				"storageUnreachable": "El almacenamiento necesita atención. Revisa el acceso a S3."
@@ -2980,6 +3000,36 @@
 			"secretHint": "Deja este campo vacío para conservar el secreto actual. Usa el mismo secreto en Tangled.",
 			"webhookUrl": "URL del webhook",
 			"repositoryDidHint": "Para cambiar el DID del repositorio, desconecta Tangled y vuelve a conectarlo."
+		},
+		"adminEmail": {
+			"codeSignIn": "Sign in with email codes",
+			"codeSignInDescription": "Sends a code by email. People with a password can still use it.",
+			"codeSignInNeedsTest": "Send a test email first",
+			"confirmAction": "It arrived, turn on",
+			"confirmDescription": "People will be asked for a code from their inbox. Anyone without a password can only sign in while email works.",
+			"confirmTitle": "Did the test email arrive?",
+			"edit": "Edit",
+			"fields": {
+				"from": "Sender address",
+				"host": "Host",
+				"password": "Password",
+				"port": "Port",
+				"security": "Security",
+				"username": "Username"
+			},
+			"loadError": "Couldn't load email settings.",
+			"verificationLock": "Desactiva la verificación obligatoria del correo electrónico antes de cambiar el servidor de correo.",
+			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
+			"notTested": "Not tested with these settings",
+			"passwordKept": "Saved. Leave empty to keep it",
+			"remove": "Remove",
+			"removeDescription": "Kaneo stops sending email and deletes the saved password. People who never set a password can't sign in until email works again.",
+			"removeTitle": "Remove the mail server?",
+			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
+			"server": "Mail server",
+			"setUp": "Set up",
+			"tested": "Last accepted {{date}}",
+			"title": "Email"
 		}
 	},
 	"navigation": {
@@ -3555,7 +3605,8 @@
 				"saved": "Guardado",
 				"saving": "Guardando…",
 				"saveFailed": "No se pudieron guardar los cambios",
-				"retrySave": "Reintentar"
+				"retrySave": "Reintentar",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Contraer",
@@ -4129,7 +4180,13 @@
 				"noAccessTitle": "No tienes acceso a este proyecto",
 				"notFoundDescription": "Este proyecto no existe o se eliminó.",
 				"notFoundTitle": "No se encontró el proyecto"
-			}
+			},
+			"active": "Activos",
+			"archived": "Archivados",
+			"noArchived": "No hay proyectos archivados",
+			"retry": "Reintentar",
+			"restore": "Restaurar proyecto",
+			"restored": "Proyecto restaurado"
 		},
 		"search": {
 			"pageTitle": "Buscar",

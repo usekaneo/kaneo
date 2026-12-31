@@ -7,10 +7,18 @@ const projectMessageFields = v.object({
   targetTaskId: v.optional(v.string()),
   linksChanged: v.optional(v.boolean()),
   taskTitleChanged: v.optional(v.boolean()),
+  statusChangeId: v.optional(v.string()),
+  statusTaskId: v.optional(v.string()),
+  resync: v.optional(v.boolean()),
   parentIndicatorOnly: v.optional(v.boolean()),
 });
 
 export const projectMessageSchema = v.union([
+  v.object({
+    type: v.literal("WORKSPACE_PROJECTS_CHANGED"),
+    projectId: v.pipe(v.string(), v.nonEmpty()),
+    workspaceId: v.pipe(v.string(), v.nonEmpty()),
+  }),
   v.object({
     type: v.literal("TASK_CUSTOM_FIELD_UPDATED"),
     projectId: v.pipe(v.string(), v.nonEmpty()),

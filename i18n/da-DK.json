@@ -218,7 +218,9 @@
 				"opening": "Åbner {{provider}}…",
 				"stuck": "Sker der ikke noget?",
 				"continue": "Fortsæt til {{provider}}"
-			}
+			},
+			"useCode": "Email me a code instead",
+			"usePassword": "Use a password instead"
 		},
 		"providers": {
 			"google": "Google",
@@ -743,7 +745,7 @@
 				"actionError": "Brugerens status kunne ikke opdateres",
 				"createdLinkSent": "Bruger oprettet. Link til adgangskode sendt til {{email}}.",
 				"createdForSso": "Bruger oprettet til single sign-on.",
-				"createdNoSmtp": "Bruger oprettet. Angiv SMTP_HOST for at sende et link til adgangskode.",
+				"createdNoSmtp": "Bruger oprettet. Konfigurér e-mail for at sende et link til adgangskode.",
 				"createdLinkFailed": "Bruger oprettet. E-mailen med adgangskode kunne ikke sendes; prøv “Send link til nulstilling af adgangskode” igen.",
 				"createError": "Brugeren kunne ikke oprettes",
 				"passwordResetSent": "Link til nulstilling af adgangskode sendt til {{email}}",
@@ -774,7 +776,7 @@
 				"nameRequired": "Indtast et navn",
 				"submit": "Opret bruger",
 				"creating": "Opretter…",
-				"hintNoEmail": "Angiv SMTP_HOST for at sende links til adgangskode."
+				"hintNoEmail": "Konfigurér e-mail for at sende links til adgangskode."
 			},
 			"details": {
 				"emailStatus": "E-mail",
@@ -990,7 +992,10 @@
 				"webhookCreated": "Oprettede webhook",
 				"webhookUpdated": "Opdaterede webhook",
 				"webhookDeleted": "Slettede webhook",
-				"webhookSecretRotated": "Udskiftede webhook-secret"
+				"webhookSecretRotated": "Udskiftede webhook-secret",
+				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
+				"instanceEmailRemoved": "Removed email settings",
+				"instanceEmailUpdated": "Updated email settings"
 			},
 			"fields": {
 				"name": "navn",
@@ -1555,7 +1560,12 @@
 			"resume": "Genoptag",
 			"emptyTitle": "Ingen etiketter endnu",
 			"emptyDescription": "Tilføj etiketter for at sortere og filtrere opgaver på tværs af projekter.",
-			"loadError": "Kunne ikke indlæse etiketter. Prøv igen."
+			"loadError": "Kunne ikke indlæse etiketter. Prøv igen.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"workspacePlugins": {
 			"pageTitle": "Plugin-indstillinger",
@@ -1912,7 +1922,15 @@
 			"moveTargetLabel": "Arbejdsområde",
 			"moveDialogTitle": "Flyt til et andet arbejdsområde?",
 			"moveDialogDescription": "Opgaver, der er tildelt personer uden for det nye arbejdsområde, mister deres tildeling, og abonnementer på notifikationer for dette projekt ryddes.",
-			"moving": "Flytter..."
+			"moving": "Flytter...",
+			"archiveProject": "Arkivér projekt",
+			"archiveModalTitle": "Arkivér projekt?",
+			"archiveModalConfirm": "Arkivér projekt",
+			"archiving": "Arkiverer…",
+			"toastArchived": "Projekt arkiveret",
+			"toastArchiveError": "Projektet kunne ikke arkiveres",
+			"archiveProjectDescription": "“{{name}}” — Det forsvinder fra projektlisten. Du kan gendanne det senere.",
+			"archiveModalDescription": "“{{name}}” — Det forsvinder fra projektlisten. Du kan gendanne det senere."
 		},
 		"tangledIntegration": {
 			"instructions": "Vælg en spindle i Tangled, og opret derefter en signeret webhook med URL'en nedenfor. Kaneo-API'et skal være offentligt tilgængeligt uden omdirigeringer. Pull request-hændelser linkes ikke automatisk.",
@@ -2346,6 +2364,8 @@
 			"threadIdPlaceholder": "Til forumemner",
 			"chatLabelLabel": "Chatnavn",
 			"chatLabelPlaceholder": "Udviklingsopdateringer",
+			"disableLinkPreviewLabel": "Skjul linkforhåndsvisning",
+			"disableLinkPreviewHint": "Telegram-notifikationer viser ikke en forhåndsvisning af Kaneo-siden.",
 			"connect": "Forbind Telegram",
 			"loadError": "Kunne ikke indlæse Telegram-indstillingerne.",
 			"botTokenSavedPlaceholder": "Gemt. Indsæt et nyt token for at erstatte det."
@@ -2750,7 +2770,7 @@
 			"email": {
 				"title": "E-mail",
 				"smtp": "SMTP",
-				"notConfigured": "Angiv SMTP_HOST og SMTP_FROM for at slå e-mail til.",
+				"notConfigured": "Konfigurér en mailserver i Indstillinger for at slå e-mail til.",
 				"ok": "Forbundet til mailserveren",
 				"down": "Kan ikke forbinde til mailserveren ({{code}})",
 				"sendTest": "Test-e-mail",
@@ -2805,12 +2825,12 @@
 			"noActions": "Ingen administrative handlinger",
 			"loadError": "Kunne ikke indlæse oversigten.",
 			"warnings": {
-				"smtpNotConfigured": "E-mail er ikke konfigureret. Angiv SMTP_HOST og SMTP_FROM.",
+				"smtpNotConfigured": "E-mail er ikke konfigureret. Tilføj en mailserver i Indstillinger.",
 				"smtpUnreachable": "E-mail er ikke tilgængelig. Tjek SMTP-indstillingerne.",
 				"redisUnreachable": "Redis er ikke tilgængelig. Tjek forbindelsen.",
 				"storageIncomplete": "Opsætningen af lager er ufuldstændig. Tjek S3-indstillingerne.",
 				"storageUnreachable": "Lageret kræver opmærksomhed. Tjek S3-adgangen.",
-				"registrationWithoutEmail": "Registrering er åben uden e-mail. Konfigurér SMTP, eller angiv DISABLE_REGISTRATION=true.",
+				"registrationWithoutEmail": "Registrering er åben uden e-mail. Konfigurér en mailserver, eller luk registrering i Indstillinger.",
 				"noSecondAdmin": "Kun én administrator har adgang. Tildel en ekstra administrator under Brugeradministration."
 			}
 		},
@@ -2931,6 +2951,36 @@
 				"response": "Ugyldigt svar"
 			},
 			"save": "Gem"
+		},
+		"adminEmail": {
+			"codeSignIn": "Sign in with email codes",
+			"codeSignInDescription": "Sends a code by email. People with a password can still use it.",
+			"codeSignInNeedsTest": "Send a test email first",
+			"confirmAction": "It arrived, turn on",
+			"confirmDescription": "People will be asked for a code from their inbox. Anyone without a password can only sign in while email works.",
+			"confirmTitle": "Did the test email arrive?",
+			"edit": "Edit",
+			"fields": {
+				"from": "Sender address",
+				"host": "Host",
+				"password": "Password",
+				"port": "Port",
+				"security": "Security",
+				"username": "Username"
+			},
+			"loadError": "Couldn't load email settings.",
+			"verificationLock": "Slå kravet om e-mailbekræftelse fra, før du ændrer mailserveren.",
+			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
+			"notTested": "Not tested with these settings",
+			"passwordKept": "Saved. Leave empty to keep it",
+			"remove": "Remove",
+			"removeDescription": "Kaneo stops sending email and deletes the saved password. People who never set a password can't sign in until email works again.",
+			"removeTitle": "Remove the mail server?",
+			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
+			"server": "Mail server",
+			"setUp": "Set up",
+			"tested": "Last accepted {{date}}",
+			"title": "Email"
 		}
 	},
 	"navigation": {
@@ -3488,7 +3538,8 @@
 				"saved": "Gemt",
 				"saving": "Gemmer…",
 				"saveFailed": "Ændringerne kunne ikke gemmes",
-				"retrySave": "Prøv igen"
+				"retrySave": "Prøv igen",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Skjul",
@@ -4056,7 +4107,13 @@
 				"notFoundTitle": "Projektet blev ikke fundet",
 				"notFoundDescription": "Dette projekt findes ikke eller er blevet slettet.",
 				"backToWorkspace": "Tilbage til arbejdsområdet"
-			}
+			},
+			"active": "Aktive",
+			"archived": "Arkiverede",
+			"noArchived": "Ingen arkiverede projekter",
+			"retry": "Prøv igen",
+			"restore": "Gendan projekt",
+			"restored": "Projekt gendannet"
 		},
 		"search": {
 			"pageTitle": "Søg",

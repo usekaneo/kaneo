@@ -1,7 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { createApp } from "../../apps/api/src/index";
+import { resetTestDatabase } from "./helpers/database";
 
 describe("API integration: config", () => {
+  beforeAll(resetTestDatabase);
   afterEach(() => vi.unstubAllEnvs());
 
   it("returns cloud mode when enabled", async () => {
@@ -27,7 +29,7 @@ describe("API integration: config", () => {
       hasImageUploads: false,
       disableRegistration: false,
       disablePasswordRegistration: false,
-      disableEmailOtpSignIn: false,
+      disableEmailOtpSignIn: true,
       disableLoginForm: false,
       customOAuthName: null,
       customOAuthAutoLogin: false,

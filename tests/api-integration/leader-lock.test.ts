@@ -198,6 +198,9 @@ describe("job lease timestamps outside UTC", () => {
 
   it("stores and renews expiry using the database clock", async () => {
     vi.stubEnv("TZ", "America/New_York");
+    expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(
+      "America/New_York",
+    );
     await clearLease();
     const scheduledAt = new Date("2026-01-02T00:00:00Z");
     const secondsLeft = async () => {

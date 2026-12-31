@@ -21,6 +21,7 @@ import setCustomFieldValue from "@/fetchers/custom-field/set-custom-field-value"
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
 import useSetCustomFieldValue from "./mutations/custom-field/use-set-custom-field-value";
+import { createProjectReads } from "./project-reads";
 import { useTaskFiltersWithLabelsSupport } from "./use-task-filters-with-labels-support";
 
 vi.mock("@/fetchers/custom-field/get-custom-field-filter-values");
@@ -413,6 +414,65 @@ it("restores old combination filters as individual choices without parsing liter
   expect(saved.customFields).toEqual({
     size: ["A", "C", '["literal"]'],
     note: ['["A","B"]'],
+  });
+});
+
+it("waits for the last filter values in a burst before migrating a saved literal", async () => {
+  const { client, wrapper } = setup();
+  const projectId = task.projectId;
+  const workspaceId = "workspace";
+  const storageKey = `kaneo:board-filters:${projectId}`;
+  const literal = '["A"]';
+  window.localStorage.setItem(
+    storageKey,
+    JSON.stringify({ customFields: { size: [literal] } }),
+  );
+  const key = ["custom-field-filter-values", projectId];
+  const field = {
+    fieldId: "size",
+    fieldName: "Size",
+    fieldType: "multiselect",
+  };
+  client.setQueryData(["labels", workspaceId], []);
+  client.setQueryData(["active-workspace-users", workspaceId], { members: [] });
+  client.setQueryData(["custom-field-values", projectId], []);
+  client.setQueryData(
+    ["custom-fields", projectId],
+    [
+      {
+        id: "size",
+        name: "Size",
+        type: "multiselect",
+        options: ["A", literal],
+      },
+    ],
+  );
+  client.setQueryData(key, [{ ...field, values: [literal] }]);
+  await client.invalidateQueries({ queryKey: key });
+  vi.mocked(getCustomFieldFilterValues)
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockResolvedValue([{ ...field, values: [JSON.stringify([literal])] }]);
+  const { result } = renderHook(
+    () =>
+      useProjectTaskView({
+        project: null,
+        projectId,
+        workspaceId,
+        scope: "board",
+      }),
+    { wrapper },
+  );
+  const reads = createProjectReads(client, projectId);
+  act(() => {
+    reads.fields();
+    reads.fields();
+  });
+  await waitFor(() =>
+    expect(result.current.filters.filters.multiselectVersion).toBe(2),
+  );
+  expect(JSON.parse(window.localStorage.getItem(storageKey)!)).toMatchObject({
+    customFields: { size: [literal] },
   });
 });
 

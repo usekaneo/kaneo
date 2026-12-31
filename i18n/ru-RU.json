@@ -218,7 +218,9 @@
 				"opening": "Открываем {{provider}}…",
 				"stuck": "Ничего не происходит?",
 				"continue": "Перейти в {{provider}}"
-			}
+			},
+			"useCode": "Email me a code instead",
+			"usePassword": "Use a password instead"
 		},
 		"providers": {
 			"google": "Google",
@@ -950,7 +952,15 @@
 			"moveDialogTitle": "Переместить в другую рабочую область?",
 			"moveTargetLabel": "Рабочая область",
 			"moving": "Перемещение...",
-			"tasksTitle": "Задачи"
+			"tasksTitle": "Задачи",
+			"archiveModalConfirm": "Архивировать проект",
+			"archiveModalDescription": "“{{name}}” — Он исчезнет из списка проектов. Позже его можно будет восстановить.",
+			"archiveModalTitle": "Архивировать проект?",
+			"archiveProject": "Архивировать проект",
+			"archiveProjectDescription": "“{{name}}” — Он исчезнет из списка проектов. Позже его можно будет восстановить.",
+			"archiving": "Архивация…",
+			"toastArchived": "Проект архивирован",
+			"toastArchiveError": "Не удалось архивировать проект"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Интеграции",
@@ -1219,6 +1229,8 @@
 			"threadIdPlaceholder": "Для тем форума",
 			"chatLabelLabel": "Название чата",
 			"chatLabelPlaceholder": "Обновления разработки",
+			"disableLinkPreviewLabel": "Скрыть предпросмотр ссылки",
+			"disableLinkPreviewHint": "Уведомления Telegram не будут показывать предпросмотр страницы Kaneo.",
 			"connect": "Подключить Telegram",
 			"botTokenSavedPlaceholder": "Сохранено. Вставьте новый токен, чтобы заменить его.",
 			"loadError": "Не удалось загрузить настройки Telegram."
@@ -1552,7 +1564,12 @@
 			"rowActions": "Действия для {{name}}",
 			"sectionDescription": "Переименование метки или смена её цвета обновляет все задачи, где она используется.",
 			"sectionTitle": "Метки рабочей области",
-			"subtitleWithWorkspace": "Метки общие для всех проектов в {{workspaceName}}."
+			"subtitleWithWorkspace": "Метки общие для всех проектов в {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"mattermostIntegration": {
 			"connect": "Подключить Mattermost",
@@ -1738,7 +1755,7 @@
 				"createdForSso": "Пользователь создан для единого входа.",
 				"createdLinkFailed": "Пользователь создан. Не удалось отправить письмо со ссылкой для установки пароля. Повторите действие «Отправить ссылку для сброса пароля».",
 				"createdLinkSent": "Пользователь создан. Ссылка для установки пароля отправлена на {{email}}.",
-				"createdNoSmtp": "Пользователь создан. Задайте SMTP_HOST, чтобы отправить ссылку для установки пароля.",
+				"createdNoSmtp": "Пользователь создан. Настройте почту, чтобы отправить ссылку для установки пароля.",
 				"createError": "Не удалось создать пользователя",
 				"emailError": "Не удалось отправить письмо",
 				"emailVerified": "Адрес электронной почты отмечен как подтверждённый",
@@ -1752,7 +1769,7 @@
 				"submit": "Создать пользователя",
 				"title": "Создать пользователя",
 				"nameRequired": "Введите имя",
-				"hintNoEmail": "Задайте SMTP_HOST, чтобы отправлять ссылки для установки пароля."
+				"hintNoEmail": "Настройте почту, чтобы отправлять ссылки для установки пароля."
 			},
 			"details": {
 				"emailStatus": "Адрес электронной почты",
@@ -2673,7 +2690,10 @@
 				"webhookCreated": "Вебхук создан",
 				"webhookDeleted": "Вебхук удалён",
 				"webhookSecretRotated": "Секрет подписи вебхука заменён",
-				"webhookUpdated": "Вебхук обновлён"
+				"webhookUpdated": "Вебхук обновлён",
+				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
+				"instanceEmailRemoved": "Removed email settings",
+				"instanceEmailUpdated": "Updated email settings"
 			},
 			"categories": {
 				"all": "Все действия",
@@ -2754,7 +2774,7 @@
 			"checkedAt": "Проверено: {{time}}",
 			"email": {
 				"down": "Не удалось подключиться к почтовому серверу ({{code}})",
-				"notConfigured": "Задайте SMTP_HOST и SMTP_FROM, чтобы включить отправку писем.",
+				"notConfigured": "Настройте почтовый сервер в настройках, чтобы включить отправку писем.",
 				"ok": "Подключение к почтовому серверу установлено",
 				"send": "Отправить тестовое письмо",
 				"sending": "Отправляем…",
@@ -2869,8 +2889,8 @@
 			"warnings": {
 				"noSecondAdmin": "Доступ есть только у одного администратора. Назначьте второго администратора в разделе управления пользователями.",
 				"redisUnreachable": "Redis недоступен. Проверьте подключение.",
-				"registrationWithoutEmail": "Открытая регистрация работает без отправки писем. Настройте SMTP или задайте DISABLE_REGISTRATION=true.",
-				"smtpNotConfigured": "Электронная почта не настроена. Задайте SMTP_HOST и SMTP_FROM.",
+				"registrationWithoutEmail": "Открытая регистрация работает без отправки писем. Настройте почтовый сервер или закройте регистрацию в настройках.",
+				"smtpNotConfigured": "Электронная почта не настроена. Добавьте почтовый сервер в настройках.",
 				"smtpUnreachable": "Электронная почта недоступна. Проверьте настройки SMTP.",
 				"storageIncomplete": "Хранилище настроено не полностью. Проверьте настройки S3.",
 				"storageUnreachable": "Возникла проблема с хранилищем. Проверьте доступ к S3."
@@ -3037,6 +3057,36 @@
 			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
 			"webhookUrl": "Webhook URL",
 			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
+		"adminEmail": {
+			"codeSignIn": "Sign in with email codes",
+			"codeSignInDescription": "Sends a code by email. People with a password can still use it.",
+			"codeSignInNeedsTest": "Send a test email first",
+			"confirmAction": "It arrived, turn on",
+			"confirmDescription": "People will be asked for a code from their inbox. Anyone without a password can only sign in while email works.",
+			"confirmTitle": "Did the test email arrive?",
+			"edit": "Edit",
+			"fields": {
+				"from": "Sender address",
+				"host": "Host",
+				"password": "Password",
+				"port": "Port",
+				"security": "Security",
+				"username": "Username"
+			},
+			"loadError": "Couldn't load email settings.",
+			"verificationLock": "Перед изменением почтового сервера отключите обязательное подтверждение электронной почты.",
+			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
+			"notTested": "Not tested with these settings",
+			"passwordKept": "Saved. Leave empty to keep it",
+			"remove": "Remove",
+			"removeDescription": "Kaneo stops sending email and deletes the saved password. People who never set a password can't sign in until email works again.",
+			"removeTitle": "Remove the mail server?",
+			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
+			"server": "Mail server",
+			"setUp": "Set up",
+			"tested": "Last accepted {{date}}",
+			"title": "Email"
 		}
 	},
 	"navigation": {
@@ -3617,7 +3667,8 @@
 				"saved": "Сохранено",
 				"saving": "Сохранение…",
 				"saveFailed": "Не удалось сохранить изменения",
-				"retrySave": "Повторить"
+				"retrySave": "Повторить",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Свернуть",
@@ -4254,7 +4305,13 @@
 				"noAccessTitle": "У вас нет доступа к этому проекту",
 				"notFoundDescription": "Этот проект не существует или был удалён.",
 				"notFoundTitle": "Проект не найден"
-			}
+			},
+			"active": "Активные",
+			"archived": "В архиве",
+			"noArchived": "Нет архивных проектов",
+			"retry": "Повторить",
+			"restore": "Восстановить проект",
+			"restored": "Проект восстановлен"
 		},
 		"search": {
 			"pageTitle": "Поиск",

@@ -9,6 +9,7 @@ import {
   evictWorkspaceCache,
 } from "@/lib/evict-workspace-cache";
 import { authClient } from "@/lib/auth-client";
+import { invalidateProjectArchive } from "@/lib/invalidate-project-archive";
 import { invalidateLabels } from "@/lib/invalidate-labels";
 import { reconcileProjectAccess } from "@/lib/reconcile-project-access";
 import { refreshParentIndicators } from "@/lib/refresh-parent-indicators";
@@ -198,6 +199,13 @@ export function useUserWebSocket() {
             ])
               void queryClient.invalidateQueries({ queryKey });
             reconcileProjectAccess(queryClient, workspaceId, () => !disposed);
+          }
+          if (
+            message.type === "WORKSPACE_PROJECTS_CHANGED" &&
+            typeof message.workspaceId === "string" &&
+            message.workspaceId
+          ) {
+            void invalidateProjectArchive(queryClient, message.workspaceId);
           }
           if (
             message.type === "WORKSPACE_LABELS_UPDATED" &&

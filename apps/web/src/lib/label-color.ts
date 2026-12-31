@@ -16,4 +16,11 @@ export function resolveLabelColor(value: string): string {
   return FALLBACK_LABEL_COLOR;
 }
 
+export function toHexLabelColor(value: string): string | null {
+  const digits = value.trim().replace(/^#/, "").toLowerCase();
+  if (/^[\da-f]{6}$/.test(digits)) return `#${digits}`;
+  if (/^[\da-f]{3}$/.test(digits)) return `#${digits.replace(/./g, "$&$&")}`;
+  return null;
+}
+
 export { FALLBACK_LABEL_COLOR };

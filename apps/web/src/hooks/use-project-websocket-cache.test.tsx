@@ -105,6 +105,520 @@ function startBoardLoad() {
   return { load, finish, stop };
 }
 
+const statusChange = { taskId: "a", statusChangeId: "edit-1" };
+const statusRelation = {
+  taskId: "",
+  statusTaskId: statusChange.taskId,
+  statusChangeId: statusChange.statusChangeId,
+};
+
+function observe(queryKey: string[], queryFn: () => Promise<unknown>) {
+  return new QueryObserver(client, {
+    queryKey,
+    queryFn,
+    staleTime: Infinity,
+  }).subscribe(() => {});
+}
+
+it.each([
+  ["TASK_UPDATED", "TASK_RELATION_UPDATED"],
+  ["TASK_RELATION_UPDATED", "TASK_UPDATED"],
+])(
+  "handles interleaved pairs once when the second edit starts with %s",
+  async (firstType, secondType) => {
+    vi.useFakeTimers();
+    const board = client.getQueryData<ProjectWithTasks>(boardKey)!;
+    const [a] = board.columns[0].tasks;
+    const b = { ...a, id: "b" };
+    client.setQueryData(boardKey, {
+      ...board,
+      columns: [{ ...board.columns[0], tasks: [a, b] }, board.columns[1]],
+    });
+    const load = vi.fn(async () => board);
+    const detail = ["task", "a"];
+    const linked = ["task-relations", "parent"];
+    const edge = { sourceTaskId: "parent", targetTaskId: "a" };
+    const moved = { ...a, status: "doing" };
+    const loadTask = vi.fn(async () => moved);
+    const loadLinks = vi.fn(async () => [{ ...edge, targetTask: moved }]);
+    client.setQueryData(detail, a);
+    client.setQueryData(linked, [{ ...edge, targetTask: a }]);
+    const stop = [
+      observe(boardKey, load),
+      observe(detail, loadTask),
+      observe(linked, loadLinks),
+    ];
+    const finishA = deferTask();
+    const finishB = deferTask();
+    connect();
+    const second = { taskId: "b", statusChangeId: "edit-2" };
+    Socket.current.message("TASK_UPDATED", statusChange);
+    Socket.current.message(firstType, second);
+    Socket.current.message("TASK_RELATION_UPDATED", statusChange);
+    Socket.current.message(secondType, second);
+    await vi.advanceTimersByTimeAsync(200);
+    finishB({ ...b, status: "doing" });
+    await vi.advanceTimersByTimeAsync(0);
+    finishA(moved);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(load).not.toHaveBeenCalled();
+    expect(loadTask).toHaveBeenCalledOnce();
+    expect(loadLinks).toHaveBeenCalledOnce();
+    expect(getTask).toHaveBeenCalledTimes(2);
+    // Both positions are zero. The server orders ties by task ID.
+    expect(client.getQueryData(boardKey)).toMatchObject({
+      columns: [{ tasks: [] }, { tasks: [{ id: "a" }, { id: "b" }] }],
+    });
+    for (const unsubscribe of stop) unsubscribe();
+  },
+);
+
+it.each([
+  ["a second edit", true, "none"],
+  ["a disconnect and a missed edit", false, "socket"],
+  ["a Redis recovery during a task read", false, "redis"],
+  ["a Redis recovery during a burst", true, "redis"],
+] as const)(
+  "keeps the board, open task and linked details current after %s",
+  async (_, secondEdit, recovery) => {
+    vi.useFakeTimers();
+    const board = client.getQueryData<ProjectWithTasks>(boardKey)!;
+    const [original] = board.columns[0].tasks;
+    const first = { ...original, status: "doing" };
+    const latest = { ...original, status: "archived" };
+    let current = first;
+    const refreshed = {
+      ...board,
+      columns: [{ ...board.columns[0], tasks: [] }, board.columns[1]],
+      archivedTasks: [latest],
+    };
+    const detail = ["task", "a"];
+    const linked = ["task-relations", "parent"];
+    const links = (targetTask: typeof original) => [
+      { sourceTaskId: "parent", targetTaskId: "a", targetTask },
+    ];
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const load = vi.fn(async () => refreshed);
+    const loadTask = vi
+      .fn(async () => current)
+      .mockReturnValueOnce(pending.then(() => original));
+    const loadLinks = vi
+      .fn(async () => links(current))
+      .mockReturnValueOnce(pending.then(() => links(original)));
+    const stop = [
+      observe(boardKey, load),
+      observe(detail, loadTask),
+      observe(linked, loadLinks),
+    ];
+    const finish = deferTask();
+    connect();
+    Socket.current.message("TASK_UPDATED", statusChange);
+    current = latest;
+    if (secondEdit) {
+      const second = { taskId: "a", statusChangeId: "edit-2" };
+      Socket.current.message("TASK_RELATION_UPDATED", second);
+      Socket.current.message("TASK_UPDATED", second);
+    }
+    if (recovery === "redis")
+      Socket.current.message("PROJECT_UPDATED", { resync: true });
+    if (recovery === "socket") {
+      Socket.current.onclose?.();
+      await vi.advanceTimersByTimeAsync(1000);
+      Socket.current.onopen?.();
+    }
+    await vi.advanceTimersByTimeAsync(200);
+    release();
+    finish(first);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(load).toHaveBeenCalledOnce();
+    expect(client.getQueryData(boardKey)).toEqual(refreshed);
+    expect(client.getQueryData(linked)).toEqual(links(latest));
+    expect(client.getQueryData(detail)).toEqual(latest);
+    for (const unsubscribe of stop) unsubscribe();
+  },
+);
+
+it.each([
+  ["reconnect", false],
+  ["reconnect during first load", true],
+  ["Redis recovery during first load", true],
+  ["fallback polling", false],
+] as const)(
+  "recovers a missed edit in the affected project only on %s",
+  async (mode, firstLoad) => {
+    vi.useFakeTimers();
+    const task = { id: "a", projectId: "p", status: "todo" };
+    const changed = { ...task, status: "doing" };
+    const detail = ["task", "a"];
+    const linked = ["task-relations", "parent"];
+    const other = ["task", "b"];
+    const peer = ["task-relations", "other"];
+    const unrelated = { id: "b", projectId: "other", status: "todo" };
+    const loadTask = vi.fn().mockResolvedValue(changed);
+    const loadLinks = vi.fn().mockResolvedValue([{ targetTask: changed }]);
+    let release: (() => void) | undefined;
+    if (firstLoad) {
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      loadTask.mockReturnValueOnce(pending.then(() => task));
+      loadLinks.mockReturnValueOnce(pending.then(() => [{ targetTask: task }]));
+    } else {
+      client.setQueryData(detail, task);
+      client.setQueryData(linked, [{ targetTask: task }]);
+    }
+    client.setQueryData(other, unrelated);
+    client.setQueryData(peer, [{ sourceTask: unrelated }]);
+    const untouched = vi.fn(async () => []);
+    const stop = [
+      observe(detail, loadTask),
+      observe(linked, loadLinks),
+      observe(other, untouched),
+      observe(peer, untouched),
+    ];
+    connect();
+    if (mode === "Redis recovery during first load") {
+      Socket.current.message("PROJECT_UPDATED", { resync: true });
+    } else {
+      for (const delay of [1000, 2000, 4000, 8000, 16000]) {
+        Socket.current.onclose?.();
+        await vi.advanceTimersByTimeAsync(delay);
+        if (mode !== "fallback polling") break;
+      }
+      if (mode !== "fallback polling") Socket.current.onopen?.();
+      else {
+        Socket.current.onclose?.();
+        await vi.advanceTimersByTimeAsync(30000);
+      }
+    }
+    release?.();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(client.getQueryData(detail)).toEqual(changed);
+    expect(client.getQueryData(linked)).toEqual([{ targetTask: changed }]);
+    expect(untouched).not.toHaveBeenCalled();
+    for (const unsubscribe of stop) unsubscribe();
+  },
+);
+
+it("lets slow task and relation reads finish between fallback polls", async () => {
+  vi.useFakeTimers();
+  const task = { id: "a", projectId: "p", status: "todo" };
+  const detail = ["task", "a"];
+  const linked = ["task-relations", "parent"];
+  client.setQueryData(detail, task);
+  client.setQueryData(linked, [{ targetTask: task }]);
+  const fresh = { ...task, status: "doing" };
+  const slow = () => new Promise((resolve) => setTimeout(resolve, 35_000));
+  const loadTask = vi.fn(() => slow().then(() => fresh));
+  const loadLinks = vi.fn(() => slow().then(() => [{ targetTask: fresh }]));
+  const stop = [observe(detail, loadTask), observe(linked, loadLinks)];
+  connect();
+  for (const delay of [1000, 2000, 4000, 8000, 16000]) {
+    Socket.current.onclose?.();
+    await vi.advanceTimersByTimeAsync(delay);
+  }
+  Socket.current.onclose?.();
+  await vi.advanceTimersByTimeAsync(30_000 + 119_000);
+  expect(client.getQueryData(detail)).toEqual(fresh);
+  expect(client.getQueryData(linked)).toEqual([{ targetTask: fresh }]);
+  expect(loadTask).toHaveBeenCalledTimes(2);
+  expect(loadLinks).toHaveBeenCalledTimes(2);
+  expect(client.isFetching()).toBe(0);
+  for (const unsubscribe of stop) unsubscribe();
+});
+
+it("recovers a quiet board once when Redis reconnects under an open socket", async () => {
+  vi.useFakeTimers();
+  const board = client.getQueryData<ProjectWithTasks>(boardKey)!;
+  const [todo, doing] = board.columns;
+  const task = { ...todo.tasks[0], status: "doing" };
+  const refreshed = {
+    ...board,
+    columns: [
+      { ...todo, tasks: [] },
+      { ...doing, tasks: [task] },
+    ],
+  };
+  const fields = ["custom-field-values", "p"];
+  const detail = ["task", "a"];
+  client.setQueryData(detail, todo.tasks[0]);
+  client.setQueryData(fields, []);
+  client.setQueryData(hierarchy, []);
+  const load = vi.fn(async () => refreshed);
+  const loadTask = vi.fn(async () => task);
+  const loadFields = vi.fn(async () => []);
+  const loadHierarchy = vi.fn(async () => []);
+  const stop = [
+    observe(boardKey, load),
+    observe(detail, loadTask),
+    observe(fields, loadFields),
+    observe(hierarchy, loadHierarchy),
+  ];
+  connect();
+  const socket = Socket.current;
+  socket.message("PROJECT_UPDATED", { resync: true, projectId: "other" });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(load).not.toHaveBeenCalled();
+  socket.message("PROJECT_UPDATED", { resync: true });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(Socket.current).toBe(socket);
+  expect(client.getQueryData(boardKey)).toEqual(refreshed);
+  expect(client.getQueryData(detail)).toEqual(task);
+  for (const read of [load, loadTask, loadFields, loadHierarchy])
+    expect(read).toHaveBeenCalledOnce();
+  for (const unsubscribe of stop) unsubscribe();
+});
+
+it.each([
+  ["marked", statusChange],
+  ["legacy", { taskId: "a" }],
+] as const)(
+  "retains a full invalidation when an unmounted board has a %s task update in flight",
+  async (_, update) => {
+    const load = vi.fn(async () => ({
+      ...client.getQueryData<ProjectWithTasks>(boardKey),
+      name: "Latest",
+    }));
+    const stop = observe(boardKey, load);
+    const finish = deferTask();
+    connect();
+    Socket.current.message("TASK_UPDATED", update);
+    stop();
+    await client.invalidateQueries({ queryKey: boardKey });
+    await act(async () => finish({ id: "a", projectId: "p", status: "doing" }));
+    expect(client.getQueryState(boardKey)?.isInvalidated).toBe(true);
+    const unmount = observe(boardKey, load);
+    await client.getQueryCache().find({ queryKey: boardKey })?.promise;
+    expect(load).toHaveBeenCalledOnce();
+    expect(client.getQueryData(boardKey)).toMatchObject({ name: "Latest" });
+    unmount();
+  },
+);
+
+it.each([
+  ["both messages", ["TASK_UPDATED", "TASK_RELATION_UPDATED"]],
+  ["the reversed pair", ["TASK_RELATION_UPDATED", "TASK_UPDATED"]],
+  ["only the task", ["TASK_UPDATED"]],
+  ["only the relation", ["TASK_RELATION_UPDATED"]],
+] as const)(
+  "patches a status and parent progress once with %s",
+  async (_, types) => {
+    const board = client.getQueryData<ProjectWithTasks>(boardKey)!;
+    const parent = {
+      ...board.columns[0].tasks[0],
+      id: "parent",
+      status: "doing",
+      subtaskCounts: { completed: 0, total: 1 },
+    };
+    client.setQueryData(boardKey, {
+      ...board,
+      columns: [board.columns[0], { ...board.columns[1], tasks: [parent] }],
+    });
+    const load = vi.fn(async () => board);
+    const stop = observe(boardKey, load);
+    const linked = ["task-relations", parent.id];
+    const edge = { sourceTaskId: parent.id, targetTaskId: "a" };
+    client.setQueryData(hierarchy, [edge]);
+    client.setQueryData(linked, [{ ...edge, targetTask: { status: "todo" } }]);
+    const loadLinks = vi.fn(async () => [
+      { ...edge, targetTask: { status: "doing" } },
+    ]);
+    const stopLinks = observe(linked, loadLinks);
+    getTask.mockResolvedValue({
+      ...board.columns[0].tasks[0],
+      status: "doing",
+      parentSubtaskCounts: [{ taskId: parent.id, completed: 1, total: 1 }],
+    });
+    connect();
+    await act(async () => {
+      for (const type of types)
+        Socket.current.message(
+          type,
+          type === "TASK_UPDATED" ? statusChange : statusRelation,
+        );
+    });
+    expect(getTask).toHaveBeenCalledExactlyOnceWith("a", "board");
+    expect(load).not.toHaveBeenCalled();
+    expect(client.getQueryData(boardKey)).toMatchObject({
+      columns: [
+        { tasks: [] },
+        {
+          tasks: [
+            { id: "a", status: "doing" },
+            { id: "parent", subtaskCounts: { completed: 1, total: 1 } },
+          ],
+        },
+      ],
+    });
+    expect(client.getQueryData(linked)).toMatchObject([
+      { targetTask: { status: "doing" } },
+    ]);
+    expect(loadLinks).toHaveBeenCalledOnce();
+    expect(client.getQueryState(hierarchy)?.isInvalidated).toBe(false);
+    stopLinks();
+    stop();
+  },
+);
+
+it.each([{ statusChangeId: "edit" }, { statusTaskId: "a" }])(
+  "keeps a full refresh for an incomplete relation hint %o",
+  (hint) => {
+    connect();
+    Socket.current.message("TASK_RELATION_UPDATED", { taskId: "", ...hint });
+    expect(getTask).not.toHaveBeenCalled();
+    expect(client.getQueryState(boardKey)?.isInvalidated).toBe(true);
+  },
+);
+
+it("reconciles once after a status change during pagination", async () => {
+  const { load, finish, stop } = startBoardLoad();
+  connect();
+  const board = client.getQueryData<ProjectWithTasks>(boardKey)!;
+  const moved = { ...board.columns[0].tasks[0], status: "doing" };
+  const fresh = {
+    ...board,
+    columns: [
+      { ...board.columns[0], tasks: [] },
+      { ...board.columns[1], tasks: [moved] },
+    ],
+  };
+  load.mockResolvedValueOnce(fresh);
+  Socket.current.message("TASK_UPDATED", statusChange);
+  Socket.current.message("TASK_RELATION_UPDATED", statusRelation);
+  expect(load).toHaveBeenCalledOnce();
+  await act(async () => finish());
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(getTask).not.toHaveBeenCalled();
+  expect(client.getQueryData(boardKey)).toEqual(fresh);
+  stop();
+});
+
+it.each(["before", "after"])(
+  "keeps a legacy refresh queued %s a marked status during pagination",
+  async (order) => {
+    const peer = ["task-relations", "unrelated"];
+    client.setQueryData(peer, []);
+    const { load, finish, stop } = startBoardLoad();
+    connect();
+    const legacy = () =>
+      Socket.current.message("TASK_RELATION_UPDATED", { taskId: "" });
+    if (order === "before") legacy();
+    Socket.current.message("TASK_RELATION_UPDATED", statusRelation);
+    if (order === "after") legacy();
+    expect(load).toHaveBeenCalledOnce();
+    await act(async () => finish());
+    expect(client.getQueryState(peer)?.isInvalidated).toBe(true);
+    expect(load.mock.calls.length).toBeGreaterThan(1);
+    expect(getTask).not.toHaveBeenCalled();
+    stop();
+  },
+);
+
+it("keeps newer sibling progress and a pending refresh when the older child has another parent", async () => {
+  const board = client.getQueryData<ProjectWithTasks>(boardKey)!;
+  const [a] = board.columns[0].tasks;
+  const b = { ...a, id: "b" };
+  const parents = ["shared", "other"].map((id) => ({ ...a, id }));
+  client.setQueryData(boardKey, {
+    ...board,
+    columns: [
+      { ...board.columns[0], tasks: [a, b, ...parents] },
+      board.columns[1],
+    ],
+  });
+  const finish = deferTask();
+  getTask.mockResolvedValueOnce({
+    ...b,
+    status: "doing",
+    parentSubtaskCounts: [{ taskId: "shared", completed: 2, total: 2 }],
+  });
+  connect();
+  Socket.current.message("TASK_UPDATED", statusChange);
+  await act(async () =>
+    Socket.current.message("TASK_RELATION_UPDATED", {
+      taskId: "b",
+      statusChangeId: "edit-2",
+    }),
+  );
+  await act(async () =>
+    finish({
+      ...a,
+      status: "doing",
+      parentSubtaskCounts: [
+        { taskId: "shared", completed: 1, total: 2 },
+        { taskId: "other", completed: 1, total: 1 },
+      ],
+    }),
+  );
+  expect(client.getQueryData(boardKey)).toMatchObject({
+    columns: [
+      {
+        tasks: [
+          { id: "shared", subtaskCounts: { completed: 2, total: 2 } },
+          { id: "other", subtaskCounts: { completed: 1, total: 1 } },
+        ],
+      },
+      { tasks: [{ id: "a" }, { id: "b" }] },
+    ],
+  });
+  expect(client.getQueryState(boardKey)?.isInvalidated).toBe(true);
+});
+
+it("keeps an inactive board stale after a full refresh and a status edit", async () => {
+  connect();
+  Socket.current.message("TASK_RELATION_UPDATED", {});
+  await act(async () => Socket.current.message("TASK_UPDATED", statusChange));
+  expect(getTask).not.toHaveBeenCalled();
+  expect(client.getQueryState(boardKey)?.isInvalidated).toBe(true);
+});
+
+it("ignores a status change for a different project", () => {
+  connect();
+  for (const type of ["TASK_UPDATED", "TASK_RELATION_UPDATED"])
+    Socket.current.message(type, { ...statusChange, projectId: "other" });
+  expect(getTask).not.toHaveBeenCalled();
+  expect(client.getQueryState(boardKey)?.isInvalidated).toBe(false);
+});
+
+it.each([
+  ["the status read fails", null],
+  ["the task changed projects", { id: "a", projectId: "other" }],
+  [
+    "a subtask lacks parent progress",
+    { id: "a", projectId: "p", status: "doing", isSubtask: true },
+  ],
+] as const)("falls back to the full board if %s", async (_, task) => {
+  if (task) getTask.mockResolvedValue(task);
+  else getTask.mockRejectedValue(new Error("Forbidden"));
+  const before = client.getQueryData(boardKey);
+  connect();
+  await act(async () => {
+    Socket.current.message("TASK_UPDATED", statusChange);
+    Socket.current.message("TASK_RELATION_UPDATED", statusChange);
+  });
+  expect(client.getQueryState(boardKey)?.isInvalidated).toBe(true);
+  expect(client.getQueryData(boardKey)).toBe(before);
+});
+
+it("reconciles parent progress if a reorder supersedes a status read", async () => {
+  vi.useFakeTimers();
+  const finish = deferTask();
+  connect();
+  Socket.current.message("TASK_UPDATED", statusChange);
+  Socket.current.message("TASKS_REORDERED", {
+    tasks: [{ id: "a", position: 4, status: "doing" }],
+  });
+  finish({ id: "a", projectId: "p", status: "doing", position: 0 });
+  await vi.advanceTimersByTimeAsync(200);
+  expect(client.getQueryData(boardKey)).toMatchObject({
+    columns: [{ tasks: [] }, { tasks: [{ id: "a", position: 4 }] }],
+  });
+  expect(client.getQueryState(boardKey)?.isInvalidated).toBe(true);
+});
+
 it("refreshes only child indicators without reloading the board", async () => {
   client.setQueryData(boardKey, {
     id: "p",
@@ -276,19 +790,23 @@ it("coalesces duplicate edits until pagination finishes without restarting it", 
   stop();
 });
 
-it("reconciles the board and hierarchy once after a handshake during pagination", async () => {
-  client.setQueryData(hierarchy, []);
-  const { load, finish, stop } = startBoardLoad();
-  connect();
-  Socket.current.onopen?.();
-  await Promise.resolve();
-  expect(load).toHaveBeenCalledOnce();
-  expect(client.getQueryState(hierarchy)?.isInvalidated).toBe(false);
-  await act(async () => finish());
-  expect(load).toHaveBeenCalledTimes(2);
-  expect(client.getQueryState(hierarchy)?.isInvalidated).toBe(true);
-  stop();
-});
+it.each(["handshake", "Redis recovery"])(
+  "reconciles the board and hierarchy once after %s during pagination",
+  async (mode) => {
+    client.setQueryData(hierarchy, []);
+    const { load, finish, stop } = startBoardLoad();
+    connect();
+    if (mode === "handshake") Socket.current.onopen?.();
+    else Socket.current.message("PROJECT_UPDATED", { resync: true });
+    await Promise.resolve();
+    expect(load).toHaveBeenCalledOnce();
+    expect(client.getQueryState(hierarchy)?.isInvalidated).toBe(false);
+    await act(async () => finish());
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(client.getQueryState(hierarchy)?.isInvalidated).toBe(true);
+    stop();
+  },
+);
 
 it("preserves separate effects across pagination and a disconnect before replay", async () => {
   vi.useFakeTimers();
@@ -698,12 +1216,13 @@ it("refreshes a cross-project child without exposing its parent ID", async () =>
   expect(client.getQueryState(hierarchy)?.isInvalidated).toBe(true);
 });
 
-it("keeps the edge list current for a status-only relation update", () => {
+it("reloads the board but not the edge list for an unmarked relation refresh", () => {
   const linked = ["task-relations", "a"];
   client.setQueryData(linked, []);
   client.setQueryData(hierarchy, []);
   connect();
   Socket.current.message("TASK_RELATION_UPDATED", {});
+  expect(client.getQueryState(boardKey)?.isInvalidated).toBe(true);
   expect(client.getQueryState(linked)?.isInvalidated).toBe(true);
   expect(client.getQueryState(hierarchy)?.isInvalidated).toBe(false);
 });
@@ -734,4 +1253,15 @@ it("refreshes closed parent relations when a linked task moves away", async () =
   expect(client.getQueryData(boardKey)).toMatchObject({
     columns: [{ tasks: [] }, { tasks: [] }],
   });
+});
+
+it("still removes a task that moved away from an already invalidated board", async () => {
+  await client.invalidateQueries({ queryKey: boardKey });
+  getTask.mockResolvedValue({ id: "a", projectId: "other" });
+  connect();
+  await act(async () => Socket.current.message("TASK_MOVED", { taskId: "a" }));
+  expect(client.getQueryData(boardKey)).toMatchObject({
+    columns: [{ tasks: [] }, { tasks: [] }],
+  });
+  expect(client.getQueryState(boardKey)?.isInvalidated).toBe(true);
 });

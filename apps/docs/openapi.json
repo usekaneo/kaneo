@@ -659,6 +659,10 @@
           "disableEmailOtpSignIn": {
             "type": "boolean"
           },
+          "hasPasswordFallback": {
+            "type": "boolean",
+            "description": "Whether to offer password sign-in next to email codes, so a mail server problem can't lock everyone out."
+          },
           "disableWorkspaceCreation": {
             "type": "boolean"
           },
@@ -742,6 +746,7 @@
           "disableRegistration",
           "disablePasswordRegistration",
           "disableEmailOtpSignIn",
+          "hasPasswordFallback",
           "disableWorkspaceCreation",
           "disabledIntegrations",
           "isDemoMode",
@@ -4327,6 +4332,10 @@
             ],
             "description": "A human-readable name for the chat, shown in the UI."
           },
+          "disableLinkPreview": {
+            "type": "boolean",
+            "description": "When true, Telegram notifications do not show a link preview."
+          },
           "botTokenConfigured": {
             "type": "boolean"
           },
@@ -4358,6 +4367,7 @@
           "chatId",
           "threadId",
           "chatLabel",
+          "disableLinkPreview",
           "botTokenConfigured",
           "maskedBotToken",
           "events",
@@ -7044,6 +7054,10 @@
           "emailDeliveryConfigured": {
             "type": "boolean"
           },
+          "canRequireEmailVerification": {
+            "type": "boolean",
+            "description": "True for environment SMTP or a saved server that accepted a test email from an administrator."
+          },
           "roles": {
             "type": "array",
             "items": {
@@ -7081,8 +7095,77 @@
           "disabledIntegrations",
           "lockedByEnv",
           "emailDeliveryConfigured",
+          "canRequireEmailVerification",
           "roles",
           "integrationProviders"
+        ]
+      },
+      "InstanceEmailSettings": {
+        "type": "object",
+        "properties": {
+          "lockedByEnv": {
+            "type": "boolean",
+            "description": "True when `SMTP_HOST` and `SMTP_FROM` are set. They win over saved settings."
+          },
+          "codeSignInLockedByEnv": {
+            "type": "boolean",
+            "description": "True when `DISABLE_EMAIL_OTP_SIGN_IN` or `DISABLE_LOGIN_FORM` turns email codes off."
+          },
+          "saved": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "host": {
+                "type": "string"
+              },
+              "port": {
+                "type": "number"
+              },
+              "secure": {
+                "type": "boolean"
+              },
+              "username": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "passwordConfigured": {
+                "type": "boolean"
+              },
+              "from": {
+                "type": "string"
+              },
+              "testedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "When the mail server last accepted a test email with these settings."
+              },
+              "codeSignInEnabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "host",
+              "port",
+              "secure",
+              "username",
+              "passwordConfigured",
+              "from",
+              "testedAt",
+              "codeSignInEnabled"
+            ],
+            "description": "Saved settings, or null when none are saved."
+          }
+        },
+        "required": [
+          "lockedByEnv",
+          "codeSignInLockedByEnv",
+          "saved"
         ]
       },
       "InstanceWebhookList": {
@@ -8297,7 +8380,7 @@
           "Assets"
         ],
         "summary": "Download asset",
-        "description": "Download an uploaded asset. Readable without signing in only when it belongs to a public project; image types are served inline, everything else as an attachment.",
+        "description": "Download an uploaded asset. Readable without signing in only when it belongs to a public project; image types are served inline, everything else as an attachment. MP4 and WebM videos keep their content type and accept a single byte range.",
         "security": [],
         "parameters": [
           {
@@ -8312,6 +8395,17 @@
         "responses": {
           "200": {
             "description": "The requested asset binary stream",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "The requested byte range of a video",
             "content": {
               "*/*": {
                 "schema": {
@@ -8336,6 +8430,16 @@
           },
           "404": {
             "description": "Asset not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "The byte range is outside the video",
             "content": {
               "application/json": {
                 "schema": {
@@ -24603,6 +24707,9 @@
                   "chatLabel": {
                     "type": "string"
                   },
+                  "disableLinkPreview": {
+                    "type": "boolean"
+                  },
                   "events": {
                     "type": "object",
                     "properties": {
@@ -24748,6 +24855,9 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "disableLinkPreview": {
+                    "type": "boolean"
                   },
                   "isActive": {
                     "type": "boolean"
@@ -30598,7 +30708,7 @@
                   },
                   "requireEmailVerification": {
                     "type": "boolean",
-                    "description": "New password sign-ups must confirm their email before they can sign in. Requires email delivery."
+                    "description": "New password sign-ups must confirm their email before they can sign in. Requires environment SMTP or a successful test email with the current saved settings."
                   },
                   "defaultRole": {
                     "type": "string",
@@ -30635,7 +30745,7 @@
             }
           },
           "400": {
-            "description": "Invalid value, `admin` as the default role, an unknown role or integration, or email verification without SMTP",
+            "description": "Invalid value, `admin` as the default role, an unknown role or integration, or email verification without environment SMTP or a tested mail server",
             "content": {
               "application/json": {
                 "schema": {
@@ -30666,6 +30776,290 @@
           },
           "409": {
             "description": "An environment variable locks the setting (code SETTING_LOCKED_BY_ENV)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/admin/email": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "getInstanceEmailSettings",
+        "summary": "Get email settings",
+        "description": "Read the saved SMTP settings without the password, and whether environment variables override them. Requires the built-in administrator role, because whoever controls the mail server can read password reset links. API keys are rejected.",
+        "responses": {
+          "200": {
+            "description": "Email settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceEmailSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not an administrator or used an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "updateInstanceEmailSettings",
+        "summary": "Save email settings",
+        "description": "Turn off required email verification before editing. Connect and sign in to the mail server, then replace the saved SMTP settings. Nothing is saved when that fails. Sign-in codes turn off until a test email succeeds and an administrator turns them on again. Requires the built-in administrator role, because whoever controls the mail server can read password reset links. API keys are rejected.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "host": {
+                    "type": "string",
+                    "description": "SMTP host name or IP address."
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "secure": {
+                    "type": "boolean",
+                    "description": "True connects with TLS, usually on port 465. False upgrades with STARTTLS, usually on port 587, and never sends unencrypted."
+                  },
+                  "username": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 320
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024,
+                    "description": "Write-only. Omit it to keep the saved password, which is only allowed while the host, port, and username stay the same."
+                  },
+                  "from": {
+                    "type": "string",
+                    "maxLength": 320
+                  }
+                },
+                "required": [
+                  "host",
+                  "port",
+                  "secure",
+                  "username",
+                  "from"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceEmailSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value, a host that is unknown or not public, a missing password for a new server or username, or a mail server Kaneo can't connect and sign in to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not an administrator or used an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Environment SMTP (SETTING_LOCKED_BY_ENV), missing encryption key (ENCRYPTION_KEY_MISSING), required verification (EMAIL_VERIFICATION_REQUIRED), or a concurrent edit (SMTP_SETTINGS_CHANGED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "deleteInstanceEmailSettings",
+        "summary": "Remove email settings",
+        "description": "Delete the saved SMTP settings and password. Requires the built-in administrator role, because whoever controls the mail server can read password reset links. API keys are rejected.",
+        "responses": {
+          "200": {
+            "description": "Email settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceEmailSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not an administrator or used an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email verification is still required for new sign-ups",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/admin/email/code-sign-in": {
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "updateInstanceEmailCodeSignIn",
+        "summary": "Turn email code sign-in on or off",
+        "description": "Replace the password form with emailed sign-in codes. Needs a successful test email with the saved settings. Requires the built-in administrator role, because whoever controls the mail server can read password reset links. API keys are rejected.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Email settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceEmailSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not an administrator or used an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No successful test email (code SMTP_TEST_REQUIRED), or an environment variable decides this (code SETTING_LOCKED_BY_ENV)",
             "content": {
               "application/json": {
                 "schema": {

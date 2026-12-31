@@ -149,8 +149,12 @@ export default function RichEditorDom({
           const href = linkHref(event.target);
           if (href === null) return false;
           event.preventDefault();
+          // An attachment is an atomic chip with no text caret to position.
+          const attachment =
+            event.target instanceof Element &&
+            event.target.matches("a.kaneo-chip");
           if (
-            (!view.hasFocus() || event.detail === 0) &&
+            (attachment || !view.hasFocus() || event.detail === 0) &&
             isDescriptionLink(href)
           )
             void onOpenLink(href);

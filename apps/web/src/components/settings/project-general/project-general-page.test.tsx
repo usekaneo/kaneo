@@ -38,6 +38,9 @@ const projectB = {
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
+vi.mock("@/hooks/queries/project/use-get-projects", () => ({
+  default: () => ({ data: [projectA, projectB] }),
+}));
 vi.mock("@/hooks/queries/task/use-get-tasks", () => ({
   useGetTasks: (id: string) => ({
     data: [projectA, projectB].find((project) => project.id === id),

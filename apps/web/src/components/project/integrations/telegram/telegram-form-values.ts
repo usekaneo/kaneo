@@ -13,6 +13,7 @@ export const telegramFormSchema = z.object({
   chatId: z.string(),
   threadId: z.string(),
   chatLabel: z.string(),
+  disableLinkPreview: z.boolean(),
   events: chatEventsSchema,
 });
 
@@ -25,6 +26,7 @@ export function toTelegramFormValues(
     chatId: integration?.chatId ?? "",
     threadId: integration?.threadId ? String(integration.threadId) : "",
     chatLabel: integration?.chatLabel ?? "",
+    disableLinkPreview: integration?.disableLinkPreview === true,
     events: toChatEvents(integration?.events),
   };
 }

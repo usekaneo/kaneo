@@ -22,7 +22,7 @@ export const updateInstanceSettingsBody = z
     }),
     requireEmailVerification: z.boolean().optional().openapi({
       description:
-        "New password sign-ups must confirm their email before they can sign in. Requires email delivery.",
+        "New password sign-ups must confirm their email before they can sign in. Requires environment SMTP or a successful test email with the current saved settings.",
     }),
     defaultRole: z.string().min(1).max(64).optional().openapi({
       description:
@@ -64,6 +64,10 @@ export const instanceSettingsSchema = z
         "Settings an environment variable forces. Their values here are the effective ones.",
     }),
     emailDeliveryConfigured: z.boolean(),
+    canRequireEmailVerification: z.boolean().openapi({
+      description:
+        "True for environment SMTP or a saved server that accepted a test email from an administrator.",
+    }),
     roles: z.array(z.string()).openapi({
       description: "Custom instance roles that can be the default role.",
     }),

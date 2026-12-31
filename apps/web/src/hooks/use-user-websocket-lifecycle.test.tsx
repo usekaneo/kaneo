@@ -396,6 +396,48 @@ describe("user WebSocket lifecycle", () => {
     expect(auth.notify).toHaveBeenCalledWith("$sessionSignal");
   });
 
+  it("restarts an in-flight archive list before it can hide newly archived projects", async () => {
+    const queryFn = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockResolvedValue([{ id: "archived" }]);
+    const observer = new QueryObserver(cache, {
+      queryKey: ["projects", "workspace", "including-archived"],
+      queryFn,
+    });
+    const unsubscribe = observer.subscribe(() => {});
+    connect();
+    TestSocket.instances[0].message("WORKSPACE_PROJECTS_CHANGED", {
+      workspaceId: "workspace",
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(queryFn).toHaveBeenCalledTimes(2);
+    expect(observer.getCurrentResult().data).toEqual([{ id: "archived" }]);
+    unsubscribe();
+  });
+
+  it("refreshes the archive and affected boards without evicting project access", () => {
+    const affected = [
+      ["projects", "workspace"],
+      ["projects", "workspace", "including-archived"],
+      ["assigned-tasks", "workspace"],
+      ["workspace-activity", "workspace"],
+      ["workspace-board", "workspace"],
+      ["workspace-board", "other", { scope: "all" }],
+    ];
+    const other = ["workspace-board", "other", { scope: "workspace" }];
+    for (const key of [...affected, other]) cache.setQueryData(key, []);
+    connect();
+    TestSocket.instances[0].message("WORKSPACE_PROJECTS_CHANGED", {
+      workspaceId: "workspace",
+    });
+    for (const key of affected)
+      expect(cache.getQueryState(key)?.isInvalidated).toBe(true);
+    expect(cache.getQueryState(other)?.isInvalidated).toBe(false);
+    expect(getProjects).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it("marks workspace summaries stale without fetching an uncached project list", () => {
     const affected = [
       ["projects", "workspace"],

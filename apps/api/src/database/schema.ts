@@ -258,6 +258,25 @@ export const instanceRoleTable = pgTable("instance_role", {
     .notNull(),
 });
 
+// A single row (id "instance"). SMTP environment variables win over it.
+export const instanceEmailTable = pgTable("instance_email", {
+  id: text("id").primaryKey().default("instance"),
+  host: text("host").notNull(),
+  port: integer("port").notNull(),
+  secure: boolean("secure").notNull(),
+  username: text("username"),
+  passwordEncrypted: text("password_encrypted"),
+  fromAddress: text("from_address").notNull(),
+  // Changes with every save, so a test email only vouches for what it used.
+  revision: text("revision").notNull(),
+  testedAt: timestamp("tested_at", { mode: "date" }),
+  codeSignInEnabled: boolean("code_sign_in_enabled").default(false).notNull(),
+  updatedAt: timestamp("updated_at", { mode: "date" })
+    .default(utcNow)
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
+
 // A single row (id "instance"). Without it, every setting has its default.
 export const instanceSettingsTable = pgTable("instance_settings", {
   id: text("id").primaryKey().default("instance"),
@@ -1466,6 +1485,12 @@ export const externalLinkTable = pgTable(
       .on(table.id)
       .where(
         sql`${table.resourceType} = 'issue' AND ${table.metadata} LIKE '%"deferredIssueEdit":%'`,
+      ),
+    // Match replayDeferredLabelFields exactly. Cleared markers stay in metadata as null.
+    index("external_link_deferred_label_fields_idx")
+      .on(table.id)
+      .where(
+        sql`${table.resourceType} = 'issue' AND ${table.metadata} LIKE '%"syncLabelFieldsDeferred":"%'`,
       ),
   ],
 );
