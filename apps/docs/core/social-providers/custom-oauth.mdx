@@ -149,6 +149,10 @@ Kaneo needs the optional `xms_edov` claim to link Entra ID users to existing acc
 
 4. Save the manifest.
 
+<Warning>
+  `xms_edov` confirms the email domain, not the individual mailbox. Anyone who can change users' email addresses in your tenant can link their identity to the Kaneo account with that address, including an instance administrator's account. Set `CUSTOM_OAUTH_EMAIL_VERIFIED_CLAIM=xms_edov` only if you trust everyone with that permission.
+</Warning>
+
 Guests and users whose email domain is not verified in your tenant can still create an account when registration is open. Kaneo does not link them to an existing account by email.
 
 ## Usage
