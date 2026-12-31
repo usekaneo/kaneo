@@ -33,7 +33,7 @@ async function unarchiveProject(id: string, workspaceId: string) {
     );
     if (keyConflict) {
       throw new HTTPException(409, {
-        message: `This workspace already has a project using the key "${existingProject.slug}" (${keyConflict.name}). Change one of the keys before unarchiving this project.`,
+        message: `This workspace already has a project using the key "${existingProject.slug}". Change one of the keys before unarchiving this project.`,
       });
     }
 
