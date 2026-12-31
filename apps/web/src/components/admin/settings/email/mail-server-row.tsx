@@ -8,9 +8,15 @@ import useAdminEmailMutation from "@/hooks/mutations/admin/use-admin-email-mutat
 import { ConfirmDialog } from "./confirm-dialog";
 import { MailServerDialog } from "./mail-server-dialog";
 
-type MailServerRowProps = { saved: SavedAdminEmail | null };
+type MailServerRowProps = {
+  saved: SavedAdminEmail | null;
+  verificationRequired: boolean;
+};
 
-export function MailServerRow({ saved }: MailServerRowProps) {
+export function MailServerRow({
+  saved,
+  verificationRequired,
+}: MailServerRowProps) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -21,9 +27,14 @@ export function MailServerRow({ saved }: MailServerRowProps) {
       stack
       title={t("settings:adminEmail.server")}
       description={
-        saved
-          ? `${saved.host}:${saved.port} · ${saved.from}`
-          : t("settings:adminEmail.notSetUp")
+        <>
+          {saved
+            ? `${saved.host}:${saved.port} · ${saved.from}`
+            : t("settings:adminEmail.notSetUp")}
+          {verificationRequired ? (
+            <p>{t("settings:adminEmail.verificationLock")}</p>
+          ) : null}
+        </>
       }
     >
       {saved ? (
@@ -31,7 +42,7 @@ export function MailServerRow({ saved }: MailServerRowProps) {
           type="button"
           size="sm"
           variant="ghost"
-          disabled={remove.isPending}
+          disabled={verificationRequired || remove.isPending}
           onClick={() => setRemoving(true)}
         >
           {t("settings:adminEmail.remove")}
@@ -41,7 +52,7 @@ export function MailServerRow({ saved }: MailServerRowProps) {
         type="button"
         size="sm"
         variant="outline"
-        disabled={remove.isPending}
+        disabled={verificationRequired || remove.isPending}
         onClick={() => setEditing(true)}
       >
         {saved ? t("settings:adminEmail.edit") : t("settings:adminEmail.setUp")}

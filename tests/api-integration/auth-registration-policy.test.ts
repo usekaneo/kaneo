@@ -58,7 +58,10 @@ async function invitation(email: string) {
 }
 
 describe("auth registration and bootstrap boundaries", () => {
-  beforeEach(resetTestDatabase);
+  beforeEach(async () => {
+    await resetTestDatabase();
+    vi.spyOn(email, "isSmtpConfigured").mockReturnValue(true);
+  });
   afterEach(() => vi.unstubAllEnvs());
 
   it("rejects anonymous bootstrap and ignores historical anonymous rows", async () => {
@@ -392,7 +395,6 @@ describe("auth registration and bootstrap boundaries", () => {
   describe("cloud email-code registration", () => {
     beforeEach(() => {
       vi.stubEnv("KANEO_CLOUD", "true");
-      vi.spyOn(email, "isSmtpConfigured").mockReturnValue(true);
     });
 
     it("creates a verified account with the submitted name from an email code", async () => {

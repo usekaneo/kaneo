@@ -3,10 +3,7 @@ import { getSavedEmail } from "./get-saved-email";
 
 export type EmailStatus = {
   configured: boolean;
-  /**
-   * False only while saved SMTP settings are in use and an administrator has
-   * not turned on sign-in codes. Environment flags apply on top of this.
-   */
+  /** Whether the active SMTP configuration allows codes before environment overrides. */
   codeSignIn: boolean;
   /**
    * Whether to offer passwords next to codes. An administrator who set up email
@@ -22,7 +19,7 @@ export async function getEmailStatus(): Promise<EmailStatus> {
   const saved = await getSavedEmail();
   return {
     configured: saved !== null,
-    codeSignIn: saved?.codeSignInEnabled ?? true,
+    codeSignIn: saved?.codeSignInEnabled ?? false,
     passwordFallback: saved?.codeSignInEnabled ?? false,
   };
 }

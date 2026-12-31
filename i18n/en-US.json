@@ -2941,6 +2941,7 @@
 			"title": "Email",
 			"loadError": "Couldn't load email settings.",
 			"server": "Mail server",
+			"verificationLock": "Turn off required email verification before changing the mail server.",
 			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
 			"setUp": "Set up",
 			"edit": "Edit",

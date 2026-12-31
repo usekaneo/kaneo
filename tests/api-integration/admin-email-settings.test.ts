@@ -176,6 +176,51 @@ describe("saving", () => {
     });
   });
 
+  it("rejects a stale sender edit when the password changes during verification", async () => {
+    const { admin } = await setUp();
+    const save = (body: object) => admin.api("/email", { method: "PUT", body });
+    expect((await save(settings)).status).toBe(200);
+    vi.spyOn(email, "verifySmtpDelivery").mockImplementationOnce(async () => {
+      const rotation = await save({ ...settings, password: "rotated" });
+      expect(rotation.status).toBe(200);
+      return { status: "ok" };
+    });
+    const stale = await save({ ...withoutPassword, from: "new@example.com" });
+    expect(stale.status).toBe(409);
+    expect((await readErrorBody(stale)).code).toBe("SMTP_SETTINGS_CHANGED");
+    expect(await resolveSavedDelivery()).toMatchObject({
+      from: settings.from,
+      transport: { auth: { pass: "rotated" } },
+    });
+  });
+
+  it("preserves the tested sender if verification becomes required during a save", async () => {
+    const { admin } = await setUp();
+    await admin.api("/email", { method: "PUT", body: settings });
+    await markTested();
+    vi.spyOn(email, "verifySmtpDelivery").mockImplementationOnce(async () => {
+      const response = await admin.api("/settings", {
+        method: "PATCH",
+        body: { requireEmailVerification: true },
+      });
+      expect(response.status).toBe(200);
+      return { status: "ok" };
+    });
+    const edit = await admin.api("/email", {
+      method: "PUT",
+      body: { ...withoutPassword, from: "other@example.com" },
+    });
+    expect(edit.status).toBe(409);
+    expect((await readErrorBody(edit)).code).toBe(
+      "EMAIL_VERIFICATION_REQUIRED",
+    );
+    const [saved] = await db.select().from(schema.instanceEmailTable);
+    expect(saved).toMatchObject({
+      fromAddress: settings.from,
+      testedAt: expect.any(Date),
+    });
+  });
+
   it("keeps the password only for the same server and username", async () => {
     const { admin } = await setUp();
     await admin.api("/email", { method: "PUT", body: settings });
@@ -299,6 +344,33 @@ describe("sign-in", () => {
     expect(redeemed.status).toBe(403);
   });
 
+  it("keeps outstanding codes disabled after the server is removed", async () => {
+    const { app, admin } = await setUp();
+    const send = vi.spyOn(email, "sendOtpEmail");
+    await admin.api("/email", { method: "PUT", body: settings });
+    await markTested();
+    const toggle = (enabled: boolean) =>
+      admin.api("/email/code-sign-in", {
+        method: "PUT",
+        body: { enabled },
+      });
+    expect((await toggle(true)).status).toBe(200);
+    expect((await requestCode(app, admin.email)).status).toBe(200);
+    await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+    const { otp } = send.mock.calls[0]![2] as { otp: string };
+    const redeem = () =>
+      authPost(app, "/sign-in/email-otp", { email: admin.email, otp });
+    expect((await toggle(false)).status).toBe(200);
+    expect((await redeem()).status).toBe(403);
+    expect((await admin.api("/email", { method: "DELETE" })).status).toBe(200);
+    expect((await redeem()).status).toBe(403);
+    expect((await publicConfig(app)).disableEmailOtpSignIn).toBe(true);
+    expect(
+      (await authPost(app, "/sign-in/magic-link", { email: admin.email }))
+        .status,
+    ).toBe(403);
+  });
+
   it("lets other roles send a test without vouching for the settings", async () => {
     const { app, admin } = await setUp();
     await admin.api("/email", { method: "PUT", body: settings });
@@ -400,8 +472,19 @@ describe("removing", () => {
         body: { requireEmailVerification },
       });
     // An untested server could leave new sign-ups waiting forever.
+    const readSettings = async () => (await admin.api("/settings")).json();
+    expect(await readSettings()).toMatchObject({
+      emailDeliveryConfigured: true,
+      canRequireEmailVerification: false,
+    });
     expect((await requireVerification(true)).status).toBe(400);
-    await markTested();
+    vi.spyOn(email, "sendTestEmail").mockResolvedValue({ success: true });
+    expect(
+      (await admin.api("/system/test-email", { method: "POST" })).status,
+    ).toBe(200);
+    expect(await readSettings()).toMatchObject({
+      canRequireEmailVerification: true,
+    });
     expect((await requireVerification(true)).status).toBe(200);
     expect((await admin.api("/email", { method: "DELETE" })).status).toBe(409);
     await requireVerification(false);

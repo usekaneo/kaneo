@@ -2954,6 +2954,7 @@
 				"username": "Username"
 			},
 			"loadError": "Couldn't load email settings.",
+			"verificationLock": "Deaktiviere die Pflicht zur E-Mail-Bestätigung, bevor du den Mailserver änderst.",
 			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
 			"notTested": "Not tested with these settings",
 			"passwordKept": "Saved. Leave empty to keep it",

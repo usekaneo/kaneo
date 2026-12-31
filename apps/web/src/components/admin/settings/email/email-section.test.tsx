@@ -41,9 +41,9 @@ const settings: AdminEmailSettings = {
     codeSignInEnabled: false,
   },
 };
-const show = (data: AdminEmailSettings) => {
+const show = (data: AdminEmailSettings, verificationRequired = false) => {
   state.query.mockReturnValue({ data, isLoading: false, isError: false });
-  render(<EmailSection />);
+  render(<EmailSection verificationRequired={verificationRequired} />);
 };
 
 beforeEach(() => {
@@ -82,4 +82,20 @@ it("keeps sign-in codes off until a test, then asks before turning on", () => {
     screen.getByRole("button", { name: "settings:adminEmail.confirmAction" }),
   );
   expect(state.mutate).toHaveBeenCalledWith(true);
+});
+
+it("locks changes to the server while email verification is required", () => {
+  show(settings, true);
+  expect(
+    screen.getByText("settings:adminEmail.verificationLock"),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "settings:adminEmail.edit" }),
+  ).toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: "settings:adminEmail.remove" }),
+  ).toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: "settings:adminSystem.email.send" }),
+  ).toBeEnabled();
 });

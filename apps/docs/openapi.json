@@ -7049,6 +7049,10 @@
           "emailDeliveryConfigured": {
             "type": "boolean"
           },
+          "canRequireEmailVerification": {
+            "type": "boolean",
+            "description": "True for environment SMTP or a saved server that accepted a test email from an administrator."
+          },
           "roles": {
             "type": "array",
             "items": {
@@ -7086,6 +7090,7 @@
           "disabledIntegrations",
           "lockedByEnv",
           "emailDeliveryConfigured",
+          "canRequireEmailVerification",
           "roles",
           "integrationProviders"
         ]
@@ -30671,7 +30676,7 @@
                   },
                   "requireEmailVerification": {
                     "type": "boolean",
-                    "description": "New password sign-ups must confirm their email before they can sign in. Requires email delivery."
+                    "description": "New password sign-ups must confirm their email before they can sign in. Requires environment SMTP or a successful test email with the current saved settings."
                   },
                   "defaultRole": {
                     "type": "string",
@@ -30708,7 +30713,7 @@
             }
           },
           "400": {
-            "description": "Invalid value, `admin` as the default role, an unknown role or integration, or email verification without SMTP",
+            "description": "Invalid value, `admin` as the default role, an unknown role or integration, or email verification without environment SMTP or a tested mail server",
             "content": {
               "application/json": {
                 "schema": {
@@ -30803,7 +30808,7 @@
         ],
         "operationId": "updateInstanceEmailSettings",
         "summary": "Save email settings",
-        "description": "Connect and sign in to the mail server, then replace the saved SMTP settings. Nothing is saved when that fails. Sign-in codes turn off until a test email succeeds and an administrator turns them on again. Requires the built-in administrator role, because whoever controls the mail server can read password reset links. API keys are rejected.",
+        "description": "Turn off required email verification before editing. Connect and sign in to the mail server, then replace the saved SMTP settings. Nothing is saved when that fails. Sign-in codes turn off until a test email succeeds and an administrator turns them on again. Requires the built-in administrator role, because whoever controls the mail server can read password reset links. API keys are rejected.",
         "requestBody": {
           "required": true,
           "content": {
@@ -30896,7 +30901,7 @@
             }
           },
           "409": {
-            "description": "Environment variables set SMTP (code SETTING_LOCKED_BY_ENV), or NOTIFICATION_SECRET_ENCRYPTION_KEY is not set (code ENCRYPTION_KEY_MISSING)",
+            "description": "Environment SMTP (SETTING_LOCKED_BY_ENV), missing encryption key (ENCRYPTION_KEY_MISSING), required verification (EMAIL_VERIFICATION_REQUIRED), or a concurrent edit (SMTP_SETTINGS_CHANGED)",
             "content": {
               "application/json": {
                 "schema": {

@@ -12008,6 +12008,9 @@
 						"server": {
 							"type": "string"
 						},
+						"verificationLock": {
+							"type": "string"
+						},
 						"notSetUp": {
 							"type": "string"
 						},
@@ -12093,6 +12096,7 @@
 						"title",
 						"loadError",
 						"server",
+						"verificationLock",
 						"notSetUp",
 						"setUp",
 						"edit",

@@ -39,7 +39,11 @@ function InstanceSettingsPanel() {
         <>
           <GeneralSection {...sectionProps} />
           <RegistrationSection {...sectionProps} />
-          <EmailSection />
+          <EmailSection
+            verificationRequired={
+              sectionProps.settings.requireEmailVerification
+            }
+          />
           <WorkspacesSection {...sectionProps} />
           <IntegrationsSection {...sectionProps} />
         </>

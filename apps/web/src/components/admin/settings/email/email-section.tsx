@@ -11,13 +11,15 @@ import { CodeSignInRow } from "./code-sign-in-row";
 import { MailServerRow } from "./mail-server-row";
 import { TestEmailRow } from "./test-email-row";
 
+type EmailSectionProps = { verificationRequired: boolean };
+
 /** Administrators only: a mail server can read password reset links. */
-export function EmailSection() {
+export function EmailSection(props: EmailSectionProps) {
   const { user } = useAuth();
-  return hasInstanceAdminRole(user?.role) ? <EmailSettings /> : null;
+  return hasInstanceAdminRole(user?.role) ? <EmailSettings {...props} /> : null;
 }
 
-function EmailSettings() {
+function EmailSettings({ verificationRequired }: EmailSectionProps) {
   const { t } = useTranslation();
   const { data, isLoading, isError, refetch } = useAdminEmailSettings();
 
@@ -42,7 +44,10 @@ function EmailSettings() {
         ) : null}
         {data && !data.lockedByEnv ? (
           <>
-            <MailServerRow saved={data.saved} />
+            <MailServerRow
+              saved={data.saved}
+              verificationRequired={verificationRequired}
+            />
             {data.saved ? (
               <>
                 <TestEmailRow testedAt={data.saved.testedAt} />

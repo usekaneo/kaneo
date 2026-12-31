@@ -2954,6 +2954,7 @@
 				"username": "Username"
 			},
 			"loadError": "Couldn't load email settings.",
+			"verificationLock": "更改邮件服务器前，请先关闭强制邮箱验证。",
 			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
 			"notTested": "Not tested with these settings",
 			"passwordKept": "Saved. Leave empty to keep it",

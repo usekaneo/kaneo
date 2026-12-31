@@ -15,6 +15,7 @@ import { recordAdminAction } from "../audit/record-admin-action";
 import { assertMailServerWorks } from "../email/assert-mail-server-works";
 import { emailLockedError } from "../email/email-locked-error";
 import { encryptSmtpPassword } from "../email/encrypt-smtp-password";
+import { lockEmailSettings } from "../email/lock-email-settings";
 import { readEmailSettings } from "../email/read-email-settings";
 import type { UpdateEmailInput } from "../email/schema";
 
@@ -23,7 +24,7 @@ import type { UpdateEmailInput } from "../email/schema";
  * username must not receive the password saved for another one.
  */
 function keptPassword(input: UpdateEmailInput, current: SavedEmail | null) {
-  if (input.username === null || input.password !== undefined) return null;
+  if (input.username === null) return null;
   if (
     current?.passwordEncrypted &&
     current.host === input.host &&
@@ -53,24 +54,32 @@ async function updateEmailSettings(
       message: "Enter the username for this password.",
     });
   }
-  const newPassword =
-    input.password === undefined ? null : encryptSmtpPassword(input.password);
+  const current = await readSavedEmail();
+  const passwordEncrypted =
+    input.password === undefined
+      ? keptPassword(input, current)
+      : encryptSmtpPassword(input.password);
   await assertMailServerWorks({
     ...input,
-    password:
-      input.password ??
-      decryptSecret(keptPassword(input, await readSavedEmail())) ??
-      null,
+    password: input.password ?? decryptSecret(passwordEncrypted) ?? null,
   });
 
   await db.transaction(async (tx) => {
-    const current = await readSavedEmail(tx);
+    // Check the revision under the same lock as other saves and deletions.
+    // The network check above must never hold that lock.
+    await lockEmailSettings(tx);
+    if ((await readSavedEmail(tx))?.revision !== current?.revision) {
+      throw new ApiError(409, {
+        code: "SMTP_SETTINGS_CHANGED",
+        message: "The mail server changed. Reload settings and try again.",
+      });
+    }
     const values = {
       host: input.host,
       port: input.port,
       secure: input.secure,
       username: input.username,
-      passwordEncrypted: newPassword ?? keptPassword(input, current),
+      passwordEncrypted,
       fromAddress: input.from,
       revision: randomUUID(),
       testedAt: null,

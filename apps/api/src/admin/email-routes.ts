@@ -46,7 +46,7 @@ const updateRoute = createRoute({
   operationId: "updateInstanceEmailSettings",
   path: "/",
   summary: "Save email settings",
-  description: `Connect and sign in to the mail server, then replace the saved SMTP settings. Nothing is saved when that fails. Sign-in codes turn off until a test email succeeds and an administrator turns them on again. ${access}`,
+  description: `Turn off required email verification before editing. Connect and sign in to the mail server, then replace the saved SMTP settings. Nothing is saved when that fails. Sign-in codes turn off until a test email succeeds and an administrator turns them on again. ${access}`,
   request: {
     body: {
       required: true,
@@ -60,7 +60,7 @@ const updateRoute = createRoute({
     ),
     403: forbidden,
     409: errorResponse(
-      "Environment variables set SMTP (code SETTING_LOCKED_BY_ENV), or NOTIFICATION_SECRET_ENCRYPTION_KEY is not set (code ENCRYPTION_KEY_MISSING)",
+      "Environment SMTP (SETTING_LOCKED_BY_ENV), missing encryption key (ENCRYPTION_KEY_MISSING), required verification (EMAIL_VERIFICATION_REQUIRED), or a concurrent edit (SMTP_SETTINGS_CHANGED)",
     ),
   },
 });

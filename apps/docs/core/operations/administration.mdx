@@ -159,6 +159,8 @@ Administrators can connect a mail server under **Email** on the same page, or wi
 2. Select **Send test email** and check that it arrives.
 3. Optionally turn on **Sign in with email codes**. Kaneo asks you to confirm that the test arrived. The sign-in page then asks for a code and keeps a **Use a password instead** link, so people with a password can still get in when email fails.
 
+While **Require email verification** is on, you can still send a test email. To edit or remove the server, turn off required verification first. After editing, send a new test email before turning verification back on. Consider closing registration during the change to avoid unverified sign-ups.
+
 Setting up a mail server doesn't change how people sign in. Saving any change turns email codes off until you send another test. People who only ever used email codes have no password: they can choose **Forgot password?** to set one, which needs a working mail server. Keep that in mind before you remove it.
 
 - The password is encrypted with `NOTIFICATION_SECRET_ENCRYPTION_KEY`, which must be set to save one. Kaneo never shows it again. Enter it again after changing the host, port, or username.

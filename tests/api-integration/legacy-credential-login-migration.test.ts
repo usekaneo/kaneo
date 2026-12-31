@@ -244,6 +244,7 @@ describe("legacy credential login migration", () => {
       .where(eq(schema.userTable.id, "dup-upper"));
     expect(untouchedUpper?.email).toBe("Dup@Example.com");
 
+    vi.spyOn(email, "isSmtpConfigured").mockReturnValue(true);
     const otpSpy = vi.spyOn(email, "sendOtpEmail").mockResolvedValue(undefined);
     const otpRes = await createApp().app.request(
       "/api/auth/email-otp/send-verification-otp",

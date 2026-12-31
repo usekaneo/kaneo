@@ -16,14 +16,13 @@ export function isEmailSignInRequest(path: string, type: unknown) {
 }
 
 /**
- * Refuse to send or accept sign-in codes and links while saved SMTP settings
- * are for other email only. Hiding the form is not enough: these endpoints can
- * also create accounts. Reads past the cache so turning codes off is immediate.
+ * Read past the cache so disabling codes or removing SMTP immediately blocks
+ * outstanding sign-in codes and magic links as well as new requests.
  */
 export async function assertEmailSignInAvailable() {
   if (isSmtpConfigured()) return;
   const saved = await readSavedEmail();
-  if (!saved || saved.codeSignInEnabled) return;
+  if (saved?.codeSignInEnabled) return;
   throw new APIError("FORBIDDEN", {
     code: "EMAIL_SIGN_IN_DISABLED",
     message: "Email code sign-in is turned off on this instance.",
