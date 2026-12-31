@@ -3932,14 +3932,14 @@
 			"assigneePlaceholder": "Przypisz do…",
 			"labelPlaceholder": "Dodaj etykietę…",
 			"columnPlaceholder": "Przenieś do kolumny…",
-			"removeLabel": "Remove label",
-			"removeLabelError": "Failed to remove label",
-			"removeLabelSuccess": "Label removed from the selected tasks",
-			"moveToProject": "Move to project",
-			"moveToProjectError": "{{count}} tasks could not be moved",
-			"moveToProjectPending": "Moving tasks...",
-			"moveToProjectStatus": "Status for tasks without a match in that project",
-			"moveToProjectSuccess": "{{count}} tasks moved to the project"
+			"removeLabel": "Usuń etykietę",
+			"removeLabelError": "Nie udało się usunąć etykiety",
+			"removeLabelSuccess": "Usunięto etykietę z wybranych zadań",
+			"moveToProject": "Przenieś do projektu",
+			"moveToProjectError": "Nie udało się przenieść zadań: {{count}}",
+			"moveToProjectPending": "Przenoszenie zadań...",
+			"moveToProjectStatus": "Status zadań bez odpowiednika w tym projekcie",
+			"moveToProjectSuccess": "Przeniesiono zadań do projektu: {{count}}"
 		},
 		"common": {
 			"loadingTask": "Ładowanie zadania...",

@@ -3849,14 +3849,14 @@
 			"assigneePlaceholder": "담당자 지정…",
 			"labelPlaceholder": "라벨 추가…",
 			"columnPlaceholder": "열로 이동…",
-			"removeLabel": "Remove label",
-			"removeLabelError": "Failed to remove label",
-			"removeLabelSuccess": "Label removed from the selected tasks",
-			"moveToProject": "Move to project",
-			"moveToProjectError": "{{count}} tasks could not be moved",
-			"moveToProjectPending": "Moving tasks...",
-			"moveToProjectStatus": "Status for tasks without a match in that project",
-			"moveToProjectSuccess": "{{count}} tasks moved to the project"
+			"removeLabel": "라벨 제거",
+			"removeLabelError": "라벨 제거에 실패했습니다",
+			"removeLabelSuccess": "선택한 작업에서 라벨을 제거했습니다",
+			"moveToProject": "프로젝트로 이동",
+			"moveToProjectError": "작업 {{count}}개를 이동하지 못했습니다",
+			"moveToProjectPending": "작업 이동 중...",
+			"moveToProjectStatus": "해당 프로젝트에 같은 상태가 없는 작업의 상태",
+			"moveToProjectSuccess": "작업 {{count}}개를 프로젝트로 이동했습니다"
 		},
 		"editor": {
 			"table": {

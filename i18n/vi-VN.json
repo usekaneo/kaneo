@@ -3895,14 +3895,14 @@
 			"assigneePlaceholder": "Giao cho…",
 			"labelPlaceholder": "Thêm nhãn…",
 			"columnPlaceholder": "Chuyển sang cột…",
-			"removeLabel": "Remove label",
-			"removeLabelError": "Failed to remove label",
-			"removeLabelSuccess": "Label removed from the selected tasks",
-			"moveToProject": "Move to project",
-			"moveToProjectError": "{{count}} tasks could not be moved",
-			"moveToProjectPending": "Moving tasks...",
-			"moveToProjectStatus": "Status for tasks without a match in that project",
-			"moveToProjectSuccess": "{{count}} tasks moved to the project"
+			"removeLabel": "Gỡ nhãn",
+			"removeLabelError": "Không thể gỡ nhãn",
+			"removeLabelSuccess": "Đã gỡ nhãn khỏi các công việc đã chọn",
+			"moveToProject": "Chuyển sang dự án",
+			"moveToProjectError": "Không thể chuyển {{count}} công việc",
+			"moveToProjectPending": "Đang chuyển công việc...",
+			"moveToProjectStatus": "Trạng thái cho công việc không có trạng thái tương ứng trong dự án đó",
+			"moveToProjectSuccess": "Đã chuyển {{count}} công việc sang dự án"
 		},
 		"editor": {
 			"table": {

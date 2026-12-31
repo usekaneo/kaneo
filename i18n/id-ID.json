@@ -3833,14 +3833,14 @@
 			"assigneePlaceholder": "Tugaskan ke…",
 			"labelPlaceholder": "Tambah label…",
 			"columnPlaceholder": "Pindahkan ke kolom…",
-			"removeLabel": "Remove label",
-			"removeLabelError": "Failed to remove label",
-			"removeLabelSuccess": "Label removed from the selected tasks",
-			"moveToProject": "Move to project",
-			"moveToProjectError": "{{count}} tasks could not be moved",
-			"moveToProjectPending": "Moving tasks...",
-			"moveToProjectStatus": "Status for tasks without a match in that project",
-			"moveToProjectSuccess": "{{count}} tasks moved to the project"
+			"removeLabel": "Hapus Label",
+			"removeLabelError": "Gagal menghapus label",
+			"removeLabelSuccess": "Label dihapus dari tugas yang dipilih",
+			"moveToProject": "Pindahkan ke Proyek",
+			"moveToProjectError": "{{count}} tugas tidak dapat dipindahkan",
+			"moveToProjectPending": "Memindahkan tugas...",
+			"moveToProjectStatus": "Status untuk tugas yang statusnya tidak ada di proyek tersebut",
+			"moveToProjectSuccess": "{{count}} tugas dipindahkan ke proyek"
 		},
 		"editor": {
 			"table": {

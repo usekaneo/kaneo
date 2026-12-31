@@ -3895,14 +3895,14 @@
 			"assigneePlaceholder": "असाइन करें…",
 			"labelPlaceholder": "लेबल जोड़ें…",
 			"columnPlaceholder": "कॉलम में ले जाएँ…",
-			"removeLabel": "Remove label",
-			"removeLabelError": "Failed to remove label",
-			"removeLabelSuccess": "Label removed from the selected tasks",
-			"moveToProject": "Move to project",
-			"moveToProjectError": "{{count}} tasks could not be moved",
-			"moveToProjectPending": "Moving tasks...",
-			"moveToProjectStatus": "Status for tasks without a match in that project",
-			"moveToProjectSuccess": "{{count}} tasks moved to the project"
+			"removeLabel": "लेबल हटाएँ",
+			"removeLabelError": "लेबल हटाने में विफल",
+			"removeLabelSuccess": "चुने गए कार्यों से लेबल हटाया गया",
+			"moveToProject": "प्रोजेक्ट में ले जाएँ",
+			"moveToProjectError": "{{count}} कार्य नहीं ले जाए जा सके",
+			"moveToProjectPending": "कार्य ले जाए जा रहे हैं...",
+			"moveToProjectStatus": "उन कार्यों की स्थिति जिनकी स्थिति उस प्रोजेक्ट में नहीं है",
+			"moveToProjectSuccess": "{{count}} कार्य प्रोजेक्ट में ले जाए गए"
 		},
 		"editor": {
 			"table": {

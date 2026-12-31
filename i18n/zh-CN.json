@@ -3910,14 +3910,14 @@
 			"assigneePlaceholder": "分配给…",
 			"labelPlaceholder": "添加标签…",
 			"columnPlaceholder": "移至列…",
-			"removeLabel": "Remove label",
-			"removeLabelError": "Failed to remove label",
-			"removeLabelSuccess": "Label removed from the selected tasks",
-			"moveToProject": "Move to project",
-			"moveToProjectError": "{{count}} tasks could not be moved",
-			"moveToProjectPending": "Moving tasks...",
-			"moveToProjectStatus": "Status for tasks without a match in that project",
-			"moveToProjectSuccess": "{{count}} tasks moved to the project"
+			"removeLabel": "移除标签",
+			"removeLabelError": "移除标签失败",
+			"removeLabelSuccess": "已从所选任务中移除标签",
+			"moveToProject": "移至项目",
+			"moveToProjectError": "{{count}} 个任务无法移动",
+			"moveToProjectPending": "正在移动任务...",
+			"moveToProjectStatus": "目标项目中没有对应状态的任务使用的状态",
+			"moveToProjectSuccess": "{{count}} 个任务已移至项目"
 		},
 		"editor": {
 			"table": {

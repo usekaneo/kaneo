@@ -3957,14 +3957,14 @@
 			"assigneePlaceholder": "Atribuir a…",
 			"labelPlaceholder": "Adicionar etiqueta…",
 			"columnPlaceholder": "Mover para a coluna…",
-			"removeLabel": "Remove label",
-			"removeLabelError": "Failed to remove label",
-			"removeLabelSuccess": "Label removed from the selected tasks",
-			"moveToProject": "Move to project",
-			"moveToProjectError": "{{count}} tasks could not be moved",
-			"moveToProjectPending": "Moving tasks...",
-			"moveToProjectStatus": "Status for tasks without a match in that project",
-			"moveToProjectSuccess": "{{count}} tasks moved to the project"
+			"removeLabel": "Remover etiqueta",
+			"removeLabelError": "Falha ao remover etiqueta",
+			"removeLabelSuccess": "Etiqueta removida das tarefas selecionadas",
+			"moveToProject": "Mover para um projeto",
+			"moveToProjectError": "Não foi possível mover {{count}} tarefas",
+			"moveToProjectPending": "Movendo tarefas...",
+			"moveToProjectStatus": "Status para tarefas sem um status correspondente nesse projeto",
+			"moveToProjectSuccess": "{{count}} tarefas movidas para o projeto"
 		},
 		"editor": {
 			"table": {

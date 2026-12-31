@@ -3895,14 +3895,14 @@
 			"assigneePlaceholder": "Ata…",
 			"labelPlaceholder": "Etiket ekle…",
 			"columnPlaceholder": "Sütuna taşı…",
-			"removeLabel": "Remove label",
-			"removeLabelError": "Failed to remove label",
-			"removeLabelSuccess": "Label removed from the selected tasks",
-			"moveToProject": "Move to project",
-			"moveToProjectError": "{{count}} tasks could not be moved",
-			"moveToProjectPending": "Moving tasks...",
-			"moveToProjectStatus": "Status for tasks without a match in that project",
-			"moveToProjectSuccess": "{{count}} tasks moved to the project"
+			"removeLabel": "Etiketi Kaldır",
+			"removeLabelError": "Etiket kaldırılamadı",
+			"removeLabelSuccess": "Etiket seçili taleplerden kaldırıldı",
+			"moveToProject": "Projeye Taşı",
+			"moveToProjectError": "{{count}} talep taşınamadı",
+			"moveToProjectPending": "Talepler taşınıyor...",
+			"moveToProjectStatus": "O projede karşılığı olmayan talepler için durum",
+			"moveToProjectSuccess": "{{count}} talep projeye taşındı"
 		},
 		"editor": {
 			"table": {

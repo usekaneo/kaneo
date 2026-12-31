@@ -3884,14 +3884,14 @@
 			"assigneePlaceholder": "Toewijzen aan…",
 			"labelPlaceholder": "Label toevoegen…",
 			"columnPlaceholder": "Naar kolom verplaatsen…",
-			"removeLabel": "Remove label",
-			"removeLabelError": "Failed to remove label",
-			"removeLabelSuccess": "Label removed from the selected tasks",
-			"moveToProject": "Move to project",
-			"moveToProjectError": "{{count}} tasks could not be moved",
-			"moveToProjectPending": "Moving tasks...",
-			"moveToProjectStatus": "Status for tasks without a match in that project",
-			"moveToProjectSuccess": "{{count}} tasks moved to the project"
+			"removeLabel": "Label verwijderen",
+			"removeLabelError": "Verwijderen label mislukt",
+			"removeLabelSuccess": "Label verwijderd van de geselecteerde taken",
+			"moveToProject": "Naar project verplaatsen",
+			"moveToProjectError": "{{count}} taken konden niet worden verplaatst",
+			"moveToProjectPending": "Taken verplaatsen...",
+			"moveToProjectStatus": "Status voor taken zonder overeenkomende status in dat project",
+			"moveToProjectSuccess": "{{count}} taken naar het project verplaatst"
 		},
 		"move": {
 			"title": "Taak verplaatsen",

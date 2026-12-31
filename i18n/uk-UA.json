@@ -4019,14 +4019,14 @@
 			"assigneePlaceholder": "Призначити…",
 			"labelPlaceholder": "Додати мітку…",
 			"columnPlaceholder": "Перемістити в колонку…",
-			"removeLabel": "Remove label",
-			"removeLabelError": "Failed to remove label",
-			"removeLabelSuccess": "Label removed from the selected tasks",
-			"moveToProject": "Move to project",
-			"moveToProjectError": "{{count}} tasks could not be moved",
-			"moveToProjectPending": "Moving tasks...",
-			"moveToProjectStatus": "Status for tasks without a match in that project",
-			"moveToProjectSuccess": "{{count}} tasks moved to the project"
+			"removeLabel": "Видалити мітку",
+			"removeLabelError": "Не вдалося видалити мітку",
+			"removeLabelSuccess": "Мітку видалено з обраних завдань",
+			"moveToProject": "Перемістити до проєкту",
+			"moveToProjectError": "Не вдалося перемістити завдань: {{count}}",
+			"moveToProjectPending": "Переміщення завдань...",
+			"moveToProjectStatus": "Статус для завдань, яким немає відповідника в цьому проєкті",
+			"moveToProjectSuccess": "Переміщено завдань до проєкту: {{count}}"
 		},
 		"editor": {
 			"table": {

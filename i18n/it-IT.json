@@ -3957,14 +3957,14 @@
 			"assigneePlaceholder": "Assegna a…",
 			"labelPlaceholder": "Aggiungi etichetta…",
 			"columnPlaceholder": "Sposta nella colonna…",
-			"removeLabel": "Remove label",
-			"removeLabelError": "Failed to remove label",
-			"removeLabelSuccess": "Label removed from the selected tasks",
-			"moveToProject": "Move to project",
-			"moveToProjectError": "{{count}} tasks could not be moved",
-			"moveToProjectPending": "Moving tasks...",
-			"moveToProjectStatus": "Status for tasks without a match in that project",
-			"moveToProjectSuccess": "{{count}} tasks moved to the project"
+			"removeLabel": "Rimuovi Etichetta",
+			"removeLabelError": "Rimozione etichetta fallita",
+			"removeLabelSuccess": "Etichetta rimossa dalle attività selezionate",
+			"moveToProject": "Sposta in un progetto",
+			"moveToProjectError": "Impossibile spostare {{count}} attività",
+			"moveToProjectPending": "Spostamento delle attività...",
+			"moveToProjectStatus": "Stato per le attività senza uno stato corrispondente in quel progetto",
+			"moveToProjectSuccess": "{{count}} attività spostate nel progetto"
 		},
 		"editor": {
 			"table": {

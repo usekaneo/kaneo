@@ -3909,14 +3909,14 @@
 			"assigneePlaceholder": "Tildel til…",
 			"labelPlaceholder": "Tilføj etiket…",
 			"columnPlaceholder": "Flyt til kolonne…",
-			"removeLabel": "Remove label",
-			"removeLabelError": "Failed to remove label",
-			"removeLabelSuccess": "Label removed from the selected tasks",
-			"moveToProject": "Move to project",
-			"moveToProjectError": "{{count}} tasks could not be moved",
-			"moveToProjectPending": "Moving tasks...",
-			"moveToProjectStatus": "Status for tasks without a match in that project",
-			"moveToProjectSuccess": "{{count}} tasks moved to the project"
+			"removeLabel": "Fjern etiket",
+			"removeLabelError": "Etiketten kunne ikke fjernes",
+			"removeLabelSuccess": "Etiketten er fjernet fra de valgte opgaver",
+			"moveToProject": "Flyt til projekt",
+			"moveToProjectError": "{{count}} opgaver kunne ikke flyttes",
+			"moveToProjectPending": "Flytter opgaver...",
+			"moveToProjectStatus": "Status for opgaver uden en tilsvarende status i projektet",
+			"moveToProjectSuccess": "{{count}} opgaver flyttet til projektet"
 		},
 		"editor": {
 			"table": {

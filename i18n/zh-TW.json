@@ -3849,14 +3849,14 @@
 			"assigneePlaceholder": "指派給…",
 			"labelPlaceholder": "新增標籤…",
 			"columnPlaceholder": "移至欄位…",
-			"removeLabel": "Remove label",
-			"removeLabelError": "Failed to remove label",
-			"removeLabelSuccess": "Label removed from the selected tasks",
-			"moveToProject": "Move to project",
-			"moveToProjectError": "{{count}} tasks could not be moved",
-			"moveToProjectPending": "Moving tasks...",
-			"moveToProjectStatus": "Status for tasks without a match in that project",
-			"moveToProjectSuccess": "{{count}} tasks moved to the project"
+			"removeLabel": "移除標籤",
+			"removeLabelError": "移除標籤失敗",
+			"removeLabelSuccess": "已從所選任務中移除標籤",
+			"moveToProject": "移至專案",
+			"moveToProjectError": "{{count}} 個任務無法移動",
+			"moveToProjectPending": "正在移動任務...",
+			"moveToProjectStatus": "目標專案中沒有對應狀態的任務使用的狀態",
+			"moveToProjectSuccess": "已將 {{count}} 個任務移至專案"
 		},
 		"editor": {
 			"table": {

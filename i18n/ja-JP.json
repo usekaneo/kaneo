@@ -3844,14 +3844,14 @@
 			"assigneePlaceholder": "担当者を割り当て…",
 			"labelPlaceholder": "ラベルを追加…",
 			"columnPlaceholder": "列に移動…",
-			"removeLabel": "Remove label",
-			"removeLabelError": "Failed to remove label",
-			"removeLabelSuccess": "Label removed from the selected tasks",
-			"moveToProject": "Move to project",
-			"moveToProjectError": "{{count}} tasks could not be moved",
-			"moveToProjectPending": "Moving tasks...",
-			"moveToProjectStatus": "Status for tasks without a match in that project",
-			"moveToProjectSuccess": "{{count}} tasks moved to the project"
+			"removeLabel": "ラベルを削除",
+			"removeLabelError": "ラベルの削除に失敗しました",
+			"removeLabelSuccess": "選択したタスクからラベルを削除しました",
+			"moveToProject": "プロジェクトに移動",
+			"moveToProjectError": "{{count}} 件のタスクを移動できませんでした",
+			"moveToProjectPending": "タスクを移動中...",
+			"moveToProjectStatus": "移動先に同じステータスがないタスクのステータス",
+			"moveToProjectSuccess": "{{count}} 件のタスクをプロジェクトに移動しました"
 		},
 		"editor": {
 			"table": {

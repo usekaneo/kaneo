@@ -3906,14 +3906,14 @@
 			"assigneePlaceholder": "Təyin et…",
 			"labelPlaceholder": "Etiket əlavə et…",
 			"columnPlaceholder": "Sütuna köçür…",
-			"removeLabel": "Remove label",
-			"removeLabelError": "Failed to remove label",
-			"removeLabelSuccess": "Label removed from the selected tasks",
-			"moveToProject": "Move to project",
-			"moveToProjectError": "{{count}} tasks could not be moved",
-			"moveToProjectPending": "Moving tasks...",
-			"moveToProjectStatus": "Status for tasks without a match in that project",
-			"moveToProjectSuccess": "{{count}} tasks moved to the project"
+			"removeLabel": "Etiketi sil",
+			"removeLabelError": "Etiketi silmək alınmadı",
+			"removeLabelSuccess": "Etiket seçilmiş tapşırıqlardan silindi",
+			"moveToProject": "Layihəyə köçür",
+			"moveToProjectError": "{{count}} tapşırığı köçürmək alınmadı",
+			"moveToProjectPending": "Tapşırıqlar köçürülür...",
+			"moveToProjectStatus": "Həmin layihədə uyğun vəziyyəti olmayan tapşırıqlar üçün vəziyyət",
+			"moveToProjectSuccess": "{{count}} tapşırıq layihəyə köçürüldü"
 		},
 		"editor": {
 			"table": {

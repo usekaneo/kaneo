@@ -3895,14 +3895,14 @@
 			"assigneePlaceholder": "Ανάθεση σε…",
 			"labelPlaceholder": "Προσθήκη ετικέτας…",
 			"columnPlaceholder": "Μετακίνηση σε στήλη…",
-			"removeLabel": "Remove label",
-			"removeLabelError": "Failed to remove label",
-			"removeLabelSuccess": "Label removed from the selected tasks",
-			"moveToProject": "Move to project",
-			"moveToProjectError": "{{count}} tasks could not be moved",
-			"moveToProjectPending": "Moving tasks...",
-			"moveToProjectStatus": "Status for tasks without a match in that project",
-			"moveToProjectSuccess": "{{count}} tasks moved to the project"
+			"removeLabel": "Αφαίρεση ετικέτας",
+			"removeLabelError": "Αποτυχία αφαίρεσης ετικέτας",
+			"removeLabelSuccess": "Η ετικέτα αφαιρέθηκε από τις επιλεγμένες εργασίες",
+			"moveToProject": "Μετακίνηση σε έργο",
+			"moveToProjectError": "Δεν ήταν δυνατή η μετακίνηση {{count}} εργασιών",
+			"moveToProjectPending": "Μετακίνηση εργασιών...",
+			"moveToProjectStatus": "Κατάσταση για εργασίες χωρίς αντίστοιχη κατάσταση σε αυτό το έργο",
+			"moveToProjectSuccess": "{{count}} εργασίες μετακινήθηκαν στο έργο"
 		},
 		"editor": {
 			"table": {
