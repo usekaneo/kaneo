@@ -90,6 +90,7 @@ type AssetObject = {
   body: unknown;
   contentType: string | undefined;
   contentLength: number | undefined;
+  contentRange: string | undefined;
   etag: string | undefined;
   lastModified: Date | undefined;
 };
@@ -557,13 +558,17 @@ export function assertProjectBackgroundKeyMatchesContext(
   return suffix === `background-${context.version}`;
 }
 
-export async function getPrivateObject(key: string): Promise<AssetObject> {
+export async function getPrivateObject(
+  key: string,
+  range?: string,
+): Promise<AssetObject> {
   const config = getStorageConfig();
   const client = getClient(config);
   const response = await client.send(
     new GetObjectCommand({
       Bucket: config.bucket,
       Key: key,
+      Range: range,
     }),
   );
 
@@ -580,6 +585,7 @@ export async function getPrivateObject(key: string): Promise<AssetObject> {
     body,
     contentType: response.ContentType,
     contentLength: response.ContentLength,
+    contentRange: response.ContentRange,
     etag: response.ETag,
     lastModified: response.LastModified,
   };

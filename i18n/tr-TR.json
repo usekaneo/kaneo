@@ -3538,7 +3538,8 @@
 				"saved": "Kaydedildi",
 				"saving": "Kaydediliyor…",
 				"saveFailed": "Değişiklikler kaydedilemedi",
-				"retrySave": "Tekrar dene"
+				"retrySave": "Tekrar dene",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Daralt",

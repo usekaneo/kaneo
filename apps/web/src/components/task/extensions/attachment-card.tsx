@@ -5,6 +5,7 @@ import {
 import type { NodeViewProps } from "@tiptap/react";
 import { NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react";
 import { FileText } from "lucide-react";
+import { AttachmentVideo } from "./attachment-video";
 
 function formatBytes(size: number) {
   if (!Number.isFinite(size) || size <= 0) return "";
@@ -24,6 +25,14 @@ function AttachmentCardView({ node }: NodeViewProps) {
 
   return (
     <NodeViewWrapper as="span" className="kaneo-attachment-node">
+      {url && mimeType.toLowerCase().startsWith("video/") && (
+        <AttachmentVideo
+          key={`${url} ${mimeType}`}
+          url={url}
+          filename={filename}
+          mimeType={mimeType}
+        />
+      )}
       <a
         href={url || undefined}
         target="_blank"

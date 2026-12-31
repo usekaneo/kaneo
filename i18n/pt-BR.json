@@ -3592,7 +3592,8 @@
 				"saved": "Salvo",
 				"saving": "Salvando…",
 				"saveFailed": "Não foi possível salvar as alterações",
-				"retrySave": "Tentar novamente"
+				"retrySave": "Tentar novamente",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Recolher",

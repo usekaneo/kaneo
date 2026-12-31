@@ -26,7 +26,7 @@ The browser and the Kaneo API must both reach `S3_ENDPOINT`. Use a hostname such
 
 The exception is [`S3_PRESIGNED_URL_ORIGIN`](/core/installation/environment-variables#object-storage): it points browser uploads at a same-origin reverse proxy that forwards them to `S3_ENDPOINT` with the signed `Host`. The browser then never reaches the storage endpoint, and only the Kaneo API needs to.
 
-The storage bucket stays private. Kaneo checks access and serves files through its own API. Images appear inline; PDFs, ZIPs, and other files appear as attachments.
+The storage bucket stays private. Kaneo checks access and serves files through its own API. Images appear inline, and MP4 and WebM videos play in the task when the browser supports their codec. PDFs, ZIPs, and other files appear as attachments.
 
 ## Required configuration
 

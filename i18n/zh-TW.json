@@ -3484,7 +3484,8 @@
 				"saved": "已儲存",
 				"saving": "儲存中…",
 				"saveFailed": "無法儲存變更",
-				"retrySave": "重試"
+				"retrySave": "重試",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "收合",

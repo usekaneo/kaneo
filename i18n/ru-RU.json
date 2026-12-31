@@ -3654,7 +3654,8 @@
 				"saved": "Сохранено",
 				"saving": "Сохранение…",
 				"saveFailed": "Не удалось сохранить изменения",
-				"retrySave": "Повторить"
+				"retrySave": "Повторить",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Свернуть",

@@ -3646,7 +3646,8 @@
 				"saved": "Збережено",
 				"saving": "Збереження…",
 				"saveFailed": "Не вдалося зберегти зміни",
-				"retrySave": "Повторити"
+				"retrySave": "Повторити",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Згорнути",
