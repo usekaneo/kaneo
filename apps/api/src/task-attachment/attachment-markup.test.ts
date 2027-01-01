@@ -83,6 +83,7 @@ describe("removeAttachmentEmbeds", () => {
     ["a file card between lines", `text\n${card}\nmore`, "text\nmore"],
     ["a CRLF line", `one\r\n${image}\r\ntwo`, "one\r\ntwo"],
     ["a line before a paragraph", `a\n${image}\n\nb`, "a\n\nb"],
+    ["an embed after a stray opening", `type ![ then ${image}`, "type ![ then"],
     ["embeds within text", `x ${image} ${image} y`, "x   y"],
     ["every embed", `${image}\nx ${image}\n${card}`, "x"],
     ["a leading paragraph", `${image}\n\n    code`, "    code"],
@@ -106,6 +107,7 @@ describe("removeAttachmentEmbeds", () => {
     ["a bare URL beside an embed", `${image} and ${url}`],
     ["an image that links to itself", `[${image}](${url})`],
     ["a reference image", `![a][r]\n\n[r]: ${url}`],
+    ["a link after an unclosed bracket", `![draft [x](${url})`],
     ["a card with content", card.replace(" />", ">x</kaneo-attachment>")],
   ])("refuses %s", (_name, content) => {
     expect(remove(content)).toBeNull();

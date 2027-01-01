@@ -63,8 +63,9 @@ export function removeAttachmentEmbeds(content: string, assetId: string) {
   const attributes = (name: string) =>
     String.raw`\b(?:(?!\s${name}=)[^<>])*\s${name}="${url}"[^<>]*`;
   const title = String.raw`(?: "(?:\\.|[^"\\\n]){0,300}")?`;
-  // The comment editor leaves brackets in alt text unescaped.
-  const alt = String.raw`(?:\\.|\[[^[\]\\\n]*\]|[^\]\\\n]){0,300}`;
+  // The comment editor leaves brackets in alt text unescaped. Only a closed pair
+  // counts, or a stray "![" earlier on the line would take the text after it.
+  const alt = String.raw`(?:\\.|\[[^[\]\\\n]*\]|[^[\]\\\n]){0,300}`;
   const embed = [
     String.raw`!\[${alt}\]\(<?${url}>?${title}\)`,
     `<img${attributes("src")}>`,
