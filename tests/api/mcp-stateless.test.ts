@@ -196,6 +196,56 @@ describe("MCP 2026-07-28 stateless HTTP", () => {
     expect(apiFetch).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["modern", "legacy"])(
+    "sets no-store on signed URLs over %s HTTP",
+    async (transport) => {
+      const signed = {
+        method: "GET",
+        url: "https://storage.example/report.pdf?signature=temporary",
+        expiresAt: "2026-12-17T00:05:00.000Z",
+        filename: "report.pdf",
+        mimeType: "application/pdf",
+        size: 25,
+      };
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => Response.json(signed)),
+      );
+      const params = {
+        name: "get_task_attachment_download_url",
+        arguments: { taskId: "task-1", attachmentId: "asset-1" },
+      };
+      const request =
+        transport === "modern"
+          ? modernRequest("tools/call", 1, params)
+          : new Request("http://mcp.test/mcp", {
+              method: "POST",
+              headers: {
+                accept: "application/json, text/event-stream",
+                authorization: "Bearer test-token",
+                "content-type": "application/json",
+              },
+              body: JSON.stringify({
+                jsonrpc: "2.0",
+                id: 1,
+                method: "tools/call",
+                params,
+              }),
+            });
+
+      const response = await mcpRoutes.request(request);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      if (transport === "legacy") {
+        expect(response.headers.get("content-type")).toContain(
+          "text/event-stream",
+        );
+      }
+      expect(JSON.parse(toolText(await rpcBody(response)))).toEqual(signed);
+    },
+  );
+
   it("rejects a modern request without the required per-request metadata", async () => {
     const handler = createModernMcpHandler("test-token", "http://api.test");
     const request = new Request("http://mcp.test/mcp", {

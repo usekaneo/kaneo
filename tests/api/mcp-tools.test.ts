@@ -58,6 +58,52 @@ function lastRequest() {
 }
 
 describe("MCP tool catalog", () => {
+  it("forwards attachment prepare and finalize calls with description placement", async () => {
+    const file = {
+      filename: "report.pdf",
+      contentType: "application/pdf",
+      size: 25,
+    };
+    const args = { taskId: "task 1", ...file, placement: "description" };
+
+    const key = "task/description/embed/report.pdf";
+    const uploadUrl = "https://storage.example/report.pdf?signature=temporary";
+    const headers = { "Content-Type": file.contentType };
+    const expiresAt = "2026-12-17T00:05:00.000Z";
+    apiFetch.mockResolvedValueOnce(
+      Response.json({ key, uploadUrl, headers, expiresAt }),
+    );
+
+    const prepare = await call("prepare_task_attachment_upload", args);
+    expect(prepare.isError).toBe(false);
+    expect(prepare.content[0]).toMatchObject({
+      type: "text",
+      text: JSON.stringify(
+        { key, method: "PUT", url: uploadUrl, headers, expiresAt },
+        null,
+        2,
+      ),
+    });
+    expect(lastRequest()).toEqual({
+      url: "http://api.test/api/task/image-upload/task%201",
+      method: "PUT",
+      body: { ...file, surface: "description", embed: true },
+      auth: "Bearer test-token",
+    });
+
+    const finalize = await call("finalize_task_attachment_upload", {
+      ...args,
+      key,
+    });
+    expect(finalize.isError).toBe(false);
+    expect(lastRequest()).toEqual({
+      url: "http://api.test/api/task-attachment/task%201",
+      method: "POST",
+      body: { ...file, key, placement: "description" },
+      auth: "Bearer test-token",
+    });
+  });
+
   it.each([
     [
       "list_workspace_members",

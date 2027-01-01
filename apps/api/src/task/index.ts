@@ -1,14 +1,6 @@
-import { withVerifiedStorageObject } from "../storage/cleanup-queue";
-import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { requireEntitlement } from "../billing/require-entitlement-middleware";
 import db from "../database";
-import {
-  assetTable,
-  projectTable,
-  taskTable,
-  workspaceTable,
-} from "../database/schema";
 import {
   apiRouter,
   type BaseVariables,
@@ -17,14 +9,10 @@ import {
   jsonResponse,
   z,
 } from "../openapi";
-import {
-  assertTaskImageKeyMatchesContext,
-  createTaskImageUploadUrl,
-  InvalidUploadedAssetError,
-  isImageContentType,
-  validateTaskAssetUploadInput,
-  verifyTaskAssetUpload,
-} from "../storage/s3";
+import { createTaskImageUploadUrl } from "../storage/s3";
+import { assertUploadAllowed } from "../task-attachment/controllers/assert-upload-allowed";
+import { finalizeTaskUpload } from "../task-attachment/controllers/finalize-task-upload";
+import { lockTaskAttachmentScope } from "../task-attachment/controllers/lock-task-attachment-scope";
 import { boundedRequestBody } from "../utils/bounded-request-body";
 import { normalizeApiServerUrl } from "../utils/openapi-spec";
 import {
@@ -95,8 +83,8 @@ import {
   descriptionPageQuery,
   duplicateTaskBody,
   finalizeImageUploadBody,
-  imageUploadBody,
   stagedImageUploadBody,
+  taskImageUploadBody,
   finalizeStagedImageUploadBody,
   importTasksBody,
   listTasksQuery,
@@ -795,7 +783,7 @@ const createTaskImageUploadRoute = createRoute({
     params: taskParam,
     body: {
       required: true,
-      content: { "application/json": { schema: imageUploadBody } },
+      content: { "application/json": { schema: taskImageUploadBody } },
     },
   },
   responses: {
@@ -805,6 +793,7 @@ const createTaskImageUploadRoute = createRoute({
       "No access to the project, or missing task:update permission",
     ),
     404: errorResponse("Task not found"),
+    409: errorResponse("Task changed projects; retry the operation"),
     503: errorResponse("Image uploads are not configured on this instance"),
   },
 });
@@ -832,12 +821,16 @@ const finalizeTaskImageUploadRoute = createRoute({
   responses: {
     200: jsonResponse("The stored asset", finalizedAssetSchema),
     400: errorResponse(
-      "Invalid upload, or the key does not belong to this task",
+      "Invalid upload, changed metadata, or the key does not belong to this task",
     ),
     403: errorResponse(
       "No access to the project, or missing task:update permission",
     ),
     404: errorResponse("Task not found"),
+    409: errorResponse("The key was retired, or the task changed projects"),
+    503: errorResponse(
+      "Storage is unavailable, or verification is in progress. Retry.",
+    ),
   },
 });
 
@@ -992,16 +985,17 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
 
     return c.json(result, 200);
   })
-  .openapi(stagedUploadRoute, async (c) =>
-    c.json(
+  .openapi(stagedUploadRoute, async (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.json(
       await stageTaskAssetUpload(
         c.req.valid("param").projectId,
         c.get("userId"),
         c.req.valid("json"),
       ),
       200,
-    ),
-  )
+    );
+  })
   .openapi(finalizeStagedUploadRoute, async (c) => {
     const asset = await finalizeStagedTaskAsset(
       c.req.valid("param").projectId,
@@ -1265,184 +1259,58 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
   })
   .openapi(createTaskImageUploadRoute, async (c) => {
     const { id } = c.req.valid("param");
-    const { filename, contentType, size, surface } = c.req.valid("json");
+    const { filename, contentType, size, surface, embed } = c.req.valid("json");
 
-    try {
-      validateTaskAssetUploadInput(contentType, size);
-    } catch (error) {
-      throw new HTTPException(400, {
-        message:
-          error instanceof Error
-            ? error.message
-            : "Invalid image upload request",
-      });
-    }
+    assertUploadAllowed(contentType, size);
 
-    const [taskContext] = await db
-      .select({
-        taskId: taskTable.id,
-        projectId: taskTable.projectId,
-        workspaceId: workspaceTable.id,
-      })
-      .from(taskTable)
-      .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
-      .innerJoin(
-        workspaceTable,
-        eq(projectTable.workspaceId, workspaceTable.id),
-      )
-      .where(eq(taskTable.id, id))
-      .limit(1);
+    const upload = await db.transaction(async (tx) => {
+      const scope = await lockTaskAttachmentScope(
+        tx,
+        {
+          taskId: id,
+          workspaceId: c.get("workspaceId"),
+          userId: c.get("userId"),
+        },
+        { action: "update", lock: "share" },
+      );
+      try {
+        return await createTaskImageUploadUrl({
+          ...scope,
+          surface,
+          embed,
+          filename,
+          contentType,
+          size,
+        });
+      } catch (error) {
+        throw new HTTPException(503, {
+          message:
+            error instanceof Error
+              ? error.message
+              : "Image uploads are not configured",
+        });
+      }
+    });
 
-    if (!taskContext) {
-      throw new HTTPException(404, { message: "Task not found" });
-    }
-
-    try {
-      const upload = await createTaskImageUploadUrl({
-        workspaceId: taskContext.workspaceId,
-        projectId: taskContext.projectId,
-        taskId: taskContext.taskId,
-        surface,
-        filename,
-        contentType,
-        size,
-      });
-
-      return c.json(upload, 200);
-    } catch (error) {
-      throw new HTTPException(503, {
-        message:
-          error instanceof Error
-            ? error.message
-            : "Image uploads are not configured",
-      });
-    }
+    c.header("Cache-Control", "no-store");
+    return c.json(upload, 200);
   })
   .openapi(finalizeTaskImageUploadRoute, async (c) => {
     const { id } = c.req.valid("param");
     const { key, filename, contentType, size, surface } = c.req.valid("json");
-    const userId = c.get("userId");
 
-    try {
-      validateTaskAssetUploadInput(contentType, size);
-    } catch (error) {
-      throw new HTTPException(400, {
-        message:
-          error instanceof Error
-            ? error.message
-            : "Invalid image upload request",
-      });
-    }
+    assertUploadAllowed(contentType, size);
 
-    const [taskContext] = await db
-      .select({
-        taskId: taskTable.id,
-        projectId: taskTable.projectId,
-        workspaceId: workspaceTable.id,
-      })
-      .from(taskTable)
-      .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
-      .innerJoin(
-        workspaceTable,
-        eq(projectTable.workspaceId, workspaceTable.id),
-      )
-      .where(eq(taskTable.id, id))
-      .limit(1);
-
-    if (!taskContext) {
-      throw new HTTPException(404, { message: "Task not found" });
-    }
-
-    const normalizedKey = key.trim();
-    if (
-      !assertTaskImageKeyMatchesContext(normalizedKey, {
-        workspaceId: taskContext.workspaceId,
-        projectId: taskContext.projectId,
-        taskId: taskContext.taskId,
-        surface,
-      })
-    ) {
-      throw new HTTPException(400, {
-        message: "Image upload key does not match the task context.",
-      });
-    }
-
-    const asset = await withVerifiedStorageObject(
-      normalizedKey,
-      async () => {
-        try {
-          return await verifyTaskAssetUpload(normalizedKey, {
-            size,
-            contentType,
-          });
-        } catch (error) {
-          throw new HTTPException(
-            error instanceof InvalidUploadedAssetError ? 400 : 503,
-            {
-              message:
-                error instanceof InvalidUploadedAssetError
-                  ? error.message
-                  : "Unable to verify uploaded object.",
-            },
-          );
-        }
+    const { asset } = await finalizeTaskUpload({
+      access: {
+        taskId: id,
+        workspaceId: c.get("workspaceId"),
+        userId: c.get("userId"),
       },
-      async (db, uploaded) => {
-        const [existingAsset] = await db
-          .select({ id: assetTable.id })
-          .from(assetTable)
-          .where(eq(assetTable.objectKey, normalizedKey))
-          .limit(1);
-
-        const [saved] = existingAsset
-          ? await db
-              .update(assetTable)
-              .set({
-                workspaceId: taskContext.workspaceId,
-                projectId: taskContext.projectId,
-                taskId: taskContext.taskId,
-                filename,
-                mimeType: uploaded.contentType,
-                size: uploaded.size,
-                kind: isImageContentType(uploaded.contentType)
-                  ? "image"
-                  : "attachment",
-                surface,
-                createdBy: userId || null,
-              })
-              .where(eq(assetTable.id, existingAsset.id))
-              .returning({
-                id: assetTable.id,
-              })
-          : await db
-              .insert(assetTable)
-              .values({
-                workspaceId: taskContext.workspaceId,
-                projectId: taskContext.projectId,
-                taskId: taskContext.taskId,
-                objectKey: normalizedKey,
-                filename,
-                mimeType: uploaded.contentType,
-                size: uploaded.size,
-                kind: isImageContentType(uploaded.contentType)
-                  ? "image"
-                  : "attachment",
-                surface,
-                createdBy: userId || null,
-              })
-              .returning({
-                id: assetTable.id,
-              });
-
-        return saved;
-      },
-    );
-
-    if (!asset) {
-      throw new HTTPException(500, {
-        message: "Failed to save asset",
-      });
-    }
+      key: key.trim(),
+      file: { filename, contentType, size },
+      surface,
+    });
 
     const apiBaseUrl = normalizeApiServerUrl(
       process.env.KANEO_API_URL || new URL(c.req.url).origin,

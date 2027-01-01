@@ -1,21 +1,11 @@
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import {
-  activityTable,
-  projectTable,
-  taskTable,
-  userTable,
-} from "../../database/schema";
-import { publishEvent } from "../../events";
-import createNotification from "../../notification/controllers/create-notification";
+import { projectTable, taskTable } from "../../database/schema";
 import { findInaccessibleProjectIds } from "../../project-access/find-inaccessible-project-ids";
-import {
-  assertAssetsAvailable,
-  extractAssetIds,
-} from "../../storage/cleanup-assets";
 import { lockTaskUpdateAccess } from "../../task/controllers/lock-task-update-access";
-import { parseMentionIds } from "../../utils/parse-mentions";
+import { announceComment } from "./announce-comment";
+import { insertComment } from "./insert-comment";
 
 async function createComment(
   taskId: string,
@@ -54,91 +44,17 @@ async function createComment(
       });
     }
 
-    await assertAssetsAvailable(tx, taskId, [...extractAssetIds(content)]);
-    const [activity] = await tx
-      .insert(activityTable)
-      .values({
-        taskId,
-        type: "comment",
-        userId,
-        content,
-        ...(external
-          ? {
-              externalUserName: external.userName,
-              externalSource: external.source,
-            }
-          : {}),
-      })
-      .returning();
-    if (!activity) {
-      throw new HTTPException(500, { message: "Failed to create activity" });
-    }
+    const inserted = await insertComment(tx, {
+      taskId,
+      userId,
+      content,
+      external,
+    });
 
-    const [user] = await tx
-      .select({ name: userTable.name })
-      .from(userTable)
-      .where(eq(userTable.id, userId));
-
-    return { task, activity, user };
+    return { task, ...inserted };
   });
 
-  try {
-    await publishEvent("comment.created", {
-      ...activity,
-      comment: `**${user?.name}** commented:\n> ${content}`,
-      projectId: task.projectId,
-      workspaceId: task.workspaceId,
-    });
-  } catch {
-    console.error("Failed to publish comment.created event");
-  }
-
-  // Notify any workspace members @mentioned in the comment (not the author).
-  const mentionedIds = (parseMentionIds(content) ?? []).filter(
-    (id) => id !== userId,
-  );
-  for (const mentionedId of mentionedIds) {
-    try {
-      await createNotification({
-        userId: mentionedId,
-        type: "task_mention",
-        eventData: {
-          taskTitle: task.title,
-          mentionerName: user?.name ?? null,
-          projectId: task.projectId,
-          workspaceId: task.workspaceId,
-        },
-        resourceId: taskId,
-        resourceType: "task",
-      });
-    } catch {
-      console.error("Failed to create mention notification");
-    }
-  }
-
-  if (
-    task.assigneeId &&
-    task.assigneeId !== userId &&
-    !mentionedIds.includes(task.assigneeId)
-  ) {
-    try {
-      await createNotification({
-        userId: task.assigneeId,
-        type: "task_comment",
-        eventData: {
-          taskTitle: task.title,
-          commenterName: user?.name ?? null,
-          commentPreview: content.slice(0, 160),
-          projectId: task.projectId,
-          workspaceId: task.workspaceId,
-        },
-        resourceId: taskId,
-        resourceType: "task",
-      });
-    } catch {
-      console.error("Failed to create assignee notification");
-    }
-  }
+  await announceComment({ task, activity, user, userId, content });
 
   return activity;
 }

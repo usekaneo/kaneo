@@ -1,4 +1,5 @@
 import { pagingNumber, z } from "../openapi";
+import { attachmentFileBody } from "../task-attachment/schema";
 import { parseValidDate } from "../utils/parse-valid-date";
 import { MAX_TASK_POSITION } from "./controllers/next-task-position";
 import { isTimeZone } from "./is-time-zone";
@@ -249,6 +250,23 @@ export const imageUploadBody = z.object({
   size: z.number(),
   surface,
 });
+
+export const taskImageUploadBody = imageUploadBody
+  .extend({
+    embed: z.boolean().optional().openapi({
+      description:
+        "Issue the key for the finalize-and-embed attachment route instead of the finalize route.",
+    }),
+  })
+  .superRefine((body, context) => {
+    if (!body.embed) return;
+    for (const issue of attachmentFileBody.safeParse(body).error?.issues ?? [])
+      context.addIssue({
+        code: "custom",
+        path: issue.path,
+        message: issue.message,
+      });
+  });
 
 export const finalizeImageUploadBody = z.object({
   key: z

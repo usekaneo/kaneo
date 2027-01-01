@@ -331,7 +331,7 @@ mcp.all("/mcp", async (c) => {
     }))
   ) {
     const modern = createModernMcpHandler(authResult.token, internalApiUrl);
-    return modern.fetch(c.req.raw);
+    return noStore(await modern.fetch(c.req.raw));
   }
 
   // A fresh stateless transport lets legacy POSTs reach any replica. It also
@@ -342,8 +342,18 @@ mcp.all("/mcp", async (c) => {
   });
   const server = createMcpServerForUser(authResult.token, internalApiUrl);
   await server.connect(transport);
-  return transport.handleRequest(c.req.raw);
+  return noStore(await transport.handleRequest(c.req.raw));
 });
+
+function noStore(response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "no-store");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
 
 export default mcp;
 
