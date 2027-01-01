@@ -827,7 +827,7 @@ const finalizeTaskImageUploadRoute = createRoute({
       "No access to the project, or missing task:update permission",
     ),
     404: errorResponse("Task not found"),
-    409: errorResponse("The key was retired, or the task changed projects"),
+    409: errorResponse("The upload was deleted, or the task changed projects"),
     503: errorResponse(
       "Storage is unavailable, or verification is in progress. Retry.",
     ),

@@ -16348,7 +16348,7 @@
             }
           },
           "409": {
-            "description": "The key was retired, or the task changed projects",
+            "description": "The upload was deleted, or the task changed projects",
             "content": {
               "application/json": {
                 "schema": {

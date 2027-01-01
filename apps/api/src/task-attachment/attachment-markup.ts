@@ -17,13 +17,6 @@ const escapeHtml = (value: string) =>
 export const isLegacyHtml = (text: string) =>
   /^\s*<(p|h[1-6]|ul|ol|blockquote|pre|div|table)\b/i.test(text);
 
-/**
- * Adds an embed to a description as its own final block.
- *
- * @param content - Current description, possibly empty or unset.
- * @param embed - Rendered embed to add.
- * @returns The description with the embed after one blank line.
- */
 export const appendEmbed = (content: string | null, embed: string) =>
   content ? `${content}\n\n${embed}` : embed;
 
@@ -201,49 +194,8 @@ const definitions = (content: string) =>
   JSON.stringify(marked.lexer(content).links);
 
 /**
- * Drops the line breaks and blank lines that end content.
- *
- * @param content - Content left before a removed final block.
- * @param finalEol - Line break to end the result with, or an empty string.
- * @returns The content up to its last non-blank line, or an empty string. Only
- * spaces, tabs, CR and LF count as blank, as in Markdown.
- */
-function trimBlankEnd(content: string, finalEol: string) {
-  let end = content.length;
-  while (end && " \t\r\n".includes(content.charAt(end - 1))) end--;
-  if (!end) return "";
-  const newline = content.indexOf("\n", end);
-  const kept = newline === -1 ? content : content.slice(0, newline);
-  return kept.replace(/\r$/, "") + finalEol;
-}
-
-/**
- * Takes the blank lines a removed paragraph owned: all of them before a final
- * one, otherwise one separator.
- *
- * @param head - Content before the removed lines.
- * @param tail - Content after them.
- * @param finalEol - Line break the original content ended with, or an empty string.
- * @returns The two sides to join.
- */
-function dropSeparator(
-  head: string,
-  tail: string,
-  finalEol: string,
-): [string, string] {
-  if (/^[ \t\r\n]*$/.test(tail)) return [trimBlankEnd(head, finalEol), ""];
-  if (head && !/\n[ \t]*\r?\n$/.test(head)) return [head, tail];
-  return [head, tail.replace(/^[ \t]*\r?\n/, "")];
-}
-
-/**
  * Removes every embed of the asset, with the blank lines a standalone one owned,
- * and leaves all other bytes alone.
- *
- * @param content - Markdown or legacy HTML to edit.
- * @param assetId - Asset whose embeds are removed.
- * @param apiBaseUrl - Public API address the embeds resolve against.
- * @returns The new content, or null when it cannot be edited safely.
+ * or returns null when the content cannot be edited safely.
  */
 export function removeAttachmentEmbeds(
   content: string,
@@ -284,7 +236,11 @@ export function removeAttachmentEmbeds(
     const head = text.slice(0, start);
     const tail = text.slice(end);
     if (!alone) return head + tail;
-    return dropSeparator(head, tail, finalEol).join("");
+    if (!tail.trim()) return head.trim() && head.trimEnd() + finalEol;
+    // A paragraph between two others takes one of its separators with it.
+    return !head || /\n[ \t]*\r?\n$/.test(head)
+      ? head + tail.replace(/^[ \t]*\r?\n/, "")
+      : head + tail;
   }, content);
   // A cut can turn the rest of a line into a definition, which renders as nothing.
   return definitions(result) !== definitions(content) ||

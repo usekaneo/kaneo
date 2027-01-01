@@ -1,11 +1,7 @@
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { assetTable, jobLeaseTable } from "../../database/schema";
-import {
-  isRetiredKey,
-  orphanLeaseName,
-  retireObjectKey,
-} from "../../storage/cleanup-assets";
+import { orphanLeaseName } from "../../storage/cleanup-assets";
 import {
   queueStorageCleanup,
   withVerifiedStorageObject,
@@ -66,7 +62,6 @@ export async function replaceTaskAttachment(
           ),
         );
       await queueStorageCleanup(tx, [current.objectKey]);
-      await retireObjectKey(tx, current.objectKey, current.id);
       return updated;
     },
     async (tx, lock) => {
@@ -95,20 +90,6 @@ export async function replaceTaskAttachment(
       if (version !== objectKeyVersion(current.objectKey))
         throw new HTTPException(409, {
           message: "The attachment changed. Prepare a new upload.",
-        });
-      const [owner] = await tx
-        .select({ id: assetTable.id })
-        .from(assetTable)
-        .where(
-          and(eq(assetTable.objectKey, key), ne(assetTable.id, current.id)),
-        );
-      if (owner)
-        throw new HTTPException(400, {
-          message: "Upload key does not match the attachment.",
-        });
-      if (await isRetiredKey(tx, key))
-        throw new HTTPException(409, {
-          message: "This upload key was retired. Prepare a new upload.",
         });
       assertSameKind(current, file.contentType);
       await assertReferencesEditable(tx, current, access.userId);

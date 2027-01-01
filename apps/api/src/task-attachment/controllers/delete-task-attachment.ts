@@ -7,7 +7,6 @@ import { publishEvent } from "../../events";
 import {
   markAssetRemoved,
   orphanLeaseName,
-  retireObjectKey,
 } from "../../storage/cleanup-assets";
 import {
   queueStorageCleanup,
@@ -126,7 +125,6 @@ export async function deleteTaskAttachment(
         ),
       );
     await queueStorageCleanup(tx, [key]);
-    await retireObjectKey(tx, key, asset.id);
     return { asset, mutation, comments, projectId: scope.projectId };
   });
 

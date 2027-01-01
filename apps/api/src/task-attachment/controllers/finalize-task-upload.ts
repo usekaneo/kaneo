@@ -1,8 +1,10 @@
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { assetTable } from "../../database/schema";
-import { isRetiredKey } from "../../storage/cleanup-assets";
-import { withVerifiedStorageObject } from "../../storage/cleanup-queue";
+import {
+  isQueuedForCleanup,
+  withVerifiedStorageObject,
+} from "../../storage/cleanup-queue";
 import {
   assertTaskImageKeyMatchesContext,
   isImageContentType,
@@ -84,9 +86,9 @@ export function finalizeTaskUpload<Written = undefined>({
         .from(assetTable)
         .where(eq(assetTable.objectKey, key));
       if (!existing) {
-        if (await isRetiredKey(tx, key))
+        if (await isQueuedForCleanup(tx, key))
           throw new HTTPException(409, {
-            message: "This upload key was retired. Prepare a new upload.",
+            message: "This upload was deleted. Prepare a new upload.",
           });
         return;
       }

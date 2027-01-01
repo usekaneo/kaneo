@@ -34,6 +34,14 @@ export async function queueStorageCleanup(
       .onConflictDoNothing();
 }
 
+// A late finalize must not bring a deleted upload back before its sweep.
+export async function isQueuedForCleanup(tx: Transaction, objectKey: string) {
+  const queued = await tx.query.storageCleanupTable.findFirst({
+    where: eq(storageCleanupTable.objectKey, objectKey),
+  });
+  return queued !== undefined;
+}
+
 function activeVerification(tx: Transaction, objectKey: string) {
   return tx
     .select({ name: jobLeaseTable.name })

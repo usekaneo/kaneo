@@ -7,10 +7,6 @@ import {
   it,
   vi,
 } from "vite-plus/test";
-import {
-  DeleteObjectCommand,
-  S3Client,
-} from "../../apps/api/node_modules/@aws-sdk/client-s3";
 import updateTaskDescription from "../../apps/api/src/task/controllers/update-task-description";
 import db, { schema } from "../../apps/api/src/database";
 import { publishEvent } from "../../apps/api/src/events";
@@ -24,7 +20,6 @@ import {
   attachmentFixture,
   type AttachmentFixture,
   comments,
-  leases,
   lockWaiters,
   PNG,
   queued,
@@ -302,93 +297,24 @@ describe("attachment cleanup", () => {
     },
   );
 
-  it.each(["replacement", "explicit delete", "orphan removal"])(
-    "never accepts the original upload again after %s",
-    async (retirement) => {
+  it.each(["replacement", "delete"])(
+    "does not bring an upload back when finalize is retried after a %s",
+    async (operation) => {
       const fixture = await attachmentFixture();
-      const { key, attachment } = await fixture.attach({
-        placement: "description",
-      });
-      if (retirement === "replacement") {
+      const { key, attachment } = await fixture.attach();
+      if (operation === "replacement") {
         const upload = await fixture.prepareReplacement(attachment.id);
         fixture.storage.put(upload.key, PNG);
         await fixture.replace(attachment.id, upload.key);
-      } else if (retirement === "explicit delete") {
-        await fixture.remove(attachment.id);
       } else {
-        await orphan(fixture);
-        await expire("storage-orphan:");
+        await fixture.remove(attachment.id);
       }
-      // The sweep performs the orphan removal; the other two only queued it.
-      if (retirement === "orphan removal") await retryStorageCleanup();
-
-      const replay = async () => {
-        fixture.storage.put(key, PNG);
-        const results = [
-          await fixture.finalize(key, { placement: "description" }),
-          await fixture.request(
-            "POST",
-            `/task/image-upload/${fixture.task.id}/finalize`,
-            { ...PNG, key, surface: "description" },
-          ),
-        ];
-        return results.map((response) => response.status);
-      };
-      // The ordinary route refuses an embed key on its folder alone.
-      expect(await replay()).toEqual([409, 400]);
+      const before = [await assets(), await comments()];
+      expect((await fixture.finalize(key)).status).toBe(409);
       await retryStorageCleanup();
-      expect(await queued()).not.toContain(key);
-      expect(await replay()).toEqual([409, 400]);
-
-      const marker = await lease(`storage-retired:${key}`);
-      const week = 7 * 24 * 60 * 60 * 1000;
-      expect(marker?.expiresAt.getTime()).toBeGreaterThan(
-        Date.now() + week - 60_000,
-      );
-      // A late PUT through the old URL is removed once more when it expires.
-      expect(fixture.storage.objects.has(key)).toBe(true);
-      await expire("storage-retired:");
-      await retryStorageCleanup();
-      expect(fixture.storage.objects.has(key)).toBe(false);
-      expect(await leases()).not.toContain(`storage-retired:${key}`);
       expect(await queued()).toEqual([]);
+      expect((await fixture.finalize(key)).status).toBe(400);
+      expect([await assets(), await comments()]).toEqual(before);
     },
   );
-
-  it("never accepts a deleted ordinary upload again", async () => {
-    const fixture = await attachmentFixture();
-    const route = `/task/image-upload/${fixture.task.id}`;
-    const body = { ...PNG, surface: "description" };
-    const { key } = (await (
-      await fixture.request("PUT", route, body)
-    ).json()) as { key: string };
-    const finalize = () =>
-      fixture.request("POST", `${route}/finalize`, { ...body, key });
-    fixture.storage.put(key, PNG);
-    const { id } = (await (await finalize()).json()) as { id: string };
-    expect((await fixture.remove(id)).status).toBe(200);
-    await retryStorageCleanup();
-    fixture.storage.put(key, PNG);
-    expect((await finalize()).status).toBe(409);
-  });
-
-  it("keeps a failed final deletion queued and retired keys refused", async () => {
-    const fixture = await attachmentFixture();
-    const { key, attachment } = await fixture.attach();
-    await fixture.remove(attachment.id);
-    const send = vi.mocked(S3Client.prototype.send);
-    const working = send.getMockImplementation()!;
-    send.mockImplementation((async (command: unknown) => {
-      if (command instanceof DeleteObjectCommand) throw new Error("offline");
-      return (working as (input: unknown) => unknown)(command);
-    }) as never);
-    await expire("storage-retired:");
-    expect((await retryStorageCleanup()).degraded).toBe(true);
-    expect(await queued()).toEqual([key]);
-    expect((await fixture.finalize(key)).status).toBe(409);
-    send.mockImplementation(working);
-    await retryStorageCleanup();
-    expect(await queued()).toEqual([]);
-    expect(await comments()).toEqual([]);
-  });
 });

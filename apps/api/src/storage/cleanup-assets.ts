@@ -14,14 +14,8 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const ASSET_URL_PATTERN = /\/api\/asset\/([a-z0-9]+)/gi;
 const ORPHAN_LEASE_PREFIX = "storage-orphan:";
 const REMOVED_LEASE_PREFIX = "storage-removed:";
-const RETIRED_LEASE_PREFIX = "storage-retired:";
-// Replacement keys name the version they replace, so only these can be replayed.
-const UPLOAD_KEY =
-  /(^|\/)workspace\/[^/]+\/project\/[^/]+\/task\/[^/]+\/(comments|descriptions)\/(embed\/)?[^/]+$/;
 const utcNow = sql`timezone('UTC', clock_timestamp())`;
 const nextCleanup = sql`${utcNow} + interval '5 minutes'`;
-// SigV4 caps a presigned URL at seven days, whatever TTL signed it.
-const retiredUntil = sql`${utcNow} + interval '7 days'`;
 
 export function extractAssetIds(
   content: string | null | undefined,
@@ -50,37 +44,6 @@ export function contentReferencesAsset(
 
 export function orphanLeaseName(objectKey: string) {
   return `${ORPHAN_LEASE_PREFIX}${objectKey}`;
-}
-
-// The queue entry goes once the object is deleted, but a still valid PUT can
-// recreate it. The marker keeps the key from being finalized as a new upload.
-export async function retireObjectKey(
-  tx: Transaction,
-  objectKey: string,
-  assetId: string,
-) {
-  if (!UPLOAD_KEY.test(objectKey)) return;
-  await tx
-    .insert(jobLeaseTable)
-    .values({
-      name: `${RETIRED_LEASE_PREFIX}${objectKey}`,
-      owner: assetId,
-      expiresAt: retiredUntil,
-    })
-    .onConflictDoUpdate({
-      target: jobLeaseTable.name,
-      set: { owner: assetId, expiresAt: retiredUntil },
-    });
-}
-
-// One statement, so the marker to queue handoff cannot fall between two reads.
-export async function isRetiredKey(tx: Transaction, objectKey: string) {
-  const result = await tx.execute(sql`
-    SELECT EXISTS (SELECT 1 FROM storage_cleanup WHERE object_key = ${objectKey})
-      OR EXISTS (SELECT 1 FROM job_lease WHERE name = ${`${RETIRED_LEASE_PREFIX}${objectKey}`})
-      AS retired
-  `);
-  return result.rows[0]?.retired === true;
 }
 
 export async function markAssetRemoved(
@@ -160,17 +123,6 @@ export async function pendingOrphanedAssets() {
         lte(jobLeaseTable.expiresAt, utcNow),
       ),
     );
-  // Delete each expired marker's object once more, to catch a late PUT.
-  await db.execute(sql`
-    WITH expired AS (
-      DELETE FROM job_lease
-      WHERE name LIKE ${`${RETIRED_LEASE_PREFIX}%`} AND expires_at <= ${utcNow}
-      RETURNING name
-    )
-    INSERT INTO storage_cleanup (object_key)
-    SELECT substr(name, ${RETIRED_LEASE_PREFIX.length + 1}::int) FROM expired
-    ON CONFLICT DO NOTHING
-  `);
   const leases = await db
     .select({ name: jobLeaseTable.name, assetId: jobLeaseTable.owner })
     .from(jobLeaseTable)
@@ -237,6 +189,5 @@ export async function deleteOrphanedAsset(
     .returning({ id: assetTable.id });
   if (!deleted) return false;
   await markAssetRemoved(tx, task.id, assetId);
-  await retireObjectKey(tx, objectKey, assetId);
   return true;
 }

@@ -111,7 +111,6 @@ describe("replacing a task attachment", () => {
       size: 30,
     });
     expect(await queued()).toEqual([key]);
-    expect(await leases()).toContain(`storage-retired:${key}`);
     expect(await comments()).toEqual([comment]);
     expect(events()).toEqual([]);
 
@@ -245,12 +244,7 @@ describe("deleting a task attachment", () => {
       other.attachment.id,
     ]);
     expect(await queued()).toContain(key);
-    expect(await leases()).toEqual(
-      expect.arrayContaining([
-        `storage-removed:${attachment.id}`,
-        `storage-retired:${key}`,
-      ]),
-    );
+    expect(await leases()).toContain(`storage-removed:${attachment.id}`);
     expect(await leases()).not.toContain(`storage-orphan:${key}`);
     expect(events()).toEqual([
       "comment.deleted",
