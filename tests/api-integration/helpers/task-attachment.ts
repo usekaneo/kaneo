@@ -142,7 +142,6 @@ export async function attachmentFixture() {
     const response = await request("PUT", `/task/image-upload/${task.id}`, {
       ...file,
       surface: placement,
-      embed: true,
     });
     expect(response.status, await response.clone().text()).toBe(200);
     return (await response.json()) as Upload;

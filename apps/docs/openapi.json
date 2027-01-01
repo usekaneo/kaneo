@@ -16145,10 +16145,6 @@
                       "comment"
                     ],
                     "description": "Where the image is used, which decides how it is scoped."
-                  },
-                  "embed": {
-                    "type": "boolean",
-                    "description": "Issue the key for the finalize-and-embed attachment route instead of the finalize route."
                   }
                 },
                 "required": [
@@ -25592,7 +25588,7 @@
           "Task Attachments"
         ],
         "summary": "Finalize and embed attachment",
-        "description": "Record an upload prepared with embed=true and add it to a new comment or to the end of the description. Repeating the same request is safe and returns the attachment without adding it again.",
+        "description": "Record an upload and add it to a new comment or to the end of the description. Repeating the same request is safe and returns the attachment without adding it again.",
         "parameters": [
           {
             "schema": {

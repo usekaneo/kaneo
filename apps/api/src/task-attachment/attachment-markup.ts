@@ -46,11 +46,15 @@ export function renderAttachmentEmbed(file: {
 export function removeAttachmentEmbeds(content: string, assetId: string) {
   // Any origin: saved embeds carry whichever address the uploader reached.
   const url = `(?:https?://[^\\s"'<>()]*)?/api/asset/${assetId}`;
+  // Only the first such attribute can match. With a repeated one in play, each
+  // tag would double the work.
+  const attributes = (name: string) =>
+    String.raw`\b(?:(?!\s${name}=)[^<>])*\s${name}="${url}"[^<>]*`;
   const title = String.raw`(?: "(?:\\.|[^"\\\n]){0,300}")?`;
   const embed = `(?:${[
     String.raw`!\[(?:\\.|[^\]\\\n]){0,300}\]\(<?${url}>?${title}\)`,
-    String.raw`<img\b[^<>]*\ssrc="${url}"[^<>]*>`,
-    String.raw`<kaneo-attachment\b[^<>]*\surl="${url}"[^<>]*(?:/>|>\s*</kaneo-attachment>)`,
+    `<img${attributes("src")}>`,
+    String.raw`<kaneo-attachment${attributes("url")}(?:>\s*</kaneo-attachment>|/>)`,
   ].join("|")})`;
   const embeds = String.raw`${embed}(?:\s*${embed})*`;
   const removable = [

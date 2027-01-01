@@ -28,14 +28,12 @@ export function finalizeTaskUpload<Written = undefined>({
   key,
   file,
   surface,
-  embed,
   onInsert,
 }: {
   access: AttachmentAccess;
   key: string;
   file: { filename: string; contentType: string; size: number };
   surface: "description" | "comment";
-  embed?: boolean;
   onInsert?: (
     tx: Transaction,
     asset: Asset,
@@ -74,9 +72,7 @@ export function finalizeTaskUpload<Written = undefined>({
         action: "update",
         lock,
       });
-      if (
-        !assertTaskImageKeyMatchesContext(key, { ...scope, surface, embed })
-      ) {
+      if (!assertTaskImageKeyMatchesContext(key, { ...scope, surface })) {
         throw new HTTPException(400, {
           message: "Image upload key does not match the task context.",
         });

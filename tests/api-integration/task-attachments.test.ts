@@ -27,7 +27,6 @@ import {
   PNG,
   stubStorageEnv,
   taskDescription,
-  type Upload,
   waitForLockWaiters,
 } from "./helpers/task-attachment";
 
@@ -98,7 +97,7 @@ function everyRequest(
         fixture.request(
           "PUT",
           `/task/image-upload/${taskId}`,
-          { ...PNG, surface: "comment", embed: true },
+          { ...PNG, surface: "comment" },
           headers,
         ),
       prepareReplacement: () =>
@@ -387,46 +386,26 @@ describe("task attachment upload", () => {
     expect(fixture.storage.objects.has(key)).toBe(true);
   });
 
-  it("rejects wrong folders, other users' keys and mixed routes before HEAD", async () => {
+  it("rejects wrong folders and other users' keys before HEAD", async () => {
     const fixture = await attachmentFixture();
-    const embed = await fixture.prepare();
-    const ordinary = (await (
-      await fixture.request("PUT", `/task/image-upload/${fixture.task.id}`, {
-        ...PNG,
-        surface: "comment",
-      })
-    ).json()) as Upload;
-    fixture.storage.put(embed.key, PNG);
-    fixture.storage.put(ordinary.key, PNG);
-    expect(embed.key).toContain("/comments/embed/");
-    expect(ordinary.key).not.toContain("/embed/");
-
-    const ordinaryFinalize = (key: string) =>
-      fixture.request(
-        "POST",
-        `/task/image-upload/${fixture.task.id}/finalize`,
-        { ...PNG, surface: "comment", key },
-      );
-    expect((await ordinaryFinalize(embed.key)).status).toBe(400);
-    expect((await fixture.finalize(ordinary.key)).status).toBe(400);
+    const { key } = await fixture.prepare();
+    fixture.storage.put(key, PNG);
     expect(
-      (await fixture.finalize(embed.key, { placement: "description" })).status,
+      (await fixture.finalize(key, { placement: "description" })).status,
     ).toBe(400);
     for (const suffix of ["../x.png", "nested/x.png", ".hidden"])
       expect(
-        (await fixture.finalize(embed.key.replace(/[^/]+$/, () => suffix)))
-          .status,
+        (await fixture.finalize(key.replace(/[^/]+$/, () => suffix))).status,
       ).toBe(400);
     expect(fixture.storage.heads()).toBe(0);
 
-    expect((await ordinaryFinalize(ordinary.key)).status).toBe(200);
-    expect((await fixture.finalize(embed.key)).status).toBe(200);
+    expect((await fixture.finalize(key)).status).toBe(200);
     const heads = fixture.storage.heads();
     await db
       .update(schema.assetTable)
       .set({ createdBy: null })
-      .where(eq(schema.assetTable.objectKey, embed.key));
-    expect((await fixture.finalize(embed.key)).status).toBe(400);
+      .where(eq(schema.assetTable.objectKey, key));
+    expect((await fixture.finalize(key)).status).toBe(400);
     expect(fixture.storage.heads()).toBe(heads);
   });
 
@@ -480,13 +459,6 @@ describe("task attachment upload", () => {
   it("validates fields before touching storage", async () => {
     const fixture = await attachmentFixture();
     const { attachment } = await fixture.attach();
-    const prepare = (body: object) =>
-      fixture.request("PUT", `/task/image-upload/${fixture.task.id}`, {
-        ...PNG,
-        surface: "comment",
-        embed: true,
-        ...body,
-      });
     const invalid = [
       { filename: " " },
       { filename: "a\nb.png" },
@@ -498,8 +470,10 @@ describe("task attachment upload", () => {
     ];
     vi.mocked(getSignedUrl).mockClear();
     for (const body of invalid) {
-      expect((await prepare(body)).status, JSON.stringify(body)).toBe(400);
-      expect((await fixture.finalize("k", body)).status).toBe(400);
+      expect(
+        (await fixture.finalize("k", body)).status,
+        JSON.stringify(body),
+      ).toBe(400);
       expect(
         (
           await fixture.request(

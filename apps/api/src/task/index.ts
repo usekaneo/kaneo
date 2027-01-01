@@ -83,8 +83,8 @@ import {
   descriptionPageQuery,
   duplicateTaskBody,
   finalizeImageUploadBody,
+  imageUploadBody,
   stagedImageUploadBody,
-  taskImageUploadBody,
   finalizeStagedImageUploadBody,
   importTasksBody,
   listTasksQuery,
@@ -783,7 +783,7 @@ const createTaskImageUploadRoute = createRoute({
     params: taskParam,
     body: {
       required: true,
-      content: { "application/json": { schema: taskImageUploadBody } },
+      content: { "application/json": { schema: imageUploadBody } },
     },
   },
   responses: {
@@ -1259,7 +1259,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
   })
   .openapi(createTaskImageUploadRoute, async (c) => {
     const { id } = c.req.valid("param");
-    const { filename, contentType, size, surface, embed } = c.req.valid("json");
+    const { filename, contentType, size, surface } = c.req.valid("json");
 
     assertUploadAllowed(contentType, size);
 
@@ -1277,7 +1277,6 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
         return await createTaskImageUploadUrl({
           ...scope,
           surface,
-          embed,
           filename,
           contentType,
           size,

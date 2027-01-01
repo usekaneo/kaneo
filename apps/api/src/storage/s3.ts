@@ -65,8 +65,6 @@ type TaskImageUploadContext = {
   surface: UploadSurface;
   filename: string;
   contentType: string;
-  // Keeps finalize-and-embed keys out of the ordinary finalize route.
-  embed?: boolean;
   replacement?: { attachmentId: string; version: string };
 };
 
@@ -286,7 +284,7 @@ function buildObjectKeyPrefix(
           sanitizePathSegment(replacement.attachmentId),
           sanitizePathSegment(replacement.version),
         ]
-      : [surfaceFolder, ...(context.embed ? ["embed"] : [])]),
+      : [surfaceFolder]),
   ].join("/");
 }
 

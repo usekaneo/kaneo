@@ -114,7 +114,6 @@ export async function finalizeTaskAttachment(
     key: key.trim(),
     file,
     surface: placement,
-    embed: true,
     onInsert: (tx, inserted, scope) => {
       const embed = (asHtml: boolean) =>
         renderAttachmentEmbed({

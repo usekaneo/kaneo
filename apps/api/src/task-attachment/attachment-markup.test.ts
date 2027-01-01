@@ -110,12 +110,16 @@ describe("removeAttachmentEmbeds", () => {
     expect(remove(content)).toBeNull();
   });
 
-  it.each(["> ", "*a ", "![", "<img ", `<img src="${url}" `, " \n"])(
-    "handles a long run of %j quickly",
-    (text) => {
-      const start = performance.now();
-      remove(text.repeat(100_000 / text.length));
-      expect(performance.now() - start).toBeLessThan(2_000);
-    },
-  );
+  it.each([
+    "> ",
+    "![",
+    " \n",
+    `<img src="${url}" `,
+    `<img src="${url}" src="${url}">`,
+    `${card.replace(" />", ` url="${url}" />`)}`,
+  ])("handles a long run of %j quickly", (text) => {
+    const start = performance.now();
+    remove(`\n\n${text.repeat(100_000 / text.length)} x`);
+    expect(performance.now() - start).toBeLessThan(2_000);
+  });
 });

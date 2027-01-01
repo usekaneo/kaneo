@@ -104,9 +104,7 @@ export function registerAttachmentTools(
         const path = attachmentId
           ? `${attachmentPath(taskId, attachmentId)}/upload`
           : `/api/task/image-upload/${encodeURIComponent(taskId)}`;
-        const body = attachmentId
-          ? file
-          : { ...file, surface: placement, embed: true };
+        const body = attachmentId ? file : { ...file, surface: placement };
         const { key, uploadUrl, headers, expiresAt } =
           await client.json<Upload>(path, {
             method: "PUT",

@@ -156,7 +156,7 @@ const finalizeRoute = createRoute({
   tags: ["Task Attachments"],
   summary: "Finalize and embed attachment",
   description:
-    "Record an upload prepared with embed=true and add it to a new comment or to the end of the description. Repeating the same request is safe and returns the attachment without adding it again.",
+    "Record an upload and add it to a new comment or to the end of the description. Repeating the same request is safe and returns the attachment without adding it again.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),

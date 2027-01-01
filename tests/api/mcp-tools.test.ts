@@ -66,7 +66,7 @@ describe("MCP tool catalog", () => {
     };
     const args = { taskId: "task 1", ...file, placement: "description" };
 
-    const key = "task/description/embed/report.pdf";
+    const key = "task/descriptions/report.pdf";
     const uploadUrl = "https://storage.example/report.pdf?signature=temporary";
     const headers = { "Content-Type": file.contentType };
     const expiresAt = "2026-12-17T00:05:00.000Z";
@@ -87,7 +87,7 @@ describe("MCP tool catalog", () => {
     expect(lastRequest()).toEqual({
       url: "http://api.test/api/task/image-upload/task%201",
       method: "PUT",
-      body: { ...file, surface: "description", embed: true },
+      body: { ...file, surface: "description" },
       auth: "Bearer test-token",
     });
 
