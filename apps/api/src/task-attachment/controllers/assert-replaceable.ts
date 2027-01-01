@@ -7,16 +7,18 @@ import type { Transaction } from "./lock-task-attachment-scope";
 type Asset = typeof assetTable.$inferSelect;
 
 function mediaKind(contentType: string) {
-  if (isImageContentType(contentType)) return "image";
-  return contentType.toLowerCase().startsWith("video/") ? "video" : "file";
+  const type = contentType.toLowerCase();
+  if (isImageContentType(type)) return "image";
+  return type.startsWith("video/") ? type : "file";
 }
 
-// The embed stays as it is, and its markup and MIME type pick what shows it.
+// The embed stays as it is. Its markup picks what shows the file, and browsers
+// decide from its MIME type whether to play a video at all.
 export function assertSameKind(asset: Asset, contentType: string) {
   if (mediaKind(asset.mimeType) !== mediaKind(contentType))
     throw new HTTPException(400, {
       message:
-        "An image can only be replaced by an image, a video by a video, and another file by another file.",
+        "An image can only be replaced by an image, a video by a video of the same type, and another file by another file.",
     });
 }
 

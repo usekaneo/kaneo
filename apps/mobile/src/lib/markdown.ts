@@ -10,7 +10,8 @@ import { CHECKED_TASK, UNCHECKED_TASK } from "./task-item";
  */
 const attrRegex = /([a-zA-Z-]+)="([^"]*)"/g;
 const mentionRegex = /<kaneo-mention\b([^>]*)>([\s\S]*?)<\/kaneo-mention>/g;
-const selfClosingRegex = /<(kaneo-[a-z-]+|img)\b([^>]*?)\/?>/g;
+// Editor HTML closes these tags separately.
+const embedRegex = /<(kaneo-[a-z-]+|img)\b([^>]*?)\/?>(?:\s*<\/\1>)?/g;
 const spanRegex = /<span class="kaneo-embed-invalid-link">([\s\S]*?)<\/span>/g;
 
 function unescape(s: string) {
@@ -40,7 +41,7 @@ export function toDisplayMarkdown(markdown: string, serverUrl: string): string {
     },
   );
   text = text.replace(spanRegex, (_, inner: string) => inner);
-  text = text.replace(selfClosingRegex, (_, tag: string, rawAttrs: string) => {
+  text = text.replace(embedRegex, (_, tag: string, rawAttrs: string) => {
     const a = attrs(rawAttrs);
     switch (tag) {
       case "img":

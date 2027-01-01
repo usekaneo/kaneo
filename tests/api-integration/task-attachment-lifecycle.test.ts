@@ -155,7 +155,7 @@ describe("replacing a task attachment", () => {
     );
   });
 
-  it("keeps a video card from ending up with a file it cannot play", async () => {
+  it("replaces a video only with the type its saved card names", async () => {
     const fixture = await attachmentFixture();
     const video = { ...PDF, filename: "demo.mp4", contentType: "video/mp4" };
     const { attachment } = await fixture.attach({ file: video });
@@ -163,8 +163,9 @@ describe("replacing a task attachment", () => {
       fixture.request("PUT", `${fixture.base}/${attachment.id}/upload`, file);
     expect((await prepare(PDF)).status).toBe(400);
     expect(
-      (await prepare({ ...video, contentType: "video/webm" })).status,
-    ).toBe(200);
+      (await prepare({ ...video, contentType: "video/quicktime" })).status,
+    ).toBe(400);
+    expect((await prepare({ ...video, filename: "v2.mp4" })).status).toBe(200);
   });
 
   it.each(["another author", "an imported comment", "a legacy comment"])(

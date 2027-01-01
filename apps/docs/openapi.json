@@ -25835,7 +25835,7 @@
           "Task Attachments"
         ],
         "summary": "Create attachment replacement upload URL",
-        "description": "Get a presigned URL for new bytes of an attachment. PUT them to it with the returned headers and an exact Content-Length, then call the replace route. An image can only be replaced by an image, a video by a video, and another file by another file.",
+        "description": "Get a presigned URL for new bytes of an attachment. PUT them to it with the returned headers and an exact Content-Length, then call the replace route. An image can only be replaced by an image, a video by a video of the same type, and another file by another file.",
         "parameters": [
           {
             "schema": {

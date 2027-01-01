@@ -50,13 +50,25 @@ const removedLines = new RegExp(
   "g",
 );
 
+// A fence opens a line, a quote or a list item, and ends at one at least as long.
+// An unclosed one runs on.
+const fencedBlocks =
+  /(?<=^|\n)[ \t>]*(?:(?:[*+-]|\d+[.)])[ \t>]+)*(`{3,}(?!`)(?![^\n]*`)|~{3,})[\s\S]*?(?:\n[ \t>]*\1[`~ \t\r]*(?=\n|$)|$)/g;
+// A span ends at a run of the same length and crosses no blank line or fence. The
+// limit keeps runs that never close from each scanning the rest of the text.
+const codeSpans =
+  /(?<!`)(`+)(?!`)(?:[^\n]|\n(?!\s*(?:\n|```|~~~))){1,2000}?(?<!`)\1(?!`)/g;
+
 /**
  * Removes every embed of the asset that the editor, the CLI or this API wrote,
- * with the blank lines a standalone one leaves. Null when another reference to
- * the asset remains. Matches text, because parsing Markdown of any length under
- * the task lock can stall the process.
+ * with the blank lines a standalone one leaves. Null when fenced or inline code
+ * quotes the asset, or another reference to it remains. Matches text, because
+ * parsing Markdown of any length under the task lock can stall the process.
  */
 export function removeAttachmentEmbeds(content: string, assetId: string) {
+  for (const code of [fencedBlocks, codeSpans])
+    for (const [sample] of content.matchAll(code))
+      if (contentReferencesAsset(sample, assetId)) return null;
   // Any origin: saved embeds carry whichever address the uploader reached.
   const url = `(?:https?://[^\\s"'<>()]*)?/api/asset/${assetId}`;
   // Only the first such attribute can match, which keeps a long tag linear.
