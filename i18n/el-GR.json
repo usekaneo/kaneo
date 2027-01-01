@@ -945,12 +945,12 @@
 			"archiving": "Αρχειοθέτηση…",
 			"toastArchived": "Το έργο αρχειοθετήθηκε",
 			"toastArchiveError": "Η αρχειοθέτηση του έργου απέτυχε",
-			"duplicateAction": "Duplicate",
-			"duplicateDescription": "Copy board columns and custom fields into a new project. Tasks and integrations are not copied.",
-			"duplicateError": "Failed to duplicate project",
-			"duplicateSuccess": "Project duplicated",
-			"duplicateTitle": "Duplicate project",
-			"duplicateSaveError": "Project settings could not be saved, so duplication was canceled"
+			"duplicateAction": "Διπλασιασμός",
+			"duplicateDescription": "Αντιγραφή στηλών πίνακα και προσαρμοσμένων πεδίων σε ένα νέο έργο. Οι εργασίες και οι ενσωματώσεις δεν αντιγράφονται.",
+			"duplicateError": "Αποτυχία διπλασιασμού έργου",
+			"duplicateSuccess": "Το έργο διπλασιάστηκε",
+			"duplicateTitle": "Διπλασιασμός έργου",
+			"duplicateSaveError": "Δεν ήταν δυνατή η αποθήκευση των ρυθμίσεων έργου, επομένως ο διπλασιασμός ακυρώθηκε"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Ενσωματώσεις",

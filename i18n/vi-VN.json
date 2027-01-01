@@ -1197,12 +1197,12 @@
 			"archiving": "Đang lưu trữ…",
 			"toastArchived": "Đã lưu trữ dự án",
 			"toastArchiveError": "Không thể lưu trữ dự án",
-			"duplicateAction": "Duplicate",
-			"duplicateDescription": "Copy board columns and custom fields into a new project. Tasks and integrations are not copied.",
-			"duplicateError": "Failed to duplicate project",
-			"duplicateSuccess": "Project duplicated",
-			"duplicateTitle": "Duplicate project",
-			"duplicateSaveError": "Project settings could not be saved, so duplication was canceled"
+			"duplicateAction": "Nhân bản",
+			"duplicateDescription": "Sao chép các cột bảng và trường tùy chỉnh vào dự án mới. Công việc và tích hợp không được sao chép.",
+			"duplicateError": "Không thể nhân bản dự án",
+			"duplicateSuccess": "Đã nhân bản dự án",
+			"duplicateTitle": "Nhân bản dự án",
+			"duplicateSaveError": "Không thể lưu cài đặt dự án, vì vậy việc nhân bản đã bị hủy"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Tích hợp",

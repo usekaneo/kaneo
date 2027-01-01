@@ -1197,12 +1197,12 @@
 			"archiving": "संग्रहित किया जा रहा है…",
 			"toastArchived": "प्रोजेक्ट संग्रहित हो गया",
 			"toastArchiveError": "प्रोजेक्ट संग्रहित नहीं हो सका",
-			"duplicateAction": "Duplicate",
-			"duplicateDescription": "Copy board columns and custom fields into a new project. Tasks and integrations are not copied.",
-			"duplicateError": "Failed to duplicate project",
-			"duplicateSuccess": "Project duplicated",
-			"duplicateTitle": "Duplicate project",
-			"duplicateSaveError": "Project settings could not be saved, so duplication was canceled"
+			"duplicateAction": "डुप्लिकेट करें",
+			"duplicateDescription": "बोर्ड कॉलम और कस्टम फ़ील्ड को नए प्रोजेक्ट में कॉपी करें। टास्क और इंटिग्रेशन कॉपी नहीं किए जाते।",
+			"duplicateError": "प्रोजेक्ट डुप्लिकेट नहीं हो सका",
+			"duplicateSuccess": "प्रोजेक्ट डुप्लिकेट हो गया",
+			"duplicateTitle": "प्रोजेक्ट डुप्लिकेट करें",
+			"duplicateSaveError": "प्रोजेक्ट सेटिंग सहेजी नहीं जा सकीं, इसलिए डुप्लिकेशन रद्द कर दिया गया"
 		},
 		"projectIntegrations": {
 			"pageTitle": "एकीकरण",

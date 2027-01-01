@@ -1188,12 +1188,12 @@
 			"archiving": "アーカイブ中…",
 			"toastArchived": "プロジェクトをアーカイブしました",
 			"toastArchiveError": "プロジェクトをアーカイブできませんでした",
-			"duplicateAction": "Duplicate",
-			"duplicateDescription": "Copy board columns and custom fields into a new project. Tasks and integrations are not copied.",
-			"duplicateError": "Failed to duplicate project",
-			"duplicateSuccess": "Project duplicated",
-			"duplicateTitle": "Duplicate project",
-			"duplicateSaveError": "Project settings could not be saved, so duplication was canceled"
+			"duplicateAction": "複製",
+			"duplicateDescription": "ボードの列とカスタムフィールドを新しいプロジェクトにコピーします。タスクと連携はコピーされません。",
+			"duplicateError": "プロジェクトを複製できませんでした",
+			"duplicateSuccess": "プロジェクトを複製しました",
+			"duplicateTitle": "プロジェクトを複製",
+			"duplicateSaveError": "プロジェクト設定を保存できなかったため、複製をキャンセルしました"
 		},
 		"projectIntegrations": {
 			"pageTitle": "連携",

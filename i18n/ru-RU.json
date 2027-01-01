@@ -961,12 +961,12 @@
 			"archiving": "Архивация…",
 			"toastArchived": "Проект архивирован",
 			"toastArchiveError": "Не удалось архивировать проект",
-			"duplicateAction": "Duplicate",
-			"duplicateDescription": "Copy board columns and custom fields into a new project. Tasks and integrations are not copied.",
-			"duplicateError": "Failed to duplicate project",
-			"duplicateSuccess": "Project duplicated",
-			"duplicateTitle": "Duplicate project",
-			"duplicateSaveError": "Project settings could not be saved, so duplication was canceled"
+			"duplicateAction": "Дублировать",
+			"duplicateDescription": "Скопировать столбцы доски и пользовательские поля в новый проект. Задачи и интеграции не копируются.",
+			"duplicateError": "Не удалось дублировать проект",
+			"duplicateSuccess": "Проект дублирован",
+			"duplicateTitle": "Дублировать проект",
+			"duplicateSaveError": "Не удалось сохранить настройки проекта, поэтому дублирование отменено"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Интеграции",

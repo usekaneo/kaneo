@@ -945,12 +945,12 @@
 			"archiving": "Архивирање…",
 			"toastArchived": "Проектот е архивиран",
 			"toastArchiveError": "Проектот не можеше да се архивира",
-			"duplicateAction": "Duplicate",
-			"duplicateDescription": "Copy board columns and custom fields into a new project. Tasks and integrations are not copied.",
-			"duplicateError": "Failed to duplicate project",
-			"duplicateSuccess": "Project duplicated",
-			"duplicateTitle": "Duplicate project",
-			"duplicateSaveError": "Project settings could not be saved, so duplication was canceled"
+			"duplicateAction": "Дуплирај",
+			"duplicateDescription": "Копирај ги колоните од таблата и сопствените полиња во нов проект. Задачите и интеграциите не се копираат.",
+			"duplicateError": "Проектот не можеше да се дуплира",
+			"duplicateSuccess": "Проектот е дуплиран",
+			"duplicateTitle": "Дуплирај проект",
+			"duplicateSaveError": "Поставките на проектот не можеше да се зачуваат, па дуплирањето беше откажано"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Интеграции",

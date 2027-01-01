@@ -1206,12 +1206,12 @@
 			"archiving": "Arquivando…",
 			"toastArchived": "Projeto arquivado",
 			"toastArchiveError": "Não foi possível arquivar o projeto",
-			"duplicateAction": "Duplicate",
-			"duplicateDescription": "Copy board columns and custom fields into a new project. Tasks and integrations are not copied.",
-			"duplicateError": "Failed to duplicate project",
-			"duplicateSuccess": "Project duplicated",
-			"duplicateTitle": "Duplicate project",
-			"duplicateSaveError": "Project settings could not be saved, so duplication was canceled"
+			"duplicateAction": "Duplicar",
+			"duplicateDescription": "Copie as colunas do quadro e os campos personalizados para um novo projeto. Tarefas e integrações não são copiadas.",
+			"duplicateError": "Não foi possível duplicar o projeto",
+			"duplicateSuccess": "Projeto duplicado",
+			"duplicateTitle": "Duplicar projeto",
+			"duplicateSaveError": "Não foi possível salvar as configurações do projeto, portanto a duplicação foi cancelada"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Integrações",

@@ -937,12 +937,12 @@
 			"archiving": "보관 중…",
 			"toastArchived": "프로젝트가 보관되었습니다",
 			"toastArchiveError": "프로젝트를 보관하지 못했습니다",
-			"duplicateAction": "Duplicate",
-			"duplicateDescription": "Copy board columns and custom fields into a new project. Tasks and integrations are not copied.",
-			"duplicateError": "Failed to duplicate project",
-			"duplicateSuccess": "Project duplicated",
-			"duplicateTitle": "Duplicate project",
-			"duplicateSaveError": "Project settings could not be saved, so duplication was canceled"
+			"duplicateAction": "복제",
+			"duplicateDescription": "보드 열과 사용자 지정 필드를 새 프로젝트로 복사합니다. 작업과 연동은 복사되지 않습니다.",
+			"duplicateError": "프로젝트를 복제하지 못했습니다",
+			"duplicateSuccess": "프로젝트가 복제되었습니다",
+			"duplicateTitle": "프로젝트 복제",
+			"duplicateSaveError": "프로젝트 설정을 저장하지 못해 복제가 취소되었습니다"
 		},
 		"projectIntegrations": {
 			"pageTitle": "연동",

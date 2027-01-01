@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import {
@@ -46,14 +46,57 @@ export default async function duplicateProject(
       throw new HTTPException(500, { message: "Project creation failed" });
     }
 
-    const columns = await tx
-      .select()
-      .from(columnTable)
-      .where(eq(columnTable.projectId, projectId));
-    const fields = await tx
-      .select()
-      .from(customFieldDefinitionTable)
-      .where(eq(customFieldDefinitionTable.projectId, projectId));
+    // Both collections must come from the same statement snapshot.
+    const { rows } = await tx.execute<{
+      columns: Pick<
+        typeof columnTable.$inferSelect,
+        "name" | "slug" | "position" | "icon" | "color" | "isFinal"
+      >[];
+      fields: Pick<
+        typeof customFieldDefinitionTable.$inferSelect,
+        | "name"
+        | "type"
+        | "required"
+        | "defaultValue"
+        | "options"
+        | "hiddenOptions"
+        | "position"
+      >[];
+    }>(sql`
+        SELECT
+          COALESCE((
+            SELECT jsonb_agg(jsonb_build_object(
+              'name', ${columnTable.name},
+              'slug', ${columnTable.slug},
+              'position', ${columnTable.position},
+              'icon', ${columnTable.icon},
+              'color', ${columnTable.color},
+              'isFinal', ${columnTable.isFinal}
+            ))
+            FROM ${columnTable}
+            WHERE ${columnTable.projectId} = ${projectId}
+          ), '[]'::jsonb) AS columns,
+          COALESCE((
+            SELECT jsonb_agg(jsonb_build_object(
+              'name', ${customFieldDefinitionTable.name},
+              'type', ${customFieldDefinitionTable.type},
+              'required', ${customFieldDefinitionTable.required},
+              'defaultValue', ${customFieldDefinitionTable.defaultValue},
+              'options', ${customFieldDefinitionTable.options},
+              'hiddenOptions', ${customFieldDefinitionTable.hiddenOptions},
+              'position', ${customFieldDefinitionTable.position}
+            ))
+            FROM ${customFieldDefinitionTable}
+            WHERE ${customFieldDefinitionTable.projectId} = ${projectId}
+          ), '[]'::jsonb) AS fields
+      `);
+    const configuration = rows[0];
+    if (!configuration) {
+      throw new HTTPException(500, {
+        message: "Project configuration read failed",
+      });
+    }
+    const { columns, fields } = configuration;
     if (columns.length) {
       await tx.insert(columnTable).values(
         columns.map(({ name, slug, position, icon, color, isFinal }) => ({
@@ -70,15 +113,22 @@ export default async function duplicateProject(
     if (fields.length) {
       await tx.insert(customFieldDefinitionTable).values(
         fields.map(
-          ({ name, type, required, defaultValue, options, position }) => ({
+          ({
+            name,
+            type,
+            required,
+            defaultValue,
+            options,
+            hiddenOptions,
+            position,
+          }) => ({
             projectId: created.id,
             name,
             type,
             required,
             defaultValue,
             options,
-            // Hidden options only preserve values on existing tasks; the copy has none.
-            hiddenOptions: [],
+            hiddenOptions,
             position,
           }),
         ),

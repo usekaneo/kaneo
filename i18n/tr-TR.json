@@ -945,12 +945,12 @@
 			"archiving": "Arşivleniyor…",
 			"toastArchived": "Proje arşivlendi",
 			"toastArchiveError": "Proje arşivlenemedi",
-			"duplicateAction": "Duplicate",
-			"duplicateDescription": "Copy board columns and custom fields into a new project. Tasks and integrations are not copied.",
-			"duplicateError": "Failed to duplicate project",
-			"duplicateSuccess": "Project duplicated",
-			"duplicateTitle": "Duplicate project",
-			"duplicateSaveError": "Project settings could not be saved, so duplication was canceled"
+			"duplicateAction": "Kopyala",
+			"duplicateDescription": "Pano sütunlarını ve özel alanları yeni bir projeye kopyalayın. Görevler ve entegrasyonlar kopyalanmaz.",
+			"duplicateError": "Proje kopyalanamadı",
+			"duplicateSuccess": "Proje kopyalandı",
+			"duplicateTitle": "Projeyi kopyala",
+			"duplicateSaveError": "Proje ayarları kaydedilemediği için kopyalama iptal edildi"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Entegrasyonlar",

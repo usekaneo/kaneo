@@ -1197,12 +1197,12 @@
 			"archiving": "正在归档…",
 			"toastArchived": "项目已归档",
 			"toastArchiveError": "无法归档项目",
-			"duplicateAction": "Duplicate",
-			"duplicateDescription": "Copy board columns and custom fields into a new project. Tasks and integrations are not copied.",
-			"duplicateError": "Failed to duplicate project",
-			"duplicateSuccess": "Project duplicated",
-			"duplicateTitle": "Duplicate project",
-			"duplicateSaveError": "Project settings could not be saved, so duplication was canceled"
+			"duplicateAction": "复制",
+			"duplicateDescription": "将看板列和自定义字段复制到新项目。不会复制任务和集成。",
+			"duplicateError": "无法复制项目",
+			"duplicateSuccess": "项目已复制",
+			"duplicateTitle": "复制项目",
+			"duplicateSaveError": "无法保存项目设置，因此已取消复制"
 		},
 		"projectIntegrations": {
 			"pageTitle": "集成",

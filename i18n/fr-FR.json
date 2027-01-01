@@ -953,12 +953,12 @@
 			"archiving": "Archivage…",
 			"toastArchived": "Projet archivé",
 			"toastArchiveError": "Impossible d’archiver le projet",
-			"duplicateAction": "Duplicate",
-			"duplicateDescription": "Copy board columns and custom fields into a new project. Tasks and integrations are not copied.",
-			"duplicateError": "Failed to duplicate project",
-			"duplicateSuccess": "Project duplicated",
-			"duplicateTitle": "Duplicate project",
-			"duplicateSaveError": "Project settings could not be saved, so duplication was canceled"
+			"duplicateAction": "Dupliquer",
+			"duplicateDescription": "Copiez les colonnes du tableau et les champs personnalisés dans un nouveau projet. Les tâches et les intégrations ne sont pas copiées.",
+			"duplicateError": "Impossible de dupliquer le projet",
+			"duplicateSuccess": "Projet dupliqué",
+			"duplicateTitle": "Dupliquer le projet",
+			"duplicateSaveError": "Les paramètres du projet n’ont pas pu être enregistrés, donc la duplication a été annulée"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Intégrations",
