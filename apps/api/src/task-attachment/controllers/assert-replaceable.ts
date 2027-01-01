@@ -6,12 +6,17 @@ import type { Transaction } from "./lock-task-attachment-scope";
 
 type Asset = typeof assetTable.$inferSelect;
 
-// The embed markup stays in place, so an image must remain an image.
+function mediaKind(contentType: string) {
+  if (isImageContentType(contentType)) return "image";
+  return contentType.toLowerCase().startsWith("video/") ? "video" : "file";
+}
+
+// The embed stays as it is, and its markup and MIME type pick what shows it.
 export function assertSameKind(asset: Asset, contentType: string) {
-  if ((asset.kind === "image") !== isImageContentType(contentType))
+  if (mediaKind(asset.mimeType) !== mediaKind(contentType))
     throw new HTTPException(400, {
       message:
-        "An image can only be replaced by an image, and a file by a file.",
+        "An image can only be replaced by an image, a video by a video, and another file by another file.",
     });
 }
 

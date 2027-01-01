@@ -10,7 +10,6 @@ import {
 } from "../../task/controllers/task-mutation-effects";
 import {
   appendEmbed,
-  findAttachmentEmbeds,
   isLegacyHtml,
   renderAttachmentEmbed,
 } from "../attachment-markup";
@@ -24,15 +23,6 @@ import type {
 } from "./lock-task-attachment-scope";
 
 type Written = { commentId?: string; publish: () => Promise<void> };
-
-// Text before the embed can turn it into literal code, such as an open fence.
-function assertEmbedRenders(content: string, assetId: string, apiUrl: string) {
-  if (findAttachmentEmbeds(content, assetId, apiUrl)?.length !== 1)
-    throw new HTTPException(409, {
-      message:
-        "The attachment cannot be embedded here. Close any open code block or HTML tag first.",
-    });
-}
 
 async function addEmbedComment(
   tx: Transaction,
@@ -76,7 +66,6 @@ async function appendToDescription(
   { taskId, workspaceId }: AttachmentScope,
   userId: string,
   embed: (asHtml: boolean) => string,
-  isRendered: (content: string) => void,
 ): Promise<Written> {
   const [before] = await tx
     .select()
@@ -85,7 +74,6 @@ async function appendToDescription(
   if (!before) throw new HTTPException(404, { message: "Task not found" });
   const added = embed(isLegacyHtml(before.description ?? ""));
   const description = appendEmbed(before.description, added);
-  isRendered(description);
   const [after] = await tx
     .update(taskTable)
     .set({ description })
@@ -128,17 +116,15 @@ export async function finalizeTaskAttachment(
     surface: placement,
     embed: true,
     onInsert: (tx, inserted, scope) => {
-      const embed = (asHtml = false) =>
+      const embed = (asHtml: boolean) =>
         renderAttachmentEmbed({
           ...serializeAttachment(inserted, apiUrl),
           asHtml,
         });
-      const isRendered = (content: string) =>
-        assertEmbedRenders(content, inserted.id, apiUrl);
       if (placement === "description")
-        return appendToDescription(tx, scope, userId, embed, isRendered);
-      const content = [text?.trim(), embed()].filter(Boolean).join("\n\n");
-      isRendered(content);
+        return appendToDescription(tx, scope, userId, embed);
+      const intro = text?.trim() ?? "";
+      const content = appendEmbed(intro, embed(isLegacyHtml(intro)));
       return addEmbedComment(tx, scope, userId, content);
     },
   });

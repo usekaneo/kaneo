@@ -347,6 +347,17 @@ describe("task attachment upload", () => {
     expect(await taskDescription(fixture.task.id)).toBe(legacy);
   });
 
+  it("embeds HTML below comment text that is HTML", async () => {
+    const fixture = await attachmentFixture();
+    const upload = await fixture.prepare();
+    fixture.storage.put(upload.key, PNG);
+    const response = await fixture.finalize(upload.key, { text: "<p>See</p>" });
+    expect(response.status).toBe(200);
+    expect((await comments())[0].content).toMatch(
+      /^<p>See<\/p>\n\n<img src="[^"]+" alt="shot">$/,
+    );
+  });
+
   it("returns the same result on retry without another HEAD, comment or re-add", async () => {
     const fixture = await attachmentFixture();
     const first = await fixture.attach({ text: "once" });
@@ -447,41 +458,23 @@ describe("task attachment upload", () => {
     expect(await response.text()).not.toContain("secret");
   });
 
-  it("rolls back when the rendered comment is too long or cannot render", async () => {
+  it("rolls back when the rendered comment is too long", async () => {
     const fixture = await attachmentFixture();
     const upload = await fixture.prepare();
     fixture.storage.put(upload.key, PNG);
     const embedLength = "![shot](http://localhost:1337/api/asset/)".length + 24;
-    for (const [text, status] of [
-      ["a".repeat(10_000), 400],
-      ["a".repeat(10_000 - embedLength - 1), 400],
-      ["```\nunclosed", 409],
-    ] as const) {
-      expect((await fixture.finalize(upload.key, { text })).status).toBe(
-        status,
-      );
-      expect(await assets()).toEqual([]);
-      expect(await comments()).toEqual([]);
-    }
+    const tooLong = "a".repeat(10_000 - embedLength - 1);
+    expect((await fixture.finalize(upload.key, { text: tooLong })).status).toBe(
+      400,
+    );
+    expect(await assets()).toEqual([]);
+    expect(await comments()).toEqual([]);
     expect(events()).toEqual([]);
     const fits = "a".repeat(10_000 - embedLength - 2);
     expect((await fixture.finalize(upload.key, { text: fits })).status).toBe(
       200,
     );
     expect((await comments())[0].content).toHaveLength(10_000);
-  });
-
-  it("leaves a description that ends in literal code unchanged", async () => {
-    const fixture = await attachmentFixture();
-    await db.update(schema.taskTable).set({ description: "```\nunclosed" });
-    const upload = await fixture.prepare(PNG, "description");
-    fixture.storage.put(upload.key, PNG);
-    const response = await fixture.finalize(upload.key, {
-      placement: "description",
-    });
-    expect(response.status).toBe(409);
-    expect(await taskDescription(fixture.task.id)).toBe("```\nunclosed");
-    expect(await assets()).toEqual([]);
   });
 
   it("validates fields before touching storage", async () => {

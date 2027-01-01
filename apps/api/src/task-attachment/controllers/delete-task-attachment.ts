@@ -32,7 +32,6 @@ async function planRemoval(
   taskId: string,
   assetId: string,
   userId: string,
-  apiUrl: string,
 ) {
   const references = await findAssetReferences(tx, taskId, assetId, userId);
   const blockedBy = (location: string) =>
@@ -42,7 +41,7 @@ async function planRemoval(
   const [blocker] = references.blocked;
   if (blocker) throw blockedBy(blocker);
   const without = (content: string, location: string) => {
-    const next = removeAttachmentEmbeds(content, assetId, apiUrl);
+    const next = removeAttachmentEmbeds(content, assetId);
     if (next === null) throw blockedBy(location);
     return next;
   };
@@ -83,7 +82,7 @@ export async function deleteTaskAttachment(
       throw new HTTPException(409, {
         message: "The attachment changed. Try again.",
       });
-    const plan = await planRemoval(tx, taskId, asset.id, userId, apiUrl);
+    const plan = await planRemoval(tx, taskId, asset.id, userId);
 
     let mutation: Parameters<typeof publishTaskMutation> | undefined;
     if (plan.description !== undefined) {

@@ -1,7 +1,6 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, ilike } from "drizzle-orm";
 import { activityTable, commentTable, taskTable } from "../../database/schema";
-import { referencesAsset } from "../attachment-markup";
-import { attachmentApiUrl } from "../serialize-attachment";
+import { contentReferencesAsset } from "../../storage/cleanup-assets";
 import type { Transaction } from "./lock-task-attachment-scope";
 
 /**
@@ -17,22 +16,32 @@ export async function findAssetReferences(
   userId: string,
 ) {
   const references = (row: { content: string | null }) =>
-    referencesAsset(row.content ?? "", assetId, attachmentApiUrl());
+    contentReferencesAsset(row.content, assetId);
+  const pattern = `%/api/asset/${assetId}%`;
   const [task] = await tx
     .select({ description: taskTable.description })
     .from(taskTable)
     .where(eq(taskTable.id, taskId));
   const description = task?.description ?? "";
-  // Every comment, because an encoded URL slips past any filter in SQL.
   const activities = await tx
     .select()
     .from(activityTable)
-    .where(eq(activityTable.taskId, taskId))
+    .where(
+      and(
+        eq(activityTable.taskId, taskId),
+        ilike(activityTable.content, pattern),
+      ),
+    )
     .orderBy(asc(activityTable.createdAt), asc(activityTable.id));
   const legacy = await tx
     .select({ id: commentTable.id, content: commentTable.content })
     .from(commentTable)
-    .where(eq(commentTable.taskId, taskId));
+    .where(
+      and(
+        eq(commentTable.taskId, taskId),
+        ilike(commentTable.content, pattern),
+      ),
+    );
 
   const comments: { id: string; content: string }[] = [];
   const blocked: string[] = [];

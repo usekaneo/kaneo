@@ -96,7 +96,7 @@ const prepareReplacementRoute = createRoute({
   tags: ["Task Attachments"],
   summary: "Create attachment replacement upload URL",
   description:
-    "Get a presigned URL for new bytes of an attachment. PUT them to it with the returned headers and an exact Content-Length, then call the replace route. An image can only be replaced by an image, and a file by a file.",
+    "Get a presigned URL for new bytes of an attachment. PUT them to it with the returned headers and an exact Content-Length, then call the replace route. An image can only be replaced by an image, a video by a video, and another file by another file.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
