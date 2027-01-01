@@ -1196,7 +1196,13 @@
 			"archiveProjectDescription": "“{{name}}” — Layihə siyahısından yox olur. Sonradan bərpa edə bilərsiniz.",
 			"archiving": "Arxivləşdirilir…",
 			"toastArchived": "Layihə arxivləşdirildi",
-			"toastArchiveError": "Layihə arxivləşdirilə bilmədi"
+			"toastArchiveError": "Layihə arxivləşdirilə bilmədi",
+			"duplicateAction": "Duplicate",
+			"duplicateDescription": "Copy board columns and custom fields into a new project. Tasks and integrations are not copied.",
+			"duplicateError": "Failed to duplicate project",
+			"duplicateSuccess": "Project duplicated",
+			"duplicateTitle": "Duplicate project",
+			"duplicateSaveError": "Project settings could not be saved, so duplication was canceled"
 		},
 		"projectIntegrations": {
 			"pageTitle": "İnteqrasiyalar",

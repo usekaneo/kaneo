@@ -1107,7 +1107,13 @@
 			"archiveProjectDescription": "“{{name}}” — Es verschwindet aus der Projektliste. Du kannst es später wiederherstellen.",
 			"archiving": "Wird archiviert…",
 			"toastArchived": "Projekt archiviert",
-			"toastArchiveError": "Projekt konnte nicht archiviert werden"
+			"toastArchiveError": "Projekt konnte nicht archiviert werden",
+			"duplicateAction": "Duplizieren",
+			"duplicateDescription": "Board-Spalten und benutzerdefinierte Felder in ein neues Projekt kopieren. Aufgaben und Integrationen werden nicht kopiert.",
+			"duplicateError": "Projekt konnte nicht dupliziert werden",
+			"duplicateSaveError": "Projekteinstellungen konnten nicht gespeichert werden; das Duplizieren wurde abgebrochen",
+			"duplicateSuccess": "Projekt dupliziert",
+			"duplicateTitle": "Projekt duplizieren"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Integrationen",

@@ -960,7 +960,13 @@
 			"archiveProjectDescription": "“{{name}}” — Он исчезнет из списка проектов. Позже его можно будет восстановить.",
 			"archiving": "Архивация…",
 			"toastArchived": "Проект архивирован",
-			"toastArchiveError": "Не удалось архивировать проект"
+			"toastArchiveError": "Не удалось архивировать проект",
+			"duplicateAction": "Duplicate",
+			"duplicateDescription": "Copy board columns and custom fields into a new project. Tasks and integrations are not copied.",
+			"duplicateError": "Failed to duplicate project",
+			"duplicateSuccess": "Project duplicated",
+			"duplicateTitle": "Duplicate project",
+			"duplicateSaveError": "Project settings could not be saved, so duplication was canceled"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Интеграции",

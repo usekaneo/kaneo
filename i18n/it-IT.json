@@ -1205,7 +1205,13 @@
 			"archiveProjectDescription": "“{{name}}” — Scompare dall'elenco dei progetti. Potrai ripristinarlo in seguito.",
 			"archiving": "Archiviazione…",
 			"toastArchived": "Progetto archiviato",
-			"toastArchiveError": "Impossibile archiviare il progetto"
+			"toastArchiveError": "Impossibile archiviare il progetto",
+			"duplicateAction": "Duplicate",
+			"duplicateDescription": "Copy board columns and custom fields into a new project. Tasks and integrations are not copied.",
+			"duplicateError": "Failed to duplicate project",
+			"duplicateSuccess": "Project duplicated",
+			"duplicateTitle": "Duplicate project",
+			"duplicateSaveError": "Project settings could not be saved, so duplication was canceled"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Integrazioni",

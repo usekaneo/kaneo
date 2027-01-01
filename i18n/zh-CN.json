@@ -1196,7 +1196,13 @@
 			"archiveProjectDescription": "“{{name}}” — 项目将从列表中隐藏，你可以稍后恢复。",
 			"archiving": "正在归档…",
 			"toastArchived": "项目已归档",
-			"toastArchiveError": "无法归档项目"
+			"toastArchiveError": "无法归档项目",
+			"duplicateAction": "Duplicate",
+			"duplicateDescription": "Copy board columns and custom fields into a new project. Tasks and integrations are not copied.",
+			"duplicateError": "Failed to duplicate project",
+			"duplicateSuccess": "Project duplicated",
+			"duplicateTitle": "Duplicate project",
+			"duplicateSaveError": "Project settings could not be saved, so duplication was canceled"
 		},
 		"projectIntegrations": {
 			"pageTitle": "集成",

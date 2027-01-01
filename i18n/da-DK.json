@@ -1930,7 +1930,13 @@
 			"toastArchived": "Projekt arkiveret",
 			"toastArchiveError": "Projektet kunne ikke arkiveres",
 			"archiveProjectDescription": "“{{name}}” — Det forsvinder fra projektlisten. Du kan gendanne det senere.",
-			"archiveModalDescription": "“{{name}}” — Det forsvinder fra projektlisten. Du kan gendanne det senere."
+			"archiveModalDescription": "“{{name}}” — Det forsvinder fra projektlisten. Du kan gendanne det senere.",
+			"duplicateAction": "Duplicate",
+			"duplicateDescription": "Copy board columns and custom fields into a new project. Tasks and integrations are not copied.",
+			"duplicateError": "Failed to duplicate project",
+			"duplicateSuccess": "Project duplicated",
+			"duplicateTitle": "Duplicate project",
+			"duplicateSaveError": "Project settings could not be saved, so duplication was canceled"
 		},
 		"tangledIntegration": {
 			"instructions": "Vælg en spindle i Tangled, og opret derefter en signeret webhook med URL'en nedenfor. Kaneo-API'et skal være offentligt tilgængeligt uden omdirigeringer. Pull request-hændelser linkes ikke automatisk.",

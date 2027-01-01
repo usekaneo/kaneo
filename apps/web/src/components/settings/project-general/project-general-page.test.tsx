@@ -51,6 +51,7 @@ vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
 }));
 vi.mock("@/hooks/use-workspace-permission", () => ({
   useWorkspacePermission: () => ({
+    canCreateProjects: () => false,
     canUpdateProjects: () => true,
     canDeleteProjects: () => false,
   }),
@@ -62,6 +63,9 @@ vi.mock("./project-background-row", () => ({
   ProjectBackgroundRow: () => null,
 }));
 vi.mock("./project-tasks-section", () => ({ ProjectTasksSection: () => null }));
+vi.mock("./duplicate-project-section", () => ({
+  DuplicateProjectSection: () => null,
+}));
 vi.mock("./project-danger-zone", () => ({ ProjectDangerZone: () => null }));
 
 afterEach(() => {

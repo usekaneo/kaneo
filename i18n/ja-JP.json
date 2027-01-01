@@ -1187,7 +1187,13 @@
 			"archiveProjectDescription": "“{{name}}” — プロジェクト一覧から非表示になります。後で復元できます。",
 			"archiving": "アーカイブ中…",
 			"toastArchived": "プロジェクトをアーカイブしました",
-			"toastArchiveError": "プロジェクトをアーカイブできませんでした"
+			"toastArchiveError": "プロジェクトをアーカイブできませんでした",
+			"duplicateAction": "Duplicate",
+			"duplicateDescription": "Copy board columns and custom fields into a new project. Tasks and integrations are not copied.",
+			"duplicateError": "Failed to duplicate project",
+			"duplicateSuccess": "Project duplicated",
+			"duplicateTitle": "Duplicate project",
+			"duplicateSaveError": "Project settings could not be saved, so duplication was canceled"
 		},
 		"projectIntegrations": {
 			"pageTitle": "連携",

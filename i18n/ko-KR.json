@@ -936,7 +936,13 @@
 			"archiveProjectDescription": "“{{name}}” — 프로젝트 목록에서 사라집니다. 나중에 복원할 수 있습니다.",
 			"archiving": "보관 중…",
 			"toastArchived": "프로젝트가 보관되었습니다",
-			"toastArchiveError": "프로젝트를 보관하지 못했습니다"
+			"toastArchiveError": "프로젝트를 보관하지 못했습니다",
+			"duplicateAction": "Duplicate",
+			"duplicateDescription": "Copy board columns and custom fields into a new project. Tasks and integrations are not copied.",
+			"duplicateError": "Failed to duplicate project",
+			"duplicateSuccess": "Project duplicated",
+			"duplicateTitle": "Duplicate project",
+			"duplicateSaveError": "Project settings could not be saved, so duplication was canceled"
 		},
 		"projectIntegrations": {
 			"pageTitle": "연동",

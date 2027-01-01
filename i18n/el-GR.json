@@ -944,7 +944,13 @@
 			"archiveProjectDescription": "“{{name}}” — Θα εξαφανιστεί από τη λίστα έργων. Μπορείτε να το επαναφέρετε αργότερα.",
 			"archiving": "Αρχειοθέτηση…",
 			"toastArchived": "Το έργο αρχειοθετήθηκε",
-			"toastArchiveError": "Η αρχειοθέτηση του έργου απέτυχε"
+			"toastArchiveError": "Η αρχειοθέτηση του έργου απέτυχε",
+			"duplicateAction": "Duplicate",
+			"duplicateDescription": "Copy board columns and custom fields into a new project. Tasks and integrations are not copied.",
+			"duplicateError": "Failed to duplicate project",
+			"duplicateSuccess": "Project duplicated",
+			"duplicateTitle": "Duplicate project",
+			"duplicateSaveError": "Project settings could not be saved, so duplication was canceled"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Ενσωματώσεις",
