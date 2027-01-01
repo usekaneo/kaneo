@@ -80,7 +80,7 @@ function everyRequest(
   taskId = fixture.task.id,
 ) {
   const base = `/task-attachment/${taskId}`;
-  const key = "workspace/a/project/b/task/c/comments/embed/x.png";
+  const key = "workspace/a/project/b/task/c/comments/x.png";
   return {
     reads: {
       list: () => fixture.request("GET", base, undefined, headers),
@@ -493,6 +493,28 @@ describe("task attachment upload", () => {
         400,
       );
     expect(getSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it("holds no lock on the task while it signs", async () => {
+    const fixture = await attachmentFixture();
+    const { attachment } = await fixture.attach();
+    const sign = vi.mocked(getSignedUrl);
+    const original = sign.getMockImplementation()!;
+    sign.mockImplementation(async (...args) => {
+      await db
+        .select({ id: schema.taskTable.id })
+        .from(schema.taskTable)
+        .for("update", { noWait: true });
+      return original(...args);
+    });
+    try {
+      await fixture.prepare();
+      await fixture.prepareReplacement(attachment.id);
+      const download = `${fixture.base}/${attachment.id}/download`;
+      expect((await fixture.request("GET", download)).status).toBe(200);
+    } finally {
+      sign.mockImplementation(original);
+    }
   });
 
   it("signs with no-store and an expiry matching the signature", async () => {

@@ -16,7 +16,7 @@ export async function createReplacementUpload(
   file: { filename: string; contentType: string; size: number },
 ) {
   assertUploadAllowed(file.contentType, file.size);
-  return db.transaction(async (tx) => {
+  const { scope, asset } = await db.transaction(async (tx) => {
     const scope = await lockTaskAttachmentScope(tx, access, {
       action: "update",
       lock: "share",
@@ -24,16 +24,18 @@ export async function createReplacementUpload(
     const asset = await lockAttachment(tx, scope, attachmentId, "share");
     assertSameKind(asset, file.contentType);
     await assertReferencesEditable(tx, asset, access.userId);
-    return createTaskImageUploadUrl({
-      ...scope,
-      ...file,
-      surface: "description",
-      replacement: {
-        attachmentId,
-        version: objectKeyVersion(asset.objectKey),
-      },
-    }).catch(() => {
-      throw new HTTPException(503, { message: "Storage is unavailable." });
-    });
+    return { scope, asset };
+  });
+  // Signing can fetch credentials, so it holds no connection or locks.
+  return createTaskImageUploadUrl({
+    ...scope,
+    ...file,
+    surface: "description",
+    replacement: {
+      attachmentId,
+      version: objectKeyVersion(asset.objectKey),
+    },
+  }).catch(() => {
+    throw new HTTPException(503, { message: "Storage is unavailable." });
   });
 }

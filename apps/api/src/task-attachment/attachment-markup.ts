@@ -37,6 +37,19 @@ export function renderAttachmentEmbed(file: {
   return `![${alt.replace(/[\\[\]]/g, (character) => `\\${character}`)}](${file.url})`;
 }
 
+// PostgreSQL text cannot hold NUL, so it can stand for an embed until the blank
+// lines around it are gone. One pattern for both would backtrack exponentially.
+const REMOVED = "\0";
+const removedLines = new RegExp(
+  [
+    // Extra blank lines would show as empty paragraphs in the editor.
+    String.raw`(?<=^|\n[ \t]*\r?\n)[ \t]*${REMOVED}[\s${REMOVED}]*(?:\n|$)`,
+    String.raw`(?<=\n)[ \t]*${REMOVED}[ \t${REMOVED}]*(?:\r?\n|$)`,
+    REMOVED,
+  ].join("|"),
+  "g",
+);
+
 /**
  * Removes every embed of the asset that the editor, the CLI or this API wrote,
  * with the blank lines a standalone one leaves. Null when another reference to
@@ -46,23 +59,20 @@ export function renderAttachmentEmbed(file: {
 export function removeAttachmentEmbeds(content: string, assetId: string) {
   // Any origin: saved embeds carry whichever address the uploader reached.
   const url = `(?:https?://[^\\s"'<>()]*)?/api/asset/${assetId}`;
-  // Only the first such attribute can match. With a repeated one in play, each
-  // tag would double the work.
+  // Only the first such attribute can match, which keeps a long tag linear.
   const attributes = (name: string) =>
     String.raw`\b(?:(?!\s${name}=)[^<>])*\s${name}="${url}"[^<>]*`;
   const title = String.raw`(?: "(?:\\.|[^"\\\n]){0,300}")?`;
-  const embed = `(?:${[
-    String.raw`!\[(?:\\.|[^\]\\\n]){0,300}\]\(<?${url}>?${title}\)`,
+  // The comment editor leaves brackets in alt text unescaped.
+  const alt = String.raw`(?:\\.|\[[^[\]\\\n]*\]|[^\]\\\n]){0,300}`;
+  const embed = [
+    String.raw`!\[${alt}\]\(<?${url}>?${title}\)`,
     `<img${attributes("src")}>`,
     String.raw`<kaneo-attachment${attributes("url")}(?:>\s*</kaneo-attachment>|/>)`,
-  ].join("|")})`;
-  const embeds = String.raw`${embed}(?:\s*${embed})*`;
-  const removable = [
-    // Extra blank lines would show as empty paragraphs in the editor.
-    String.raw`(?<=^|\n[ \t]*\r?\n)[ \t]*${embeds}(?:[ \t]*(?:\r?\n|$))+`,
-    String.raw`(?<=\n)[ \t]*${embeds}[ \t]*(?:\r?\n|$)`,
-    embeds,
   ].join("|");
-  const result = content.replace(new RegExp(removable, "gi"), "").trimEnd();
+  const result = content
+    .replace(new RegExp(embed, "gi"), REMOVED)
+    .replace(removedLines, "")
+    .trimEnd();
   return contentReferencesAsset(result, assetId) ? null : result;
 }

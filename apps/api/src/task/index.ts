@@ -1263,36 +1263,34 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
 
     assertUploadAllowed(contentType, size);
 
-    const upload = await db.transaction(async (tx) => {
-      const scope = await lockTaskAttachmentScope(
-        tx,
-        {
-          taskId: id,
-          workspaceId: c.get("workspaceId"),
-          userId: c.get("userId"),
-        },
-        { action: "update", lock: "share" },
-      );
-      try {
-        return await createTaskImageUploadUrl({
-          ...scope,
-          surface,
-          filename,
-          contentType,
-          size,
-        });
-      } catch (error) {
-        throw new HTTPException(503, {
-          message:
-            error instanceof Error
-              ? error.message
-              : "Image uploads are not configured",
-        });
-      }
-    });
+    const access = {
+      taskId: id,
+      workspaceId: c.get("workspaceId"),
+      userId: c.get("userId"),
+    };
+    const scope = await db.transaction((tx) =>
+      lockTaskAttachmentScope(tx, access, { action: "update", lock: "share" }),
+    );
 
-    c.header("Cache-Control", "no-store");
-    return c.json(upload, 200);
+    try {
+      const upload = await createTaskImageUploadUrl({
+        ...scope,
+        surface,
+        filename,
+        contentType,
+        size,
+      });
+
+      c.header("Cache-Control", "no-store");
+      return c.json(upload, 200);
+    } catch (error) {
+      throw new HTTPException(503, {
+        message:
+          error instanceof Error
+            ? error.message
+            : "Image uploads are not configured",
+      });
+    }
   })
   .openapi(finalizeTaskImageUploadRoute, async (c) => {
     const { id } = c.req.valid("param");

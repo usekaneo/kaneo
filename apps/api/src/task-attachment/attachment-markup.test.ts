@@ -66,6 +66,7 @@ describe("removeAttachmentEmbeds", () => {
     ["a Markdown image", `before\n\n${image}\n\nafter`, "before\n\nafter"],
     ["a titled image", `x ![a](${url} "The \\"title\\"") y`, "x  y"],
     ["escaped alt text", `![a \\[1\\] \\\\](${url})`, ""],
+    ["unescaped brackets", `![[draft] logo [final]](${url})`, ""],
     ["an angle URL", `![a](<${url}>)`, ""],
     ["a root-relative URL", `![a](/api/asset/${id})`, ""],
     [
@@ -82,7 +83,7 @@ describe("removeAttachmentEmbeds", () => {
     ["a file card between lines", `text\n${card}\nmore`, "text\nmore"],
     ["a CRLF line", `one\r\n${image}\r\ntwo`, "one\r\ntwo"],
     ["a line before a paragraph", `a\n${image}\n\nb`, "a\n\nb"],
-    ["embeds within text", `x ${image} ${image} y`, "x  y"],
+    ["embeds within text", `x ${image} ${image} y`, "x   y"],
     ["every embed", `${image}\nx ${image}\n${card}`, "x"],
     ["a leading paragraph", `${image}\n\n    code`, "    code"],
     ["neighbouring paragraphs", `a\n\n${image}\n\n${card}\n\nb`, "a\n\nb"],
@@ -116,6 +117,7 @@ describe("removeAttachmentEmbeds", () => {
     " \n",
     `<img src="${url}" `,
     `<img src="${url}" src="${url}">`,
+    `![[a](${url})`,
     `${card.replace(" />", ` url="${url}" />`)}`,
   ])("handles a long run of %j quickly", (text) => {
     const start = performance.now();
