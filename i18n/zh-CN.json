@@ -219,8 +219,8 @@
 				"stuck": "页面没有跳转？",
 				"continue": "前往 {{provider}}"
 			},
-			"useCode": "Email me a code instead",
-			"usePassword": "Use a password instead"
+			"useCode": "改用邮箱验证码登录",
+			"usePassword": "改用密码登录"
 		},
 		"providers": {
 			"google": "Google",
@@ -1128,11 +1128,11 @@
 			"sectionDescription": "重命名标签或更改颜色，会同步更新所有使用该标签的任务。",
 			"sectionTitle": "工作区标签",
 			"subtitleWithWorkspace": "标签由 {{workspaceName}} 中的所有项目共享。",
-			"colorInvalid": "Enter a hex color, such as #1d4ed8",
-			"customColor": "Custom hex color",
-			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
-			"pickColor": "Pick a custom color",
-			"useColor": "Use this color"
+			"colorInvalid": "请输入十六进制颜色，例如 #1d4ed8",
+			"customColor": "自定义十六进制颜色",
+			"customColorPlaceholder": "自定义，例如 #1d4ed8",
+			"pickColor": "选择自定义颜色",
+			"useColor": "使用此颜色"
 		},
 		"projectGeneral": {
 			"pageTitle": "项目设置",
@@ -2599,9 +2599,9 @@
 				"webhookDeleted": "删除了 Webhook",
 				"webhookSecretRotated": "轮换了 Webhook 密钥",
 				"webhookUpdated": "更新了 Webhook",
-				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
-				"instanceEmailRemoved": "Removed email settings",
-				"instanceEmailUpdated": "Updated email settings"
+				"instanceEmailCodeSignInUpdated": "更改了邮箱验证码登录",
+				"instanceEmailRemoved": "移除了邮件设置",
+				"instanceEmailUpdated": "更新了邮件设置"
 			},
 			"categories": {
 				"all": "所有操作",
@@ -2953,34 +2953,34 @@
 			"repositoryDidHint": "如需更改仓库 DID，请断开并重新连接 Tangled。"
 		},
 		"adminEmail": {
-			"codeSignIn": "Sign in with email codes",
-			"codeSignInDescription": "Sends a code by email. People with a password can still use it.",
-			"codeSignInNeedsTest": "Send a test email first",
-			"confirmAction": "It arrived, turn on",
-			"confirmDescription": "People will be asked for a code from their inbox. Anyone without a password can only sign in while email works.",
-			"confirmTitle": "Did the test email arrive?",
-			"edit": "Edit",
+			"codeSignIn": "使用邮箱验证码登录",
+			"codeSignInDescription": "通过邮件发送验证码。已设置密码的用户仍可使用密码登录。",
+			"codeSignInNeedsTest": "请先发送测试邮件",
+			"confirmAction": "已收到，开启",
+			"confirmDescription": "用户将被要求输入收件箱中的验证码。未设置密码的用户只能在邮件功能正常时登录。",
+			"confirmTitle": "测试邮件是否已收到？",
+			"edit": "编辑",
 			"fields": {
-				"from": "Sender address",
-				"host": "Host",
-				"password": "Password",
-				"port": "Port",
-				"security": "Security",
-				"username": "Username"
+				"from": "发件人地址",
+				"host": "主机",
+				"password": "密码",
+				"port": "端口",
+				"security": "安全",
+				"username": "用户名"
 			},
-			"loadError": "Couldn't load email settings.",
+			"loadError": "无法加载邮件设置。",
 			"verificationLock": "更改邮件服务器前，请先关闭强制邮箱验证。",
-			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
-			"notTested": "Not tested with these settings",
-			"passwordKept": "Saved. Leave empty to keep it",
-			"remove": "Remove",
-			"removeDescription": "Kaneo stops sending email and deletes the saved password. People who never set a password can't sign in until email works again.",
-			"removeTitle": "Remove the mail server?",
-			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
-			"server": "Mail server",
-			"setUp": "Set up",
-			"tested": "Last accepted {{date}}",
-			"title": "Email"
+			"notSetUp": "尚未设置。密码重置、邀请和通知不会通过邮件发送。",
+			"notTested": "尚未使用这些设置进行测试",
+			"passwordKept": "已保存。留空则保持不变",
+			"remove": "移除",
+			"removeDescription": "Kaneo 将停止发送邮件并删除已保存的密码。从未设置密码的用户在邮件功能恢复前将无法登录。",
+			"removeTitle": "移除邮件服务器？",
+			"saveTurnsOffCodes": "保存后将关闭邮箱验证码登录，直到你再次发送测试邮件。",
+			"server": "邮件服务器",
+			"setUp": "设置",
+			"tested": "上次通过测试：{{date}}",
+			"title": "邮件"
 		}
 	},
 	"navigation": {
@@ -3016,7 +3016,7 @@
 			"inbox": "收件箱",
 			"invitePeople": "邀请成员",
 			"myTasks": "我的任务",
-			"tasks": "Tasks"
+			"tasks": "任务"
 		},
 		"projectList": {
 			"viewProject": "查看项目",
@@ -3175,7 +3175,7 @@
 				"editorCodeBlock": "代码块",
 				"editorUndo": "撤销",
 				"editorRedo": "重做",
-				"goToWorkspaceTasks": "Go to workspace tasks"
+				"goToWorkspaceTasks": "前往工作区任务"
 			},
 			"title": "键盘快捷键",
 			"searchPlaceholder": "按操作或按键搜索",
@@ -3552,7 +3552,7 @@
 				"saving": "正在保存…",
 				"saveFailed": "更改保存失败",
 				"retrySave": "重试",
-				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
+				"videoNotSupported": "你的浏览器无法播放此视频。请下载后观看。"
 			},
 			"description": {
 				"collapse": "收起",
@@ -3750,7 +3750,7 @@
 				"assignee": "负责人",
 				"dueDate": "截止日期",
 				"labels": "标签",
-				"project": "Project"
+				"project": "项目"
 			},
 			"operators": {
 				"isAnyOf": "为以下任一",
@@ -3764,9 +3764,10 @@
 			"allCustomFieldValues": "所有值",
 			"noCustomFieldValues": "没有自定义字段的值",
 			"noValuesUsedYet": "还没有使用过任何值",
-			"moreMembers_other": "{{count}} more people",
-			"quickFilterLabel": "Filter by assignee",
-			"unassigned": "Unassigned"
+			"moreMembers_other": "还有 {{count}} 人",
+			"quickFilterLabel": "按负责人筛选",
+			"unassigned": "未分配",
+			"moreMembers_one": "还有 {{count}} 人"
 		},
 		"calendar": {
 			"wrapTaskTitles": "任务标题换行显示",
@@ -4210,17 +4211,17 @@
 			"title": "工作区已归档"
 		},
 		"tasks": {
-			"empty": "No open tasks",
-			"emptyDescription": "Tasks from every project you can see in this workspace show up here.",
-			"emptyFiltered": "No tasks match the current filters.",
-			"loadError": "Tasks couldn't be loaded.",
-			"moveFailed": "The task could not be moved.",
-			"moveNotAvailable": "{{project}} has no \"{{column}}\" column. Open the task to change its status.",
-			"pageTitle": "Tasks",
-			"retry": "Retry",
-			"showCompleted": "Show completed tasks",
-			"allWorkspaces": "All workspaces",
-			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+			"empty": "暂无未完成任务",
+			"emptyDescription": "此工作区中你可查看的所有项目里的任务都会显示在这里。",
+			"emptyFiltered": "没有符合当前筛选条件的任务。",
+			"loadError": "无法加载任务。",
+			"moveFailed": "无法移动该任务。",
+			"moveNotAvailable": "{{project}} 没有“{{column}}”列。请打开该任务以更改其状态。",
+			"pageTitle": "任务",
+			"retry": "重试",
+			"showCompleted": "显示已完成任务",
+			"allWorkspaces": "所有工作区",
+			"truncated": "已显示 {{total}} 个任务中的 {{shown}} 个。请缩小筛选范围以查看其余任务。"
 		}
 	},
 	"team": {
