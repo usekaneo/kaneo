@@ -11,6 +11,7 @@ import {
 } from "../../apps/api/node_modules/@aws-sdk/client-s3";
 import {
   copyTaskAssetObject,
+  createPrivateObjectDownloadUrl,
   createTaskImageUploadUrl,
   deleteS3Object,
   verifyTaskAssetUpload,
@@ -128,6 +129,28 @@ describe("presigned uploads against real local S3 storage", () => {
         contentType: "image/png",
       }),
     ).toEqual({ size: 64, contentType: "image/png" });
+  });
+  it("downloads the uploaded bytes through a signed URL as an attachment", async () => {
+    const bytes = Uint8Array.from({ length: 12 }, (_, index) => index * 21);
+    const upload = await presign();
+    const put = await fetch(upload.uploadUrl, {
+      method: "PUT",
+      headers: upload.headers,
+      body: bytes,
+    });
+    expect(put.status).toBe(200);
+    const download = await createPrivateObjectDownloadUrl(
+      upload.key,
+      'résumé "final".png',
+    );
+    const response = await fetch(download.url);
+    expect(response.status).toBe(200);
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);
+    expect(response.headers.get("content-disposition")).toBe(
+      "attachment; filename=\"resume final.png\"; filename*=UTF-8''r%C3%A9sum%C3%A9%20final.png",
+    );
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(Date.parse(download.expiresAt)).toBeGreaterThan(Date.now());
   });
   it.each([11, 13])(
     "rejects a body of %i bytes signed for 12 bytes without storing it",

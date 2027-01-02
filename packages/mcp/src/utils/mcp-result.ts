@@ -17,3 +17,13 @@ export function textResult(data: unknown, isError = false): CallToolResult {
 export function errorResult(message: string): CallToolResult {
   return textResult({ error: message }, true);
 }
+
+export const readOnly = { annotations: { readOnlyHint: true } } as const;
+
+export function run(fn: () => Promise<unknown>): Promise<CallToolResult> {
+  return fn()
+    .then((data) => textResult(data))
+    .catch((e: unknown) =>
+      errorResult(e instanceof Error ? e.message : String(e)),
+    );
+}

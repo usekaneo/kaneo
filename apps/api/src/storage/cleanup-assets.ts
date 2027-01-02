@@ -46,6 +46,18 @@ export function orphanLeaseName(objectKey: string) {
   return `${ORPHAN_LEASE_PREFIX}${objectKey}`;
 }
 
+export async function markAssetRemoved(
+  tx: Transaction,
+  taskId: string,
+  assetId: string,
+) {
+  await tx.insert(jobLeaseTable).values({
+    name: `${REMOVED_LEASE_PREFIX}${assetId}`,
+    owner: taskId,
+    expiresAt: nextCleanup,
+  });
+}
+
 // A writer queued behind the worker can acquire the task only after the asset
 // is gone. Reject just those newly added links known to have lost that race.
 export async function assertAssetsAvailable(
@@ -176,10 +188,6 @@ export async function deleteOrphanedAsset(
     )
     .returning({ id: assetTable.id });
   if (!deleted) return false;
-  await tx.insert(jobLeaseTable).values({
-    name: `${REMOVED_LEASE_PREFIX}${assetId}`,
-    owner: task.id,
-    expiresAt: nextCleanup,
-  });
+  await markAssetRemoved(tx, task.id, assetId);
   return true;
 }

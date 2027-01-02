@@ -2,6 +2,8 @@ import type { Readable } from "node:stream";
 
 export type Upload = { key: string; contentType: string; size: number };
 
+export type Download = { key: string; filename: string };
+
 export type ObjectInfo = {
   size: number | undefined;
   contentType: string | undefined;
@@ -19,9 +21,17 @@ export type AssetObject = {
 
 /** What Kaneo needs from file storage. Errors carry an HTTP status or errno. */
 export type StorageBackend = {
-  createUpload(
-    upload: Upload,
-  ): Promise<{ uploadUrl: string; headers: Record<string, string> }>;
+  createUpload(upload: Upload): Promise<{
+    uploadUrl: string;
+    headers: Record<string, string>;
+    expiresAt: string;
+  }>;
+  /** Anyone holding the URL and headers can read the file until it expires. */
+  createDownload(download: Download): Promise<{
+    url: string;
+    headers: Record<string, string>;
+    expiresAt: string;
+  }>;
   head(key: string, abortSignal?: AbortSignal): Promise<ObjectInfo>;
   read(key: string, range?: string): Promise<AssetObject>;
   copy(sourceKey: string, destinationKey: string): Promise<void>;

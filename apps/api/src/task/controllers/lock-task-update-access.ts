@@ -20,6 +20,7 @@ export async function lockTaskUpdateAccess(
   tx: Transaction,
   workspaceId: string,
   userId: string,
+  action: "read" | "update" = "update",
 ) {
   const [workspace] = await tx
     .select({ archivedAt: workspaceTable.archivedAt })
@@ -63,7 +64,7 @@ export async function lockTaskUpdateAccess(
         )
         .for("share")
     : [];
-  if (!rolesAllow(roles, stored, { task: ["update"] })) {
+  if (!rolesAllow(roles, stored, { task: [action] })) {
     throw new HTTPException(403, { message: "Insufficient permissions" });
   }
 }

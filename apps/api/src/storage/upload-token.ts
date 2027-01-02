@@ -15,7 +15,7 @@ const uploadTokenSchema = z.object({
 
 export function signUploadToken(
   { key, contentType, size }: Upload,
-  ttlSeconds: number,
+  expiresAt: Date,
 ) {
   return sign(
     {
@@ -23,7 +23,7 @@ export function signUploadToken(
       key,
       contentType,
       size,
-      exp: Math.floor(Date.now() / 1000) + ttlSeconds,
+      exp: expiresAt.getTime() / 1000,
     },
     resolveAuthSecret(),
     "HS256",

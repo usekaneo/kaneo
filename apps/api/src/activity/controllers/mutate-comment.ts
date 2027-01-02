@@ -1,15 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import {
-  activityTable,
-  assetTable,
-  projectTable,
-  taskTable,
-} from "../../database/schema";
+import { activityTable, projectTable, taskTable } from "../../database/schema";
 import { findInaccessibleProjectIds } from "../../project-access/find-inaccessible-project-ids";
 import { lockTaskUpdateAccess } from "../../task/controllers/lock-task-update-access";
-import { scheduleOrphanedAssetCleanup } from "../../storage/cleanup-assets";
+import { authoredComment, writeComment } from "./write-comment";
 
 export function mutateComment(
   userId: string,
@@ -17,11 +12,7 @@ export function mutateComment(
   content: string | null,
   workspaceId: string,
 ) {
-  const authoredComment = and(
-    eq(activityTable.id, id),
-    eq(activityTable.userId, userId),
-    eq(activityTable.type, "comment"),
-  );
+  const authored = authoredComment(id, userId);
   return db.transaction(async (tx) => {
     await lockTaskUpdateAccess(tx, workspaceId, userId);
     // Keep the project in this workspace and reject a task that moved while
@@ -31,7 +22,7 @@ export function mutateComment(
       .from(projectTable)
       .innerJoin(taskTable, eq(taskTable.projectId, projectTable.id))
       .innerJoin(activityTable, eq(activityTable.taskId, taskTable.id))
-      .where(and(authoredComment, eq(projectTable.workspaceId, workspaceId)))
+      .where(and(authored, eq(projectTable.workspaceId, workspaceId)))
       .for("share", { of: projectTable });
     if (!project) {
       throw new HTTPException(404, {
@@ -51,7 +42,7 @@ export function mutateComment(
       })
       .from(taskTable)
       .innerJoin(activityTable, eq(activityTable.taskId, taskTable.id))
-      .where(and(authoredComment, eq(taskTable.projectId, project.id)))
+      .where(and(authored, eq(taskTable.projectId, project.id)))
       .for("update");
     if (!before) {
       throw new HTTPException(404, {
@@ -59,42 +50,13 @@ export function mutateComment(
       });
     }
 
-    // An activity FK cascades on delete, even if the description still uses
-    // this file. Let the same delayed reference check handle attached rows.
-    const detached =
-      content === null
-        ? await tx
-            .update(assetTable)
-            .set({ activityId: null })
-            .where(
-              and(
-                eq(assetTable.taskId, before.taskId),
-                eq(assetTable.activityId, id),
-              ),
-            )
-            .returning({ id: assetTable.id })
-        : [];
-    const [activity] =
-      content === null
-        ? await tx.delete(activityTable).where(authoredComment).returning()
-        : await tx
-            .update(activityTable)
-            .set({ content })
-            .where(authoredComment)
-            .returning();
-    if (!activity) {
-      throw new HTTPException(404, {
-        message: "Comment not found or you are not the author",
-      });
-    }
-
-    await scheduleOrphanedAssetCleanup(
-      tx,
-      before.taskId,
-      before.content,
+    const activity = await writeComment(tx, {
+      id,
+      userId,
+      taskId: before.taskId,
+      before: before.content,
       content,
-      detached.map((asset) => asset.id),
-    );
+    });
     return { activity, projectId: before.projectId };
   });
 }

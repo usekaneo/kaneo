@@ -35,6 +35,14 @@ export async function queueStorageCleanup(
       .onConflictDoNothing();
 }
 
+// A late finalize must not bring a deleted upload back before its sweep.
+export async function isQueuedForCleanup(tx: Transaction, objectKey: string) {
+  const queued = await tx.query.storageCleanupTable.findFirst({
+    where: eq(storageCleanupTable.objectKey, objectKey),
+  });
+  return queued !== undefined;
+}
+
 function activeVerification(tx: Transaction, objectKey: string) {
   return tx
     .select({ name: jobLeaseTable.name })
@@ -135,7 +143,7 @@ export async function retryStorageCleanup(): Promise<{ degraded: boolean }> {
 }
 
 // Serialize reference changes, verification leases and deletion for this object only.
-async function withStorageObject<T>(
+export async function withStorageObject<T>(
   objectKey: string,
   apply: (tx: Transaction) => Promise<T>,
 ): Promise<T> {
@@ -152,11 +160,19 @@ export async function withVerifiedStorageObject<Verified, Result>(
   objectKey: string,
   verify: () => Promise<Verified>,
   apply: (tx: Transaction, verified: Verified) => Promise<Result>,
+  // Repeats the caller's checks under the object lock of both passes. A result
+  // is a completed retry: no HEAD, no write, and the orphan lease stays.
+  findCompleted?: (
+    tx: Transaction,
+    lock: "share" | "update",
+  ) => Promise<{ result: Result } | undefined>,
 ): Promise<Result> {
   const name = `storage-verification:${objectKey}`;
   const owner = randomUUID();
   const orphanName = orphanLeaseName(objectKey);
-  const original = await withStorageObject(objectKey, async (tx) => {
+  const claim = await withStorageObject(objectKey, async (tx) => {
+    const completed = await findCompleted?.(tx, "share");
+    if (completed) return { completed };
     const current = await tx.query.jobLeaseTable.findFirst({
       where: eq(jobLeaseTable.name, name),
     });
@@ -177,8 +193,10 @@ export async function withVerifiedStorageObject<Verified, Result>(
       .select({ owner: jobLeaseTable.owner, version: sql<string>`xmin::text` })
       .from(jobLeaseTable)
       .where(eq(jobLeaseTable.name, orphanName));
-    return lease;
+    return { lease };
   });
+  if (claim.completed) return claim.completed.result;
+  const original = claim.lease;
   try {
     const verified = await verify();
     return await withStorageObject(objectKey, async (tx) => {
@@ -189,6 +207,8 @@ export async function withVerifiedStorageObject<Verified, Result>(
         throw new HTTPException(503, {
           message: "Upload verification expired; retry the upload.",
         });
+      const completed = await findCompleted?.(tx, "update");
+      if (completed) return completed.result;
       const result = await apply(tx, verified);
       await tx
         .delete(jobLeaseTable)

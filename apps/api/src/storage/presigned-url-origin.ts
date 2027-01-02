@@ -29,15 +29,15 @@ export function parsePresignedUrlOrigin(value: string | undefined) {
   return url.origin;
 }
 
-// Parsed only here, so a bad value refuses uploads but leaves downloads and
-// deletes of existing objects working.
+// Parsed only here, so a bad value refuses signed URLs but leaves deletes and
+// files served through the API working.
 export function withPresignedUrlOrigin(
-  uploadUrl: string,
+  signedUrl: string,
   originValue: string | undefined,
 ) {
   const origin = parsePresignedUrlOrigin(originValue);
-  if (!origin) return uploadUrl;
+  if (!origin) return signedUrl;
   // Keep the signed path and query byte for byte instead of re-serializing them.
-  const pathStart = uploadUrl.indexOf("/", uploadUrl.indexOf("//") + 2);
-  return `${origin}${pathStart === -1 ? "/" : uploadUrl.slice(pathStart)}`;
+  const pathStart = signedUrl.indexOf("/", signedUrl.indexOf("//") + 2);
+  return `${origin}${pathStart === -1 ? "/" : signedUrl.slice(pathStart)}`;
 }

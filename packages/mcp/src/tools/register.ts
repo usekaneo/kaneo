@@ -2,7 +2,8 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { encodeCustomFieldValue } from "../kaneo/custom-field-value.js";
 import { buildFullTaskUpdateBody } from "../kaneo/task-helpers.js";
-import { errorResult, textResult } from "../utils/mcp-result.js";
+import { errorResult, readOnly, run } from "../utils/mcp-result.js";
+import { registerAttachmentTools } from "./attachments.js";
 import { getCurrentUser } from "./get-current-user.js";
 import { withTaskPagination } from "./pagination.js";
 
@@ -71,31 +72,29 @@ const hexColorSchema = z
     /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/,
     "Expected a hex color like #FF6600",
   );
-const readOnly = { annotations: { readOnlyHint: true } } as const;
-
-function run(fn: () => Promise<unknown>): Promise<CallToolResult> {
-  return fn()
-    .then((data) => textResult(data))
-    .catch((e: unknown) =>
-      errorResult(e instanceof Error ? e.message : String(e)),
-    );
-}
+export type RegisterTool = <S extends z.ZodObject>(
+  name: string,
+  config: {
+    description: string;
+    inputSchema: S;
+    annotations?: { readOnlyHint?: boolean };
+  },
+  callback: (args: z.output<S>) => Promise<CallToolResult>,
+) => unknown;
 
 export function registerTools(
   server: ToolRegistrar,
   ctx: { client: ToolClient },
 ): void {
   const { client } = ctx;
-  const registerTool = <S extends z.ZodObject>(
-    name: string,
-    config: { description: string; inputSchema: S },
-    callback: (args: z.output<S>) => Promise<CallToolResult>,
-  ) =>
+  const registerTool: RegisterTool = (name, config, callback) =>
     server.registerTool(name, config, async (args) => {
       const parsed = config.inputSchema.safeParse(args);
       if (!parsed.success) return errorResult(z.prettifyError(parsed.error));
       return callback(parsed.data);
     });
+
+  registerAttachmentTools(registerTool, client);
 
   registerTool(
     "whoami",

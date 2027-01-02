@@ -45,7 +45,7 @@ When Kaneo deletes a file, it also deletes the blob's snapshots. To be able to r
 
 ## Upload size behind a proxy
 
-With a local folder or Azure, uploads pass through Kaneo. The bundled image accepts requests up to 25 MB, and your own proxy may have a lower limit.
+With a local folder or Azure, uploads and [MCP attachment](/core/integrations/mcp#task-attachments) downloads pass through Kaneo, so agents only need to reach the Kaneo API. The bundled image accepts requests up to 25 MB, and your own proxy may have a lower limit.
 
 ## How an S3 upload works
 
@@ -62,9 +62,9 @@ sequenceDiagram
   K-->>B: Private attachment
 ```
 
-The browser and the Kaneo API must both reach `S3_ENDPOINT`. Use a hostname such as `https://files.example.com`. An internal Docker name such as `http://silo:9000` will not work in a normal browser, even if the containers can reach one another.
+The browser, the Kaneo API, and any agent that uses the [MCP attachment tools](/core/integrations/mcp#task-attachments) must reach `S3_ENDPOINT`, because signed upload and download URLs point there. Anyone who has one of these URLs can use it until it expires, so keep it as private as a password. Use a hostname such as `https://files.example.com`. An internal Docker name such as `http://silo:9000` will not work in a normal browser, even if the containers can reach one another.
 
-The exception is [`S3_PRESIGNED_URL_ORIGIN`](/core/installation/environment-variables#object-storage): it points browser uploads at a same-origin reverse proxy that forwards them to `S3_ENDPOINT` with the signed `Host`. The browser then never reaches the storage endpoint, and only the Kaneo API needs to.
+The exception is [`S3_PRESIGNED_URL_ORIGIN`](/core/installation/environment-variables#object-storage): it points signed upload and download URLs at a same-origin reverse proxy that forwards them to `S3_ENDPOINT` with the signed `Host`. Browsers and MCP agents then never reach the storage endpoint, and only the Kaneo API needs to. The proxy must allow `PUT` for uploads and `GET` for MCP downloads.
 
 The storage bucket stays private. Kaneo checks access and serves files through its own API. Images appear inline, and MP4 and WebM videos play in the task when the browser supports their codec. PDFs, ZIPs, and other files appear as attachments.
 

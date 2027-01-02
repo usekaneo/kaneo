@@ -12,6 +12,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { createId } from "@paralleldrive/cuid2";
 import { config } from "dotenv-mono";
 import { resolveFileSecret } from "../utils/file-secret";
+import { buildContentDisposition } from "../utils/content-disposition";
 import { describeStorageError } from "./describe-storage-error";
 import {
   headUploadedObject,
@@ -20,6 +21,7 @@ import {
 import { getObjectStore } from "./object-store";
 import { withPresignedUrlOrigin } from "./presigned-url-origin";
 import { proxiedBackend } from "./proxied-backend";
+import { signingWindow } from "./signing-window";
 import type {
   AssetObject,
   ObjectInfo,
@@ -67,6 +69,7 @@ type TaskImageUploadContext = {
   surface: UploadSurface;
   filename: string;
   contentType: string;
+  replacement?: { attachmentId: string; version: string };
 };
 
 type ProjectBackgroundUploadContext = {
@@ -233,8 +236,11 @@ function s3Backend(config: StorageConfig): StorageBackend {
         ContentType: contentType,
         ContentLength: size,
       });
+      const expiresIn = getPresignTtlSeconds();
+      const { signingDate, expiresAt } = signingWindow(expiresIn);
       const uploadUrl = await getSignedUrl(client, command, {
-        expiresIn: getPresignTtlSeconds(),
+        expiresIn,
+        signingDate,
         signableHeaders: new Set(["content-length", "content-type"]),
       });
       return {
@@ -242,6 +248,28 @@ function s3Backend(config: StorageConfig): StorageBackend {
         // The browser supplies Content-Length from the File body. It is signed,
         // but must not be set by JS because it is a forbidden request header.
         headers: { "Content-Type": contentType },
+        // Temporary credentials may expire sooner.
+        expiresAt: expiresAt.toISOString(),
+      };
+    },
+    async createDownload({ key, filename }) {
+      const command = new GetObjectCommand({
+        Bucket,
+        Key: key,
+        ResponseContentDisposition: buildContentDisposition(filename, false),
+        // A CDN in front of storage would otherwise serve it past expiry and deletion.
+        ResponseCacheControl: "private, no-store",
+      });
+      const expiresIn = getPresignTtlSeconds();
+      const { signingDate, expiresAt } = signingWindow(expiresIn);
+      const url = await getSignedUrl(client, command, {
+        expiresIn,
+        signingDate,
+      });
+      return {
+        url: withPresignedUrlOrigin(url, config.presignedUrlOrigin),
+        headers: {},
+        expiresAt: expiresAt.toISOString(),
       };
     },
     async head(key, abortSignal) {
@@ -322,6 +350,7 @@ function buildObjectKeyPrefix(
 ) {
   const surfaceFolder =
     context.surface === "comment" ? "comments" : "descriptions";
+  const { replacement } = context;
 
   return [
     "workspace",
@@ -330,7 +359,13 @@ function buildObjectKeyPrefix(
     sanitizePathSegment(context.projectId),
     "task",
     sanitizePathSegment(context.taskId),
-    surfaceFolder,
+    ...(replacement
+      ? [
+          "replacements",
+          sanitizePathSegment(replacement.attachmentId),
+          sanitizePathSegment(replacement.version),
+        ]
+      : [surfaceFolder]),
   ].join("/");
 }
 
@@ -434,6 +469,13 @@ export function validateProjectBackgroundUploadInput(
   }
 }
 
+export async function createPrivateObjectDownloadUrl(
+  key: string,
+  filename: string,
+) {
+  return getBackend().createDownload({ key, filename });
+}
+
 export async function createTaskImageUploadUrl(
   context: TaskImageUploadContext & { size: number },
 ) {
@@ -448,11 +490,11 @@ export async function createProjectBackgroundUploadUrl(
   validateProjectBackgroundUploadInput(context.contentType, context.size);
   const { rawKey, version } = buildProjectBackgroundObjectKey(context);
   const key = applyKeyPrefix(rawKey);
-  return {
+  const { uploadUrl, headers } = await getBackend().createUpload({
+    ...context,
     key,
-    version,
-    ...(await getBackend().createUpload({ ...context, key })),
-  };
+  });
+  return { key, version, uploadUrl, headers };
 }
 
 export class InvalidUploadedAssetError extends Error {}

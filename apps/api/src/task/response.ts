@@ -318,6 +318,10 @@ export const imageUploadSchema = z
       description:
         "Headers that must accompany the upload request, including Content-Type.",
     }),
+    expiresAt: z.string().openapi({
+      format: "date-time",
+      description: "When the URL stops working, at the latest.",
+    }),
   })
   .openapi("TaskImageUpload");
 

@@ -1,6 +1,8 @@
 import { Readable } from "node:stream";
 import { normalizeApiServerUrl } from "../utils/openapi-spec";
 import { resolveByteRange } from "./byte-range";
+import { DOWNLOAD_TOKEN_HEADER, signDownloadToken } from "./download-token";
+import { signingWindow } from "./signing-window";
 import type { ObjectStore, StorageBackend, Upload } from "./storage-backend";
 import { signUploadToken, UPLOAD_TOKEN_HEADER } from "./upload-token";
 
@@ -18,29 +20,38 @@ export async function writeObject(
   }
 }
 
-/** Sends uploads through the API instead of straight from client to storage. */
+/** Sends files through the API instead of straight between client and storage. */
 export function proxiedBackend(
   store: ObjectStore,
-  uploadTtlSeconds: number,
+  ttlSeconds: number,
 ): StorageBackend {
+  const apiUrl = () =>
+    normalizeApiServerUrl(process.env.KANEO_API_URL || "http://localhost:1337");
+
   return {
     head: store.head,
     remove: store.remove,
     probe: store.probe,
     async createUpload(upload) {
-      const apiUrl = normalizeApiServerUrl(
-        process.env.KANEO_API_URL || "http://localhost:1337",
-      );
+      const { expiresAt } = signingWindow(ttlSeconds);
       return {
-        uploadUrl: `${apiUrl}/storage/upload`,
+        uploadUrl: `${apiUrl()}/storage/upload`,
         headers: {
           "Content-Type": upload.contentType,
           // Not in the URL, because proxies log those.
-          [UPLOAD_TOKEN_HEADER]: await signUploadToken(
-            upload,
-            uploadTtlSeconds,
-          ),
+          [UPLOAD_TOKEN_HEADER]: await signUploadToken(upload, expiresAt),
         },
+        expiresAt: expiresAt.toISOString(),
+      };
+    },
+    async createDownload(download) {
+      const { expiresAt } = signingWindow(ttlSeconds);
+      return {
+        url: `${apiUrl()}/storage/download`,
+        headers: {
+          [DOWNLOAD_TOKEN_HEADER]: await signDownloadToken(download, expiresAt),
+        },
+        expiresAt: expiresAt.toISOString(),
       };
     },
     async read(key, range) {

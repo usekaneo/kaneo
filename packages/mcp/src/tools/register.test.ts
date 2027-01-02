@@ -32,6 +32,8 @@ describe("registerTools", () => {
         "get_task",
         "get_task_by_ticket_id",
         "list_task_comments",
+        "list_task_attachments",
+        "get_task_attachment_download_url",
         "list_workspace_labels",
         "get_task_relations",
         "list_workspace_members",

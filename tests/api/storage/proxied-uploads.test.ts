@@ -10,6 +10,7 @@ import { writeObject } from "../../../apps/api/src/storage/proxied-backend";
 import {
   assertTaskImageKeyMatchesContext,
   copyTaskAssetObject,
+  createPrivateObjectDownloadUrl,
   createTaskImageUploadUrl,
   deleteS3Object,
   getPrivateObject,
@@ -17,6 +18,7 @@ import {
   isStorageConfigured,
   verifyTaskAssetUpload,
 } from "../../../apps/api/src/storage/s3";
+import { registerStorageDownloadRoute } from "../../../apps/api/src/storage/download-route";
 import { registerStorageUploadRoute } from "../../../apps/api/src/storage/upload-route";
 
 const file = {
@@ -30,6 +32,7 @@ const file = {
 };
 const api = new OpenAPIHono<ApiEnvironment>();
 registerStorageUploadRoute(api);
+registerStorageDownloadRoute(api);
 let directory: string;
 
 beforeEach(async () => {
@@ -114,6 +117,44 @@ it("rejects other sizes, changed or expired tokens and overwrites", async () => 
   expect(assertTaskImageKeyMatchesContext(key, file)).toBe(true);
   expect(assertTaskImageKeyMatchesContext(`${key}~`, file)).toBe(false);
   expect((await read(key)).text).toBe("0123456789");
+});
+
+it("serves signed downloads as attachments until the token expires", async () => {
+  const { key, headers } = await createTaskImageUploadUrl(file);
+  const get = (headers: Record<string, string>) =>
+    api.request("/storage/download", { headers });
+  const download = await createPrivateObjectDownloadUrl(key, "page.html");
+  expect(download.url).toBe("https://kaneo.example.com/api/storage/download");
+  expect((await get(download.headers)).status).toBe(404);
+  expect((await put(headers)).status).toBe(204);
+
+  const response = await get(download.headers);
+  expect(response.status).toBe(200);
+  expect(await response.text()).toBe("0123456789");
+  expect(Object.fromEntries(response.headers)).toMatchObject({
+    "cache-control": "private, no-store",
+    "content-disposition": expect.stringMatching(/^attachment;/),
+    "content-length": "10",
+    "content-type": "application/octet-stream",
+    "x-content-type-options": "nosniff",
+  });
+
+  // An upload token names the same key, but must not read it, or vice versa.
+  const [uploadToken] = Object.values(headers).slice(-1);
+  const [downloadToken] = Object.values(download.headers);
+  expect((await get({ "X-Kaneo-Download-Token": uploadToken })).status).toBe(
+    403,
+  );
+  expect((await put({ "X-Kaneo-Upload-Token": downloadToken })).status).toBe(
+    403,
+  );
+
+  vi.useFakeTimers({
+    now: Date.parse(download.expiresAt),
+    toFake: ["Date"],
+  });
+  expect((await get(download.headers)).status).toBe(403);
+  vi.useRealTimers();
 });
 
 it("survives a source that fails before the store reads it", async () => {
