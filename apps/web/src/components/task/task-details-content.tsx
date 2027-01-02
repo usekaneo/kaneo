@@ -64,6 +64,7 @@ export default function TaskDetailsContent({
               <TaskParentLink
                 key={relation.id}
                 parent={relation.sourceTask}
+                projectId={projectId}
                 workspaceId={workspaceId}
                 canEdit={canUpdateTasks()}
                 unlinkPending={unlinkPending}
