@@ -27,7 +27,7 @@ export function invalidateUpdatedTask(
     changes.title !== undefined ||
     changes.priority !== undefined ||
     changes.status !== undefined ||
-    changes.assigneeId !== undefined
+    changes.assigneeIds !== undefined
   ) {
     void invalidateTaskRelations(queryClient, taskId);
   }

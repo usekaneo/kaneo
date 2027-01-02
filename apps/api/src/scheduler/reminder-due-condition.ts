@@ -1,6 +1,7 @@
 import { and, between, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import db from "../database";
 import { taskTable, userNotificationPreferenceTable } from "../database/schema";
+import { taskAssigneeRows } from "../task/assignees/task-assignee-rows";
 import {
   DUE_DATE_DURATION_MS,
   MAX_REMINDER_LEAD_MINUTES,
@@ -60,17 +61,20 @@ export async function reminderDueCondition(
   const scoped =
     schedule !== "personal"
       ? query
-      : query.leftJoin(
-          userNotificationPreferenceTable,
-          eq(userNotificationPreferenceTable.userId, taskTable.userId),
-        );
+      : query
+          .innerJoin(
+            taskAssigneeRows,
+            eq(taskAssigneeRows.taskId, taskTable.id),
+          )
+          .leftJoin(
+            userNotificationPreferenceTable,
+            eq(userNotificationPreferenceTable.userId, taskAssigneeRows.userId),
+          );
   const schedules = await scoped.where(
     and(
       bounds,
       range,
-      integration
-        ? eq(taskTable.projectId, integration.projectId)
-        : isNotNull(taskTable.userId),
+      integration && eq(taskTable.projectId, integration.projectId),
     ),
   );
   const windows = reminderWindows(now, schedules);

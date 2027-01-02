@@ -10,7 +10,6 @@ import {
   customFieldValueTable,
   taskRelationTable,
   taskTable,
-  userTable,
 } from "../../database/schema";
 import createActivities from "../../activity/controllers/create-activities";
 import {
@@ -24,6 +23,9 @@ import {
   assertAssignableUser,
   getProjectWorkspaceId,
 } from "../../utils/assert-assignable-user";
+import { loadTaskAssignees } from "../assignees/load-task-assignees";
+import { normalizeAssigneeIds } from "../assignees/next-assignee-ids";
+import { insertCoAssignees } from "../assignees/write-task-assignees";
 import type { TaskRecurrence } from "../recurrence/schema";
 import {
   assertRequiredCustomFields,
@@ -59,6 +61,7 @@ async function createTask({
   projectId,
   currentUserId,
   userId,
+  assigneeIds,
   title,
   status,
   startDate,
@@ -75,6 +78,7 @@ async function createTask({
   projectId: string;
   currentUserId: string;
   userId?: string;
+  assigneeIds?: string[];
   title: string;
   status: string;
   startDate?: Date;
@@ -96,7 +100,9 @@ async function createTask({
   const resolvedPriority = priority || "no-priority";
   const normalizedCustomFields = deduplicateCustomFields(customFields);
 
-  const normalizedUserId = userId?.trim() || undefined;
+  const normalizedAssigneeIds = normalizeAssigneeIds(
+    assigneeIds ?? (userId ? [userId] : []),
+  );
 
   await assertValidTaskStatus(resolvedStatus, projectId);
 
@@ -146,19 +152,10 @@ async function createTask({
 
   await assertRequiredCustomFields(projectId, mergedCustomFields);
 
-  let assignee: { name: string } | undefined;
-
-  if (normalizedUserId) {
-    await assertAssignableUser(
-      normalizedUserId,
-      await getProjectWorkspaceId(projectId),
-      projectId,
-    );
-
-    [assignee] = await db
-      .select({ name: userTable.name })
-      .from(userTable)
-      .where(eq(userTable.id, normalizedUserId));
+  if (normalizedAssigneeIds.length > 0) {
+    const assigneeWorkspaceId = await getProjectWorkspaceId(projectId);
+    for (const id of normalizedAssigneeIds)
+      await assertAssignableUser(id, assigneeWorkspaceId, projectId);
   }
 
   const column = await db.query.columnTable.findFirst({
@@ -173,8 +170,8 @@ async function createTask({
       message: "Create the task in an open column to make it repeat",
     });
 
-  const { createdTask, workspaceId, relation } = await db.transaction(
-    async (tx) => {
+  const { createdTask, workspaceId, relation, assignees } =
+    await db.transaction(async (tx) => {
       const taskNumber = await claimTaskNumber(projectId, tx);
       const workspaceId = await getProjectWorkspaceId(projectId, tx);
       if (parentTaskId) {
@@ -206,7 +203,7 @@ async function createTask({
         .values({
           id: creationId,
           projectId,
-          userId: normalizedUserId ?? null,
+          userId: normalizedAssigneeIds[0] ?? null,
           title: title || "",
           status: resolvedStatus,
           columnId: column?.id ?? null,
@@ -227,6 +224,10 @@ async function createTask({
           message: "The supplied creation ID is already in use",
         });
       }
+
+      await insertCoAssignees(tx, new Map([[task.id, normalizedAssigneeIds]]));
+      const assignees =
+        (await loadTaskAssignees(tx, [task.id])).get(task.id) ?? [];
 
       if (draftAssetIds?.length) {
         const referenced = extractAssetIds(description);
@@ -294,9 +295,8 @@ async function createTask({
             })
             .returning()
         : [];
-      return { createdTask: task, workspaceId, relation };
-    },
-  );
+      return { createdTask: task, workspaceId, relation, assignees };
+    });
 
   await publishEvent("task.created", {
     ...createdTask,
@@ -326,7 +326,8 @@ async function createTask({
 
   return {
     ...createdTask,
-    assigneeName: assignee?.name,
+    assigneeName: assignees[0]?.name,
+    assignees,
   };
 }
 

@@ -26,6 +26,7 @@ import useCreateExternalLink from "@/hooks/mutations/external-link/use-create-ex
 import useDeleteExternalLink from "@/hooks/mutations/external-link/use-delete-external-link";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { cn } from "@/lib/cn";
+import { getLinkRepository } from "@/lib/get-link-repository";
 import {
   getPullRequestStatus,
   pullRequestStatusLabels,
@@ -238,7 +239,7 @@ export function ExternalLinksAccordion({
                           {isUrl
                             ? linkHost(link.url)
                             : link.resourceType !== "branch" &&
-                              `#${link.externalId}`}
+                              `${getLinkRepository(link.url) ?? ""}#${link.externalId}`}
                         </span>
                         {getStatusBadge(link)}
                       </a>

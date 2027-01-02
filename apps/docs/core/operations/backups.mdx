@@ -8,7 +8,7 @@ A complete Kaneo backup has three parts:
 | Part | What it contains |
 | --- | --- |
 | PostgreSQL | Accounts, workspaces, tasks, comments, settings, avatars, and attachment records |
-| Object storage | The actual files attached to tasks and comments |
+| Object storage or `LOCAL_STORAGE_PATH` | The actual files attached to tasks and comments |
 | Configuration | Compose files, environment files, proxy configuration, and the application image tag or digest |
 
 Keep an encrypted copy away from the server. A backup on the same disk will not help if you lose that disk.
@@ -62,6 +62,8 @@ docker compose cp silo:/data/. "$backup_dir/silo-data/"
 docker compose start silo
 ```
 
+For a local folder, run `docker compose cp kaneo:/app/apps/api/data/. "$backup_dir/uploads/"` instead, after creating that directory.
+
 Check the copy succeeded before restarting Kaneo. For large volumes, a consistent filesystem snapshot may be more practical. Record the volume name and snapshot identifier beside the database dump. See the [Compose copy reference](https://docs.docker.com/reference/cli/docker/compose/cp/).
 
 For managed object storage, use a recoverable bucket snapshot or versioned backup and record its recovery point. Make sure your retention policy will preserve objects deleted after the backup. Store any encryption keys and bucket policies needed for recovery separately and securely.
@@ -111,7 +113,7 @@ Use a new, empty recovery volume for each rehearsal. Do not run the restore repe
 ## Recover the whole instance
 
 1. Restore PostgreSQL into an empty recovery database.
-2. Restore the matching storage backup, preserving bucket names, object keys, and required key material. For a fresh single-node Silo recovery volume, create the stopped container with `docker compose create silo`, copy the saved `silo-data/.` into `silo:/data/` with `docker compose cp`, check ownership matches the container's runtime user, then start it. Do not overlay a recovery copy onto a live storage volume.
+2. Restore the matching storage backup, preserving bucket names, object keys, and required key material. For a fresh single-node Silo recovery volume, create the stopped container with `docker compose create silo`, copy the saved `silo-data/.` into `silo:/data/` with `docker compose cp`, check ownership matches the container's runtime user, then start it. For a local folder, do the same with `docker compose create kaneo`: copy the saved `uploads/.` into `kaneo:/app/apps/api/data/`, and make sure UID 1001 owns the files before you start it. Do not overlay a recovery copy onto a live storage volume.
 3. Deploy the Kaneo image recorded with the backup. Restore its `AUTH_SECRET` and other required settings.
 4. Set the recovery instance's URLs, database connection, and storage endpoint to the recovery services.
 5. Before starting it, isolate outbound email, webhooks, and repository integrations at the network level. Integration credentials can be present in the restored database, not only in `.env`.

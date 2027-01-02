@@ -275,19 +275,15 @@ async function migrateBoard(context: {
     const cardChecklists = taskLists.filter((tl) => tl.cardId === card.id);
     const description = buildDescription(card, cardChecklists, checklistItems);
 
-    const assignee = resolveAssignee(
+    const assignees = resolveAssignees(
       card.id,
       cardMemberships,
       usersById,
       membersByEmail,
     );
-    if (assignee.userId) {
-      report.assignees++;
-    } else if (assignee.reason === "no_email") {
-      noEmailFromPlanka++;
-    } else if (assignee.reason === "not_a_member") {
-      notAWorkspaceMember++;
-    }
+    report.assignees += assignees.userIds.length;
+    noEmailFromPlanka += assignees.noEmail;
+    notAWorkspaceMember += assignees.notAMember;
 
     const dueDate = toDueDate(card);
 
@@ -297,7 +293,10 @@ async function migrateBoard(context: {
       status,
       priority: DEFAULT_PRIORITY,
       ...(dueDate ? { dueDate } : {}),
-      ...(assignee.userId ? { userId: assignee.userId } : {}),
+      // Kaneo versions with a single assignee only read userId.
+      ...(assignees.userIds.length > 0
+        ? { userId: assignees.userIds[0], assigneeIds: assignees.userIds }
+        : {}),
     });
 
     taskIdByCardId.set(card.id, task.id);
@@ -375,32 +374,30 @@ async function migrateBoard(context: {
 }
 
 type AssigneeResolution = {
-  userId?: string;
-  reason?: "no_email" | "not_a_member";
+  userIds: string[];
+  noEmail: number;
+  notAMember: number;
 };
 
-function resolveAssignee(
+function resolveAssignees(
   cardId: string,
   memberships: { cardId: string; userId: string }[],
   usersById: Map<string, PlankaUser>,
   membersByEmail: Map<string, string>,
 ): AssigneeResolution {
-  // Kaneo has a single assignee; take the first member present in the workspace.
-  let reason: AssigneeResolution["reason"];
+  const userIds = new Set<string>();
+  let noEmail = 0;
+  let notAMember = 0;
 
   for (const membership of memberships) {
     if (membership.cardId !== cardId) continue;
 
     const email = usersById.get(membership.userId)?.email?.toLowerCase();
-    if (!email) {
-      reason ??= "no_email";
-      continue;
-    }
-
-    const kaneoUserId = membersByEmail.get(email);
-    if (kaneoUserId) return { userId: kaneoUserId };
-    reason = "not_a_member";
+    const userId = email && membersByEmail.get(email);
+    if (userId) userIds.add(userId);
+    else if (email) notAMember++;
+    else noEmail++;
   }
 
-  return reason ? { reason } : {};
+  return { userIds: [...userIds], noEmail, notAMember };
 }

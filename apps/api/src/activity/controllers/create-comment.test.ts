@@ -11,7 +11,6 @@ import { activityTable, projectTable, userTable } from "../../database/schema";
 const mocks = vi.hoisted(() => {
   const state = {
     task: {
-      assigneeId: "assignee-1",
       projectId: "project-1",
       title: "Fix flaky check",
       workspaceId: "workspace-1",
@@ -85,6 +84,20 @@ vi.mock("../../database", () => ({
   default: mocks.db,
 }));
 
+vi.mock("../../task/assignees/load-task-assignees", () => ({
+  loadTaskAssignees: async () =>
+    new Map([
+      [
+        "task-1",
+        ["assignee-1", "author-1", "assignee-2"].map((id) => ({
+          id,
+          name: id,
+          image: null,
+        })),
+      ],
+    ]),
+}));
+
 vi.mock("../../events", () => ({
   publishEvent: mocks.publishEvent,
 }));
@@ -140,12 +153,15 @@ describe("createComment", () => {
     mocks.publishEvent.mockRejectedValueOnce(new Error("bus down"));
     mocks.createNotification
       .mockRejectedValueOnce(new Error("mention failed"))
-      .mockRejectedValueOnce(new Error("assignee failed"));
+      .mockRejectedValueOnce(new Error("assignee failed"))
+      .mockResolvedValueOnce(undefined);
 
     const content = 'Hey <kaneo-mention id="mentioned-1">@Mira</kaneo-mention>';
     const result = await createComment("task-1", "author-1", content);
     expect(result).toEqual({ ...mocks.state.activity, content });
-    expect(mocks.createNotification).toHaveBeenCalledTimes(2);
+    expect(
+      mocks.createNotification.mock.calls.map(([input]) => input.userId),
+    ).toEqual(["mentioned-1", "assignee-1", "assignee-2"]);
     expect(errorSpy.mock.calls).toEqual([
       ["Failed to publish comment.created event"],
       ["Failed to create mention notification"],

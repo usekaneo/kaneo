@@ -43,6 +43,8 @@ export function useDragPreview(project: ProjectWithTasks) {
       const shown = previewFor(hoverRef.current);
       return shown ? getPreviewDropPlacement(shown, activeId, overId) : null;
     },
+    /** The board as the latest hover shows it, even before it renders. */
+    getShownBoard: () => previewFor(hoverRef.current) ?? project,
     clear: () => update(null),
   };
 }

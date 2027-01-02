@@ -2514,6 +2514,7 @@
 			"webhookUrlLabel": "Webhook URL"
 		},
 		"codeHosting": {
+			"addRepository": "Додади репозиториум",
 			"browse": "Прелистај",
 			"changeToken": "Смени токен",
 			"checking": "Се проверува пристапот…",
@@ -2521,6 +2522,10 @@
 			"chooseRepositoryTitle": "Избери репозиториум",
 			"connectProject": "Поврзи проект",
 			"connectRepository": "Поврзи репозиториум",
+			"createIssuesDisabled": "Новите задачи веќе не создаваат issues во овој репозиториум.",
+			"createIssuesEnabled": "Новите задачи сега создаваат issues во овој репозиториум.",
+			"createIssuesHint": "Новите задачи отвораат issue тука. Поврзаните issues остануваат синхронизирани во секој случај.",
+			"createIssuesTitle": "Создавај issues за нови задачи",
 			"copied": "Копирано",
 			"copyFailed": "Не може да се копира во клипбордот.",
 			"copySecret": "Копирај тајна",
@@ -3269,6 +3274,7 @@
 	"activity": {
 		"assignedToSelf": "ја додели задачата на себеси",
 		"unassigned": "ја одзеде задачата",
+		"unassignedPerson": "ја отстрани доделбата на {{name}}",
 		"assignedTo": "ја додели задачата на {{name}}",
 		"changedStatus": "го промени статусот од {{from}} во {{to}}",
 		"changedPriority": "го промени приоритетот од {{from}} во {{to}}",
@@ -3608,7 +3614,13 @@
 			"searchError": "Неуспешно вчитување задачи",
 			"searchPlaceholder": "Пребарај задачи...",
 			"searchPrompt": "Внесете текст за пребарување задачи",
-			"parentIndicator": "Подзадача на {{title}}"
+			"parentIndicator": "Подзадача на {{title}}",
+			"nestedCount_one": "{{count}} подзадача",
+			"nestedCount_other": "{{count}} подзадачи",
+			"moveTitle": "Да се преместат и подзадачите?",
+			"moveDescription": "Овие подзадачи можат да се преместат во {{status}} заедно со нивната главна задача.",
+			"moveKeep": "Остави ги подзадачите",
+			"moveConfirm": "Премести ги подзадачите"
 		},
 		"properties": {
 			"title": "Својства",
@@ -3736,7 +3748,9 @@
 			"fields": {
 				"position": "Рачно (позиција)",
 				"createdAt": "Датум на креирање",
+				"updatedAt": "Последно ажурирање",
 				"priority": "Приоритет",
+				"startDate": "Почетен датум",
 				"dueDate": "Краен рок",
 				"title": "Наслов",
 				"number": "Број на задача"
@@ -3982,6 +3996,20 @@
 			"layout": "Распоред",
 			"includeSubtasks": "Вклучи подзадачи",
 			"useProjectDefault": "Користи ја стандардната поставка на проектот"
+		},
+		"savedViews": {
+			"title": "Зачувани прикази",
+			"empty": "Зачувајте ги тековните филтри, подредување и распоред за повторно да ги отворите подоцна.",
+			"saveCurrent": "Зачувај тековен приказ",
+			"name": "Име на приказот",
+			"save": "Зачувај",
+			"actions": "Дејства за {{name}}",
+			"rename": "Преименувај",
+			"update": "Ажурирај на тековниот приказ",
+			"updated": "Приказот е ажуриран",
+			"deleteTitle": "Да се избрише „{{name}}“?",
+			"deleteDescription": "Се брише само зачуваниот приказ. Вашите задачи остануваат исти.",
+			"loadError": "Зачуваните прикази не можеа да се вчитаат."
 		},
 		"filterBar": {
 			"label": "Активни филтри",

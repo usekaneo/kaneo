@@ -2472,6 +2472,7 @@
 			"webhookUrlLabel": "Webhook URL"
 		},
 		"codeHosting": {
+			"addRepository": "新增 Repo",
 			"browse": "瀏覽",
 			"changeToken": "變更 Token",
 			"checking": "正在檢查存取權…",
@@ -2479,6 +2480,10 @@
 			"chooseRepositoryTitle": "選擇 Repo",
 			"connectProject": "連接專案",
 			"connectRepository": "連接 Repo",
+			"createIssuesDisabled": "新任務不會再於此 Repo 中建立 Issue。",
+			"createIssuesEnabled": "新任務現在會在此 Repo 中建立 Issue。",
+			"createIssuesHint": "新任務會在這裡建立 Issue。無論是否開啟，已連結的 Issue 都會保持同步。",
+			"createIssuesTitle": "為新任務建立 Issue",
 			"copied": "已複製",
 			"copyFailed": "無法複製到剪貼簿。",
 			"copySecret": "複製密鑰",
@@ -3215,6 +3220,7 @@
 	"activity": {
 		"assignedToSelf": "將任務指派給自己",
 		"unassigned": "取消了任務指派",
+		"unassignedPerson": "取消了對 {{name}} 的指派",
 		"assignedTo": "將任務指派給 {{name}}",
 		"changedStatus": "將狀態從 {{from}} 改為 {{to}}",
 		"changedPriority": "將優先順序從 {{from}} 改為 {{to}}",
@@ -3554,7 +3560,12 @@
 			"searchError": "無法載入任務",
 			"searchPlaceholder": "搜尋任務...",
 			"searchPrompt": "輸入內容以搜尋任務",
-			"parentIndicator": "{{title}} 的子任務"
+			"parentIndicator": "{{title}} 的子任務",
+			"nestedCount_other": "{{count}} 個子任務",
+			"moveTitle": "同時移動子任務嗎？",
+			"moveDescription": "這些子任務可以隨父任務一起移動到 {{status}}。",
+			"moveKeep": "保留子任務",
+			"moveConfirm": "移動子任務"
 		},
 		"properties": {
 			"title": "屬性",
@@ -3678,7 +3689,9 @@
 			"fields": {
 				"position": "手動（位置）",
 				"createdAt": "建立日期",
+				"updatedAt": "最近更新",
 				"priority": "優先順序",
+				"startDate": "開始日期",
 				"dueDate": "截止日期",
 				"title": "標題",
 				"number": "任務編號"
@@ -3912,6 +3925,20 @@
 			"layout": "版面配置",
 			"includeSubtasks": "包含子任務",
 			"useProjectDefault": "使用專案預設設定"
+		},
+		"savedViews": {
+			"title": "已儲存的檢視",
+			"empty": "儲存目前的篩選、排序和版面配置，以便稍後再次開啟。",
+			"saveCurrent": "儲存目前檢視",
+			"name": "檢視名稱",
+			"save": "儲存",
+			"actions": "{{name}} 的操作",
+			"rename": "重新命名",
+			"update": "更新為目前檢視",
+			"updated": "檢視已更新",
+			"deleteTitle": "刪除「{{name}}」？",
+			"deleteDescription": "只會刪除已儲存的檢視，您的任務不會改變。",
+			"loadError": "無法載入已儲存的檢視。"
 		},
 		"filterBar": {
 			"label": "已套用的篩選",

@@ -1,4 +1,4 @@
-import { and, eq, notInArray, type SQL } from "drizzle-orm";
+import { and, asc, eq, notInArray, type SQL } from "drizzle-orm";
 import db from "../database";
 import { integrationTable } from "../database/schema";
 import { subscribeToEvent } from "../events";
@@ -49,6 +49,8 @@ function taskBroadcaster<T extends TaskEvent>(
         activeIntegrationCondition(),
         filter,
       ),
+      // The repository connected first gets the task's issue.
+      orderBy: [asc(integrationTable.createdAt), asc(integrationTable.id)],
     });
 
     for (const integration of integrations) {
@@ -239,6 +241,8 @@ export function initializeEventSubscriptions(): void {
       oldAssignee: data.oldAssignee,
       newAssignee: data.newAssignee,
       newAssigneeId: data.newAssigneeId,
+      oldAssigneeIds: data.oldAssigneeIds,
+      newAssigneeIds: data.newAssigneeIds,
     }),
   );
   subscribeToEvent<TaskUnassignedEvent>("task.unassigned", (data) =>
@@ -247,6 +251,8 @@ export function initializeEventSubscriptions(): void {
       projectId: data.projectId,
       userId: data.userId,
       title: data.title,
+      oldAssigneeIds: data.oldAssigneeIds,
+      newAssigneeIds: data.newAssigneeIds,
     }),
   );
 

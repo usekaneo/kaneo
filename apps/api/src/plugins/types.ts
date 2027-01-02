@@ -104,6 +104,8 @@ export type TaskAssigneeChangedEvent = {
   oldAssignee: string | null;
   newAssignee: string | undefined;
   newAssigneeId: string;
+  oldAssigneeIds: string[];
+  newAssigneeIds: string[];
 };
 
 export type TaskUnassignedEvent = {
@@ -111,6 +113,8 @@ export type TaskUnassignedEvent = {
   projectId: string;
   userId: string | null;
   title: string;
+  oldAssigneeIds: string[];
+  newAssigneeIds: string[];
 };
 
 export type TaskEvent =

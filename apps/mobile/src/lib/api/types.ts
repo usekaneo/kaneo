@@ -149,6 +149,13 @@ export type Project = {
 
 export type TaskLabel = { id: string; name: string; color: string };
 
+/** Servers that keep one assignee per task do not send a list of these. */
+export type TaskAssignee = {
+  id: string;
+  name: string;
+  image?: string | null;
+};
+
 export type BoardTask = {
   id: string;
   title: string;
@@ -163,6 +170,7 @@ export type BoardTask = {
   position?: number | null;
   createdAt?: string | null;
   userId?: string | null;
+  assignees?: TaskAssignee[];
   assigneeName?: string | null;
   assigneeId?: string | null;
   assigneeImage?: string | null;
@@ -221,6 +229,7 @@ export type Task = {
   createdAt?: string | null;
   workspaceId?: string | null;
   columnId?: string | null;
+  assignees?: TaskAssignee[];
   assigneeName?: string | null;
   assigneeId?: string | null;
 };
@@ -319,6 +328,7 @@ export type RelatedTask = {
   priority?: string | null;
   number?: number | null;
   projectId: string;
+  assignees?: TaskAssignee[];
   assigneeName?: string | null;
 };
 

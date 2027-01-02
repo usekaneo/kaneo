@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import {
+  type CollapsedScope,
   collapsedSectionsKey,
   NONE_COLLAPSED,
   normalizeCollapsed,
@@ -10,7 +11,7 @@ import { useStoredState } from "./use-stored-state";
 // never touched, such as a newly added column, start expanded.
 export function useCollapsedSections(
   projectId: string | undefined,
-  scope: "list" | "backlog",
+  scope: CollapsedScope,
 ) {
   const [collapsed, setCollapsed] = useStoredState(
     projectId ? collapsedSectionsKey(projectId, scope) : null,

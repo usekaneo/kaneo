@@ -75,6 +75,8 @@ export function EmptyAvatar({ size = 22 }: { size?: number }) {
   );
 }
 
+const MAX_STACK = 4;
+
 /** Overlapping row of avatars, e.g. people active on a board. */
 export function AvatarStack({
   people,
@@ -85,8 +87,8 @@ export function AvatarStack({
 }) {
   const c = useColors();
   return (
-    <View style={{ flexDirection: "row" }}>
-      {people.slice(0, 4).map((p, i) => (
+    <View style={{ flexDirection: "row", alignItems: "center" }}>
+      {people.slice(0, MAX_STACK).map((p, i) => (
         <View
           key={p.id}
           style={{
@@ -99,6 +101,11 @@ export function AvatarStack({
           <Avatar name={p.name} image={p.image} size={size - 4} />
         </View>
       ))}
+      {people.length > MAX_STACK ? (
+        <Txt variant="micro" tone="muted">
+          +{people.length - MAX_STACK}
+        </Txt>
+      ) : null}
     </View>
   );
 }

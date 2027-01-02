@@ -74,7 +74,7 @@ function plankaProject(memberEmail: string): ImportedProject {
         priority: "high",
         createdAt: "2023-05-06T07:08:09.000Z",
         dueDate: "2024-02-01T00:00:00.000Z",
-        assignee: { name: "Mira", email: memberEmail.toUpperCase() },
+        assignees: [{ name: "Mira", email: memberEmail.toUpperCase() }],
         labelKeys: ["l1", "l2", "l1"],
         comments: [
           {
@@ -92,7 +92,7 @@ function plankaProject(memberEmail: string): ImportedProject {
         title: "   ",
         description: "",
         priority: "bogus" as ImportedProject["tasks"][number]["priority"],
-        assignee: { name: "Stranger", email: "stranger@example.com" },
+        assignees: [{ name: "Stranger", email: "stranger@example.com" }],
         labelKeys: [],
         comments: [],
       },
@@ -104,6 +104,7 @@ function plankaProject(memberEmail: string): ImportedProject {
         dueDateTimeZone: "America/New_York",
         description: "",
         priority: "low",
+        assignees: [],
         labelKeys: [],
         comments: [],
       },
@@ -114,6 +115,7 @@ function plankaProject(memberEmail: string): ImportedProject {
         title: "Old launch",
         description: "",
         priority: "no-priority",
+        assignees: [],
         labelKeys: [],
         comments: [],
       },
@@ -123,6 +125,7 @@ function plankaProject(memberEmail: string): ImportedProject {
         title: "Ship it",
         description: "",
         priority: "urgent",
+        assignees: [],
         labelKeys: ["l1"],
         comments: [],
       },
@@ -145,6 +148,7 @@ function numberedProject(): ImportedProject {
     title,
     description: "",
     priority: "no-priority" as const,
+    assignees: [],
     labelKeys: [],
     comments: [],
   });
@@ -866,7 +870,7 @@ describe("API integration: import from other tools", () => {
     });
     const project = numberedProject();
     const [first] = project.tasks;
-    if (first) first.assignee = { email: admin.user.email };
+    if (first) first.assignees = [{ email: admin.user.email }];
     importers.connectSource.mockResolvedValue(fakeSource(async () => project));
     mockAuthenticatedSession(admin.user);
 

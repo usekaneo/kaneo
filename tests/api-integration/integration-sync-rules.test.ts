@@ -653,17 +653,17 @@ describe("reviewed sync resume", () => {
     const f = await paused();
     await expect(
       db.transaction(async (tx) => {
-        const load = tx.query.integrationTable.findFirst.bind(
+        const load = tx.query.integrationTable.findMany.bind(
           tx.query.integrationTable,
         );
-        vi.spyOn(tx.query.integrationTable, "findFirst").mockImplementationOnce(
+        vi.spyOn(tx.query.integrationTable, "findMany").mockImplementationOnce(
           (config) =>
             interceptQuery(load(config), async (execute) => {
-              const integration = await execute();
+              const integrations = await execute();
               await db
                 .delete(schema.integrationTable)
                 .where(eq(schema.integrationTable.id, f.integration.id));
-              return integration;
+              return integrations;
             }),
         );
         await lockResumeScope(
@@ -1030,9 +1030,9 @@ describe("reviewed sync resume", () => {
         f.workspace.id,
       );
       const query = getDatabase().query.integrationTable;
-      const findFirst = query.findFirst.bind(query);
-      vi.spyOn(query, "findFirst").mockImplementationOnce((...args) =>
-        interceptQuery(findFirst(...args), async (execute) => {
+      const findMany = query.findMany.bind(query);
+      vi.spyOn(query, "findMany").mockImplementationOnce((...args) =>
+        interceptQuery(findMany(...args), async (execute) => {
           await moveProject(
             f.project.id,
             f.workspace.id,

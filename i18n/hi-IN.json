@@ -2514,6 +2514,7 @@
 			"webhookUrlLabel": "वेबहुक URL"
 		},
 		"codeHosting": {
+			"addRepository": "रिपॉज़िटरी जोड़ें",
 			"browse": "ब्राउज़ करें",
 			"changeToken": "टोकन बदलें",
 			"checking": "पहुँच जाँची जा रही है…",
@@ -2521,6 +2522,10 @@
 			"chooseRepositoryTitle": "रिपॉज़िटरी चुनें",
 			"connectProject": "प्रोजेक्ट कनेक्ट करें",
 			"connectRepository": "रिपॉज़िटरी कनेक्ट करें",
+			"createIssuesDisabled": "नए कार्य अब इस रिपॉज़िटरी में इश्यू नहीं बनाते।",
+			"createIssuesEnabled": "नए कार्य अब इस रिपॉज़िटरी में इश्यू बनाते हैं।",
+			"createIssuesHint": "नए कार्य यहाँ एक इश्यू खोलते हैं। लिंक किए गए इश्यू हर स्थिति में सिंक रहते हैं।",
+			"createIssuesTitle": "नए कार्यों के लिए इश्यू बनाएँ",
 			"copied": "कॉपी किया",
 			"copyFailed": "क्लिपबोर्ड पर कॉपी नहीं हो सका।",
 			"copySecret": "सीक्रेट कॉपी करें",
@@ -3269,6 +3274,7 @@
 	"activity": {
 		"assignedToSelf": "कार्य खुद को सौंपा",
 		"unassigned": "कार्य असाइन हटाया",
+		"unassignedPerson": "ने {{name}} का असाइनमेंट हटाया",
 		"assignedTo": "कार्य {{name}} को सौंपा",
 		"changedStatus": "स्थिति {{from}} से {{to}} में बदली",
 		"changedPriority": "प्राथमिकता {{from}} से {{to}} में बदली",
@@ -3608,7 +3614,13 @@
 			"searchError": "कार्य लोड नहीं हो सके",
 			"searchPlaceholder": "कार्य खोजें...",
 			"searchPrompt": "कार्य खोजने के लिए लिखें",
-			"parentIndicator": "{{title}} का उपकार्य"
+			"parentIndicator": "{{title}} का उपकार्य",
+			"nestedCount_one": "{{count}} उपकार्य",
+			"nestedCount_other": "{{count}} उपकार्य",
+			"moveTitle": "क्या उपकार्य भी ले जाएँ?",
+			"moveDescription": "ये उपकार्य अपने मूल कार्य के साथ {{status}} में जा सकते हैं।",
+			"moveKeep": "उपकार्य वहीं रहने दें",
+			"moveConfirm": "उपकार्य ले जाएँ"
 		},
 		"properties": {
 			"title": "गुण",
@@ -3736,7 +3748,9 @@
 			"fields": {
 				"position": "मैनुअल (स्थिति)",
 				"createdAt": "बनाने की तारीख",
+				"updatedAt": "पिछला अपडेट",
 				"priority": "प्राथमिकता",
+				"startDate": "आरंभ तिथि",
 				"dueDate": "नियत तारीख",
 				"title": "शीर्षक",
 				"number": "कार्य संख्या"
@@ -3982,6 +3996,20 @@
 			"layout": "लेआउट",
 			"includeSubtasks": "उपकार्य शामिल करें",
 			"useProjectDefault": "प्रोजेक्ट का डिफ़ॉल्ट इस्तेमाल करें"
+		},
+		"savedViews": {
+			"title": "सहेजे गए व्यू",
+			"empty": "मौजूदा फ़िल्टर, क्रम और लेआउट सहेजें ताकि उन्हें बाद में फिर से खोल सकें।",
+			"saveCurrent": "मौजूदा व्यू सहेजें",
+			"name": "व्यू का नाम",
+			"save": "सहेजें",
+			"actions": "{{name}} के लिए कार्रवाइयाँ",
+			"rename": "नाम बदलें",
+			"update": "मौजूदा व्यू से अपडेट करें",
+			"updated": "व्यू अपडेट हो गया",
+			"deleteTitle": "“{{name}}” हटाएँ?",
+			"deleteDescription": "केवल सहेजा गया व्यू हटेगा। आपके कार्य वैसे ही रहेंगे।",
+			"loadError": "सहेजे गए व्यू लोड नहीं हो सके।"
 		},
 		"filterBar": {
 			"label": "सक्रिय फ़िल्टर",

@@ -2472,6 +2472,7 @@
 			"webhookUrlLabel": "웹훅 URL"
 		},
 		"codeHosting": {
+			"addRepository": "저장소 추가",
 			"browse": "찾아보기",
 			"changeToken": "토큰 변경",
 			"checking": "접근 권한 확인 중…",
@@ -2479,6 +2480,10 @@
 			"chooseRepositoryTitle": "저장소 선택",
 			"connectProject": "프로젝트 연결",
 			"connectRepository": "저장소 연결",
+			"createIssuesDisabled": "이제 새 작업이 이 저장소에 이슈를 만들지 않습니다.",
+			"createIssuesEnabled": "이제 새 작업이 이 저장소에 이슈를 만듭니다.",
+			"createIssuesHint": "새 작업을 만들면 여기에 이슈가 열립니다. 연결된 이슈는 이 설정과 관계없이 계속 동기화됩니다.",
+			"createIssuesTitle": "새 작업에 대한 이슈 만들기",
 			"copied": "복사됨",
 			"copyFailed": "클립보드에 복사하지 못했습니다.",
 			"copySecret": "시크릿 복사",
@@ -3215,6 +3220,7 @@
 	"activity": {
 		"assignedToSelf": "이 작업을 자신에게 할당함",
 		"unassigned": "작업 할당을 해제함",
+		"unassignedPerson": "{{name}} 님의 배정을 해제했습니다",
 		"assignedTo": "이 작업을 {{name}}님에게 할당함",
 		"changedStatus": "상태 변경 · {{from}} → {{to}}",
 		"changedPriority": "우선순위 변경 · {{from}} → {{to}}",
@@ -3554,7 +3560,12 @@
 			"searchError": "작업을 불러오지 못했습니다",
 			"searchPlaceholder": "작업 검색...",
 			"searchPrompt": "입력하여 작업 검색",
-			"parentIndicator": "{{title}}의 하위 작업"
+			"parentIndicator": "{{title}}의 하위 작업",
+			"nestedCount_other": "하위 작업 {{count}}개",
+			"moveTitle": "하위 작업도 이동할까요?",
+			"moveDescription": "이 하위 작업을 상위 작업과 함께 {{status}}(으)로 이동할 수 있습니다.",
+			"moveKeep": "하위 작업 그대로 두기",
+			"moveConfirm": "하위 작업 이동"
 		},
 		"properties": {
 			"title": "속성",
@@ -3678,7 +3689,9 @@
 			"fields": {
 				"position": "수동 (위치)",
 				"createdAt": "생성일",
+				"updatedAt": "최근 업데이트",
 				"priority": "우선순위",
+				"startDate": "시작일",
 				"dueDate": "마감일",
 				"title": "제목",
 				"number": "작업 번호"
@@ -3912,6 +3925,20 @@
 			"layout": "레이아웃",
 			"includeSubtasks": "하위 작업 포함",
 			"useProjectDefault": "프로젝트 기본값 사용"
+		},
+		"savedViews": {
+			"title": "저장된 보기",
+			"empty": "현재 필터, 정렬, 레이아웃을 저장해 나중에 다시 열 수 있습니다.",
+			"saveCurrent": "현재 보기 저장",
+			"name": "보기 이름",
+			"save": "저장",
+			"actions": "{{name}} 작업",
+			"rename": "이름 변경",
+			"update": "현재 보기로 업데이트",
+			"updated": "보기를 업데이트했습니다",
+			"deleteTitle": "“{{name}}”을(를) 삭제할까요?",
+			"deleteDescription": "저장된 보기만 삭제됩니다. 작업은 그대로 유지됩니다.",
+			"loadError": "저장된 보기를 불러오지 못했습니다."
 		},
 		"filterBar": {
 			"label": "적용된 필터",

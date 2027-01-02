@@ -3,12 +3,14 @@ import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { Avatar, EmptyAvatar } from "@/components/avatar";
+import { AvatarStack, EmptyAvatar } from "@/components/avatar";
 import { PriorityIcon, StatusIcon } from "@/components/icons";
 import { assigneeOptions, priorityOptions } from "@/components/picker-options";
 import { DatePickerSheet } from "@/components/pickers";
 import { OptionSheet } from "@/components/sheet";
 import { Txt } from "@/components/text";
+import { changeTaskAssignee } from "@/lib/change-task-assignee";
+import { taskAssignees } from "@/lib/task-assignees";
 import { LabelDot, Touch } from "@/components/ui";
 import { api } from "@/lib/api/endpoints";
 import type { WorkspaceMember } from "@/lib/api/types";
@@ -89,10 +91,9 @@ export function Properties({
   const { data: capabilities } = useWorkspaceCapabilities(workspaceId ?? "");
   const canChangeLabels =
     capabilities?.updateTasks && capabilities.updateLabels;
-  const assignee = members.find(
-    (m) => m.id === (task.assigneeId ?? task.userId),
-  );
-  const assigneeName = assignee?.name ?? task.assigneeName;
+  const assignees = taskAssignees(task);
+  const assigneeIds = assignees.map((assignee) => assignee.id);
+  const assigneeNames = assignees.map((assignee) => assignee.name).join(", ");
   const dueDate = displayDueDate(task);
   const hasPriority = !!task.priority && task.priority !== "no-priority";
   const { column, late, overdue } = taskStatus(task, columns);
@@ -148,18 +149,22 @@ export function Properties({
             : t("mobile:taskFields.dueDate")}
         </Txt>
       </PropChip>
-      <PropChip onPress={() => setPicker("assignee")} dashed={!assigneeName}>
-        {assigneeName ? (
-          <Avatar name={assigneeName} image={assignee?.image} size={20} />
+      <PropChip
+        onPress={() => setPicker("assignee")}
+        dashed={!assignees.length}
+      >
+        {assignees.length ? (
+          <AvatarStack people={assignees} />
         ) : (
           <EmptyAvatar size={18} />
         )}
         <Txt
           variant="meta"
           weight="medium"
-          tone={assigneeName ? "ink" : "muted"}
+          numberOfLines={1}
+          tone={assignees.length ? "ink" : "muted"}
         >
-          {assigneeName ?? t("mobile:taskFields.assignee")}
+          {assigneeNames || t("mobile:taskFields.assignee")}
         </Txt>
       </PropChip>
       <PropChip
@@ -258,14 +263,14 @@ export function Properties({
         title={t("mobile:taskFields.assignee")}
         searchable
         searchPlaceholder={t("mobile:taskFields.searchPeople")}
-        selected={task.assigneeId ?? task.userId ?? null}
+        selected={assigneeIds.length ? assigneeIds : null}
         options={assigneeOptions(
           members,
           currentUserId,
           t("mobile:taskFields.unassigned"),
           (name) => t("mobile:taskFields.you", { name }),
         )}
-        onSelect={(userId) => run(() => api.updateAssignee(task.id, userId))}
+        onSelect={(userId) => run(() => changeTaskAssignee(task, userId))}
       />
       <DatePickerSheet
         visible={picker === "due"}

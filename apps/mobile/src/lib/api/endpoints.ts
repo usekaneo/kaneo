@@ -245,6 +245,10 @@ export const api = {
       body: { userId },
       keepNulls: true,
     }),
+  addAssignee: (id: string, userId: string) =>
+    put<Task>(`api/task/${id}/assignees/${userId}`, {}),
+  removeAssignee: (id: string, userId: string) =>
+    del<Task>(`api/task/${id}/assignees/${userId}`),
   updateDueDate: (id: string, dueDate: string | null) =>
     put<Task>(`api/task/due-date/${id}`, {
       dueDate,
