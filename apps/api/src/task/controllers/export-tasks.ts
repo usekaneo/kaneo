@@ -1,12 +1,8 @@
 import { eq, inArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import {
-  labelTable,
-  projectTable,
-  taskTable,
-  userTable,
-} from "../../database/schema";
+import { labelTable, projectTable, taskTable } from "../../database/schema";
+import { loadTaskAssignees } from "../assignees/load-task-assignees";
 
 async function exportTasks(projectId: string) {
   const project = await db.query.projectTable.findFirst({
@@ -32,16 +28,13 @@ async function exportTasks(projectId: string) {
       dueDateTimeZone: taskTable.dueDateTimeZone,
       position: taskTable.position,
       createdAt: taskTable.createdAt,
-      userId: taskTable.userId,
-      assigneeName: userTable.name,
-      assigneeId: userTable.id,
     })
     .from(taskTable)
-    .leftJoin(userTable, eq(taskTable.userId, userTable.id))
     .where(eq(taskTable.projectId, projectId))
     .orderBy(taskTable.position);
 
   const taskIds = tasks.map((task) => task.id);
+  const assignees = await loadTaskAssignees(db, taskIds);
 
   const labelsData =
     taskIds.length > 0
@@ -79,17 +72,23 @@ async function exportTasks(projectId: string) {
       description: project.description,
       exportedAt: new Date().toISOString(),
     },
-    tasks: tasks.map((task) => ({
-      title: task.title,
-      description: task.description || "",
-      status: task.status,
-      priority: task.priority || "low",
-      dueDate: task.dueDate ? new Date(task.dueDate).toISOString() : null,
-      dueDateTimeZone: task.dueDateTimeZone,
-      startDate: task.startDate ? new Date(task.startDate).toISOString() : null,
-      userId: task.userId || null,
-      labels: taskLabelsMap.get(task.id) || [],
-    })),
+    tasks: tasks.map((task) => {
+      const assigneeIds = (assignees.get(task.id) ?? []).map(({ id }) => id);
+      return {
+        title: task.title,
+        description: task.description || "",
+        status: task.status,
+        priority: task.priority || "low",
+        dueDate: task.dueDate ? new Date(task.dueDate).toISOString() : null,
+        dueDateTimeZone: task.dueDateTimeZone,
+        startDate: task.startDate
+          ? new Date(task.startDate).toISOString()
+          : null,
+        userId: assigneeIds[0] ?? null,
+        assigneeIds,
+        labels: taskLabelsMap.get(task.id) || [],
+      };
+    }),
   };
 }
 

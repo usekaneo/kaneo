@@ -34,6 +34,7 @@ export const defaultSyncRules: SyncRules = {
   incoming: { mode: "all" },
 };
 export const syncProviders = ["github", "gitea", "gitlab"] as const;
+export type SyncProvider = (typeof syncProviders)[number];
 
 export function readSyncRules(
   config: string | Record<string, unknown>,

@@ -33,6 +33,8 @@ import { boardCollisionDetection } from "./board-collision-detection";
 import { findTaskColumn } from "./drag-preview/find-task-column";
 import { getBlockedTaskIds } from "./get-blocked-task-ids";
 import { moveBoardTask } from "./move-task";
+import { BoardNestingContext } from "./nesting/board-nesting-context";
+import { useBoardNesting } from "./nesting/use-board-nesting";
 import { useDragPreview } from "./drag-preview/use-drag-preview";
 import { useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
@@ -89,6 +91,8 @@ function KanbanBoard({
   const setAvailableTasks = useBulkSelectionStore(
     (state) => state.setAvailableTasks,
   );
+  const nesting = useBoardNesting(project.id);
+  const { shownTaskIds } = nesting;
   const clearFocus = useBulkSelectionStore((state) => state.clearFocus);
   const [activeIsFinal, setActiveIsFinal] = useState<boolean | undefined>();
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
@@ -118,12 +122,9 @@ function KanbanBoard({
 
   useEffect(() => {
     if (project?.columns) {
-      const allTaskIds = project.columns.flatMap((column) =>
-        column.tasks.map((task) => task.id),
-      );
-      setAvailableTasks(allTaskIds);
+      setAvailableTasks(project.columns.flatMap(shownTaskIds));
     }
-  }, [project, setAvailableTasks]);
+  }, [project, setAvailableTasks, shownTaskIds]);
 
   useEffect(() => {
     clearFocus();
@@ -159,6 +160,7 @@ function KanbanBoard({
   const handleDragStart = (event: DragStartEvent) => {
     setActiveId(event.active.id);
     setDisableDropAnimation(false);
+    nesting.startDrag(queuedProject, event.active.id.toString());
     const isFinal = event.active.data?.current?.isFinalColumn;
     setActiveIsFinal(typeof isFinal === "boolean" ? isFinal : undefined);
   };
@@ -167,6 +169,7 @@ function KanbanBoard({
     setActiveId(null);
     setSortHintColumnId(null);
     dragPreview.clear();
+    nesting.endDrag();
   };
 
   const handleDragOver = ({ active, over }: DragOverEvent) => {
@@ -290,9 +293,18 @@ function KanbanBoard({
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     const activeId = active.id.toString();
     const overId = over?.id.toString();
-    const placement = overId
-      ? dragPreview.getDropPlacement(activeId, overId)
-      : null;
+    const nested =
+      overId && !isAutomaticallySorted
+        ? nesting.resolveDrop(
+            queuedProject,
+            dragPreview.getShownBoard(),
+            activeId,
+            overId,
+          )
+        : undefined;
+    const placement =
+      nested ??
+      (overId ? dragPreview.getDropPlacement(activeId, overId) : null);
     setDisableDropAnimation(Boolean(overId));
     resetDrag();
     if (!overId) return;
@@ -309,8 +321,16 @@ function KanbanBoard({
     getGroups: () =>
       queuedProject.columns.map((column) => ({
         id: columnKey(column),
-        taskIds: column.tasks.map((task) => task.id),
+        taskIds: shownTaskIds(column),
       })),
+    // Moving up or down steps past whole groups, or within one parent.
+    getMoveGroups: () => {
+      const { focusedTaskId } = useBulkSelectionStore.getState();
+      return queuedProject.columns.map((column) => ({
+        id: columnKey(column),
+        taskIds: nesting.siblingIds(column, focusedTaskId),
+      }));
+    },
     project,
     resolveTaskProject: (taskId) => boardTaskProject(project, taskId),
     enabled: activeId === null,
@@ -414,42 +434,47 @@ function KanbanBoard({
             )}
           >
             <div className="flex h-full min-w-max gap-4 px-4 py-4 md:px-5">
-              {(dragPreview.preview ?? queuedProject).columns.map((column) => (
-                <div
-                  key={columnKey(column)}
-                  className="h-full max-w-96 min-w-[min(20rem,calc(100vw-4.5rem))] shrink-0 flex-1 snap-start"
-                >
-                  <Column
-                    workspaceId={project.workspaceId}
-                    projectId={project.id}
-                    column={column}
-                    archiveTasks={
-                      completeColumns.get(columnKey(column))?.tasks ??
-                      column.tasks
-                    }
-                    activeTaskId={
-                      activeId !== null &&
-                      column.tasks.some((task) => task.id === activeId)
-                        ? activeId.toString()
-                        : null
-                    }
-                    sortHint={
-                      columnKey(column) === sortHintColumnId && automaticSort
-                        ? t("tasks:kanban.automaticallySortedHint", {
-                            sort: sortFieldLabels[automaticSort],
-                          })
-                        : undefined
-                    }
-                    disableDragDrop={
-                      disableDragDrop || ambiguous.has(column.slug)
-                    }
-                    disableSorting={isAutomaticallySorted}
-                    disableCollectionActions={disableCollectionActions}
-                    animateEntries={!isLoadingPages}
-                    disableTaskCreation={disableTaskCreation}
-                  />
-                </div>
-              ))}
+              <BoardNestingContext value={nesting.context}>
+                {(dragPreview.preview ?? queuedProject).columns.map(
+                  (column) => (
+                    <div
+                      key={columnKey(column)}
+                      className="h-full max-w-96 min-w-[min(20rem,calc(100vw-4.5rem))] shrink-0 flex-1 snap-start"
+                    >
+                      <Column
+                        workspaceId={project.workspaceId}
+                        projectId={project.id}
+                        column={column}
+                        archiveTasks={
+                          completeColumns.get(columnKey(column))?.tasks ??
+                          column.tasks
+                        }
+                        activeTaskId={
+                          activeId !== null &&
+                          column.tasks.some((task) => task.id === activeId)
+                            ? activeId.toString()
+                            : null
+                        }
+                        sortHint={
+                          columnKey(column) === sortHintColumnId &&
+                          automaticSort
+                            ? t("tasks:kanban.automaticallySortedHint", {
+                                sort: sortFieldLabels[automaticSort],
+                              })
+                            : undefined
+                        }
+                        disableDragDrop={
+                          disableDragDrop || ambiguous.has(column.slug)
+                        }
+                        disableSorting={isAutomaticallySorted}
+                        disableCollectionActions={disableCollectionActions}
+                        animateEntries={!isLoadingPages}
+                        disableTaskCreation={disableTaskCreation}
+                      />
+                    </div>
+                  ),
+                )}
+              </BoardNestingContext>
             </div>
           </div>
         </div>

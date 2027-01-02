@@ -75,21 +75,15 @@ vi.mock("@/hooks/queries/project/use-get-projects", () => ({
 vi.mock("@/hooks/queries/workspace/use-workspace-by-id", () => ({
   default: () => undefined,
 }));
-vi.mock(
-  "@/hooks/queries/github-integration/use-get-github-integration",
-  () => ({
-    default: () => ({ data: undefined }),
-  }),
-);
-vi.mock("@/hooks/queries/gitea-integration/use-get-gitea-integration", () => ({
+vi.mock("@/hooks/queries/github-integration/use-github-integrations", () => ({
   default: () => ({ data: undefined }),
 }));
-vi.mock(
-  "@/hooks/queries/gitlab-integration/use-get-gitlab-integration",
-  () => ({
-    default: () => ({ data: undefined }),
-  }),
-);
+vi.mock("@/hooks/queries/gitea-integration/use-gitea-integrations", () => ({
+  default: () => ({ data: undefined }),
+}));
+vi.mock("@/hooks/queries/gitlab-integration/use-gitlab-integrations", () => ({
+  default: () => ({ data: undefined }),
+}));
 vi.mock("@/hooks/queries/task-relation/use-get-task-relations", () => ({
   default: () => ({ data: mocks.relations }),
 }));
@@ -203,9 +197,10 @@ describe("TaskShortcuts", () => {
     press({ key: "i", code: "KeyI" });
     await act(async () => {});
 
-    expect(mocks.updateAssignee).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "task-1", userId: "user-1" }),
-    );
+    expect(mocks.updateAssignee).toHaveBeenCalledWith({
+      task: expect.objectContaining({ id: "task-1" }),
+      change: { add: "user-1" },
+    });
     expect(mocks.message).toHaveBeenCalledWith("tasks:shortcuts.assignedToMe", {
       icon: expect.anything(),
     });

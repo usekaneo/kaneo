@@ -9,8 +9,12 @@ const task = {
   description: null,
   status: "in-progress",
   priority: "high",
-  assigneeId: "u1",
+  userId: "u1",
   assigneeName: "Ada Lovelace",
+  assignees: [
+    { id: "u1", name: "Ada Lovelace", image: "ada.png" },
+    { id: "u2", name: "Ben", image: null },
+  ],
   startDate: null,
   dueDate: "2026-10-07T12:00:00.000Z",
   position: 3,
@@ -50,8 +54,10 @@ describe("toPluginTask", () => {
       description: null,
       status: "in-progress",
       priority: "high",
-      assigneeId: "u1",
-      assigneeName: "Ada Lovelace",
+      assignees: [
+        { id: "u1", name: "Ada Lovelace" },
+        { id: "u2", name: "Ben" },
+      ],
       startDate: null,
       dueDate: "2026-10-07T12:00:00.000Z",
     });

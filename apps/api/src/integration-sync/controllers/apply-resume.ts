@@ -16,10 +16,11 @@ import {
   type TaskBefore,
 } from "../../task/controllers/task-mutation-effects";
 import type { reviewSyncResume } from "./review-resume";
+import type { SyncProvider } from "../../plugins/sync/rules";
 
 export async function applySyncResume(
   review: Awaited<ReturnType<typeof reviewSyncResume>>,
-  provider: string,
+  provider: SyncProvider,
   source: "kaneo" | "provider",
   updatedAt: string | null,
   tx: Parameters<typeof recordTaskMutation>[0],

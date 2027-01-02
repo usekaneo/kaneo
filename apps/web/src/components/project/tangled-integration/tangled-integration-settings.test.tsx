@@ -27,17 +27,24 @@ vi.mock("react-i18next", () => ({
 vi.mock("@/hooks/use-workspace-permission", () => ({
   useWorkspacePermission: () => ({ canManageSettings: () => state.canManage }),
 }));
-vi.mock("@/hooks/queries/tangled-integration/use-tangled-integration", () => ({
-  useTangledIntegration: () => ({
-    data: state.data,
+vi.mock("@/hooks/queries/tangled-integration/use-tangled-connections", () => ({
+  useTangledConnections: () => ({
+    data: state.data ? [state.data] : [],
     isLoading: false,
     isError: state.error,
     refetch: vi.fn(),
-    save: state.save,
-    disconnect: vi.fn(),
-    isPending: false,
   }),
 }));
+vi.mock(
+  "@/hooks/mutations/tangled-integration/use-edit-tangled-connection",
+  () => ({
+    useEditTangledConnection: () => ({
+      save: state.save,
+      disconnect: vi.fn(),
+      isPending: false,
+    }),
+  }),
+);
 vi.mock("@/hooks/queries/tangled-integration/use-tangled-outcome", () => ({
   useTangledOutcome: () => ({ data: null, isError: false, isLoading: false }),
 }));

@@ -1,7 +1,7 @@
 import { Calendar, CalendarClock, CalendarX } from "lucide-react";
 import { useRef } from "react";
 import { TaskProgressBadges } from "@/components/task/task-progress-badges";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AssigneeAvatars } from "@/components/task/properties/assignee-avatars";
 import { displayDueDate } from "@/lib/display-due-date";
 import { useLocalDay } from "@/hooks/use-local-day";
 import {
@@ -10,7 +10,8 @@ import {
   isTaskCompleted,
 } from "@/lib/due-date-status";
 import { formatDateShort } from "@/lib/format";
-import { getInitials } from "@/lib/get-initials";
+import { formatAssigneeNames } from "@/lib/format-assignee-names";
+import { getTaskAssignees } from "@/lib/task-assignees";
 import { getPriorityIcon } from "@/lib/priority";
 import type { ExternalLink } from "@/types/external-link";
 import type Task from "@/types/task";
@@ -36,6 +37,7 @@ export function PublicTaskCard({
   onTaskClick,
 }: PublicTaskCardProps) {
   const dueDate = displayDueDate(task);
+  const assignees = getTaskAssignees(task);
   const today = useLocalDay(task.dueDateTimeZone);
   const dueStatus = getDueDateStatus(
     dueDate,
@@ -90,19 +92,14 @@ export function PublicTaskCard({
           {projectSlug}-{task.number}
         </div>
 
-        {task.assigneeName && (
+        {assignees.length > 0 && (
           <div className="flex items-center gap-1.5 mb-2">
-            <Avatar className="h-5 w-5">
-              <AvatarImage
-                src={task.assigneeImage ?? ""}
-                alt={task.assigneeName ?? ""}
-              />
-              <AvatarFallback className="text-[10px] font-medium border border-border/30">
-                {getInitials(task.assigneeName)}
-              </AvatarFallback>
-            </Avatar>
+            <AssigneeAvatars
+              assignees={assignees}
+              className="size-5 text-[10px]"
+            />
             <span className="text-[10px] text-muted-foreground font-medium truncate">
-              {task.assigneeName}
+              {formatAssigneeNames(assignees)}
             </span>
           </div>
         )}

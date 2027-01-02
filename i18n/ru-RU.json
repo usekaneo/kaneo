@@ -2606,6 +2606,7 @@
 			"webhookUrlLabel": "URL вебхука"
 		},
 		"codeHosting": {
+			"addRepository": "Добавить репозиторий",
 			"browse": "Обзор",
 			"changeToken": "Сменить токен",
 			"checking": "Проверка доступа…",
@@ -2613,6 +2614,10 @@
 			"chooseRepositoryTitle": "Выберите репозиторий",
 			"connectProject": "Подключить проект",
 			"connectRepository": "Подключить репозиторий",
+			"createIssuesDisabled": "Новые задачи больше не создают issues в этом репозитории.",
+			"createIssuesEnabled": "Новые задачи теперь создают issues в этом репозитории.",
+			"createIssuesHint": "Для новых задач здесь открывается issue. Связанные issues синхронизируются в любом случае.",
+			"createIssuesTitle": "Создавать issues для новых задач",
 			"copied": "Скопировано",
 			"copyFailed": "Не удалось скопировать в буфер обмена.",
 			"copySecret": "Копировать секрет",
@@ -3385,6 +3390,7 @@
 	"activity": {
 		"assignedToSelf": "назначил задачу себе",
 		"unassigned": "снял назначение с задачи",
+		"unassignedPerson": "снял(а) назначение: {{name}}",
 		"assignedTo": "назначил задачу на {{name}}",
 		"changedStatus": "изменил статус с {{from}} на {{to}}",
 		"changedPriority": "изменил приоритет с {{from}} на {{to}}",
@@ -3725,7 +3731,15 @@
 			"searchError": "Не удалось загрузить задачи",
 			"searchPlaceholder": "Поиск задач...",
 			"searchPrompt": "Введите текст для поиска задач",
-			"parentIndicator": "Подзадача задачи {{title}}"
+			"parentIndicator": "Подзадача задачи {{title}}",
+			"nestedCount_one": "{{count}} подзадача",
+			"nestedCount_few": "{{count}} подзадачи",
+			"nestedCount_many": "{{count}} подзадач",
+			"nestedCount_other": "{{count}} подзадачи",
+			"moveTitle": "Переместить и подзадачи?",
+			"moveDescription": "Эти подзадачи можно переместить в {{status}} вместе с родительской задачей.",
+			"moveKeep": "Оставить подзадачи",
+			"moveConfirm": "Переместить подзадачи"
 		},
 		"properties": {
 			"title": "Свойства",
@@ -3865,7 +3879,9 @@
 			"fields": {
 				"position": "Вручную (позиция)",
 				"createdAt": "Дата создания",
+				"updatedAt": "Последнее обновление",
 				"priority": "Приоритет",
+				"startDate": "Дата начала",
 				"dueDate": "Срок выполнения",
 				"title": "Название",
 				"number": "Номер задачи"
@@ -4175,6 +4191,20 @@
 			"layout": "Макет",
 			"includeSubtasks": "Включать подзадачи",
 			"useProjectDefault": "Использовать настройку проекта по умолчанию"
+		},
+		"savedViews": {
+			"title": "Сохранённые представления",
+			"empty": "Сохраните текущие фильтры, сортировку и макет, чтобы открыть их позже.",
+			"saveCurrent": "Сохранить текущее представление",
+			"name": "Название представления",
+			"save": "Сохранить",
+			"actions": "Действия для {{name}}",
+			"rename": "Переименовать",
+			"update": "Обновить до текущего представления",
+			"updated": "Представление обновлено",
+			"deleteTitle": "Удалить «{{name}}»?",
+			"deleteDescription": "Удаляется только сохранённое представление. Задачи не изменятся.",
+			"loadError": "Не удалось загрузить сохранённые представления."
 		},
 		"filterBar": {
 			"label": "Активные фильтры",

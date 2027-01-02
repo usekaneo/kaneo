@@ -81,6 +81,11 @@ export type QueryState<T> = {
   error: Error | null;
 };
 
+export type PluginTaskAssignee = {
+  id: string;
+  name: string;
+};
+
 export type PluginTask = {
   id: string;
   projectId: string;
@@ -89,8 +94,7 @@ export type PluginTask = {
   description: string | null;
   status: string;
   priority: string | null;
-  assigneeId: string | null;
-  assigneeName: string | null;
+  assignees: PluginTaskAssignee[];
   startDate: string | null;
   dueDate: string | null;
   /** Calendar start (YYYY-MM-DD) in the same zone as the selected due day. */
@@ -128,7 +132,7 @@ export type TaskChanges = Partial<{
   description: string | null;
   status: string;
   priority: string;
-  assigneeId: string | null;
+  assigneeIds: string[];
   startDate: string | null;
   dueDate: string | null;
   /** IANA time zone for a due date selected on a calendar. */

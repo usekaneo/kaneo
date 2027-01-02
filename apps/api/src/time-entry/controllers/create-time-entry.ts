@@ -41,7 +41,7 @@ async function createTimeEntry({
   }
 
   const [task] = await db
-    .select({ userId: taskTable.userId, title: taskTable.title })
+    .select({ title: taskTable.title })
     .from(taskTable)
     .where(eq(taskTable.id, taskId));
 
@@ -51,7 +51,6 @@ async function createTimeEntry({
     userId,
     type: "create",
     content: "started time tracking",
-    taskOwnerId: task?.userId,
     taskTitle: task?.title,
   });
 

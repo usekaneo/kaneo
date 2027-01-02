@@ -1,6 +1,6 @@
 import type { DraggableAttributes } from "@dnd-kit/core";
 import { Trash2Icon } from "lucide-react";
-import { memo, type TouchEvent, useMemo, useState } from "react";
+import { memo, type TouchEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TaskPullRequests } from "@/components/task/task-pull-requests";
 import { TaskRecurrenceBadge } from "@/components/task/task-recurrence-badge";
@@ -29,7 +29,6 @@ import { taskChipClass } from "@/components/task-chips/task-chip-class";
 import { useTaskCardFields } from "@/components/custom-fields/use-task-card-fields";
 import { useDeleteTask } from "@/hooks/mutations/task/use-delete-task";
 import useWorkspaceById from "@/hooks/queries/workspace/use-workspace-by-id";
-import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
 import { cn } from "@/lib/cn";
 import { isKeyboardFocus } from "@/lib/is-keyboard-focus";
 import { isOwnDomEvent } from "@/lib/is-own-dom-event";
@@ -103,14 +102,6 @@ function TaskCardContent({
   const showIdRow = showTaskNumbers || showAssignees || isTaskSelected;
 
   const cardFields = useTaskCardFields(task.projectId, task.id);
-
-  const { data: workspaceUsers } = useGetActiveWorkspaceUsers(workspaceId);
-
-  const assignee = useMemo(() => {
-    return workspaceUsers?.members?.find(
-      (member) => member.userId === task.userId,
-    );
-  }, [workspaceUsers, task.userId]);
 
   const setFocusedTask = useBulkSelectionStore((state) => state.setFocusedTask);
   const { handleClick, handleKeyDown } = useTaskCardClick(task);
@@ -202,8 +193,6 @@ function TaskCardContent({
                   <AssigneeButton
                     task={task}
                     workspaceId={workspaceId}
-                    name={assignee?.user?.name ?? task.assigneeName}
-                    image={assignee?.user?.image}
                     avatarFallbackClassName={cn(
                       isTaskSelected && "bg-avatar-selected",
                       taskIsCompleted &&

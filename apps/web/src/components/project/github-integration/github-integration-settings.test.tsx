@@ -34,12 +34,12 @@ vi.mock("@/lib/auth-client", () => ({
     linkSocial: m.link,
   },
 }));
-vi.mock(
-  "@/hooks/queries/github-integration/use-get-github-integration",
-  () => ({
-    default: () => ({ data: m.integration.current, isLoading: false }),
+vi.mock("@/hooks/queries/github-integration/use-github-integrations", () => ({
+  default: () => ({
+    data: m.integration.current ? [m.integration.current] : [],
+    isLoading: false,
   }),
-);
+}));
 vi.mock(
   "@/hooks/mutations/github-integration/use-create-github-integration",
   () => ({
@@ -279,6 +279,7 @@ describe("GitHub repository step", () => {
 
 describe("connected GitHub repository", () => {
   const legacy = {
+    id: "integration-1",
     repositoryOwner: "owner",
     repositoryName: "repo",
     requiresVerification: true,
@@ -301,7 +302,12 @@ describe("connected GitHub repository", () => {
         name: "settings:codeHosting.disconnect",
       }),
     );
-    await waitFor(() => expect(m.remove).toHaveBeenCalledWith("project"));
+    await waitFor(() =>
+      expect(m.remove).toHaveBeenCalledWith({
+        projectId: "project",
+        integrationId: "integration-1",
+      }),
+    );
   });
 
   it("reconnects the saved repository through verification", async () => {
@@ -322,6 +328,7 @@ describe("connected GitHub repository", () => {
 
   it("offers resume after refresh and forwards the persisted run ID", async () => {
     m.integration.current = {
+      id: "integration-1",
       repositoryOwner: "owner",
       repositoryName: "repo",
       installationId: 1,
@@ -354,6 +361,7 @@ describe("connected GitHub repository", () => {
     await waitFor(() =>
       expect(m.importIssues).toHaveBeenCalledWith({
         projectId: "project",
+        integrationId: "integration-1",
         runId: "saved-run",
       }),
     );
@@ -374,6 +382,7 @@ it.each(["create", "update"] as const)(
   async (permission) => {
     permissions[permission] = false;
     m.integration.current = {
+      id: "integration-1",
       repositoryOwner: "owner",
       repositoryName: "repo",
       isActive: true,

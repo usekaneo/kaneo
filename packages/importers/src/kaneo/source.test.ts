@@ -413,7 +413,7 @@ describe("readProject", () => {
       dueDate: "2026-03-08T05:00:00.000Z",
       dueDateTimeZone: "America/New_York",
       createdAt: "2026-01-01T00:00:00.000Z",
-      assignee: { name: "Ada", email: "ada@example.com" },
+      assignees: [{ name: "Ada", email: "ada@example.com" }],
       labelKeys: ["Bug", "UI"],
       comments: [
         {
@@ -431,14 +431,14 @@ describe("readProject", () => {
     expect(second).toMatchObject({
       priority: "urgent",
       description: `Full text ![shot](${BASE}/api/asset/abc123)`,
-      assignee: { name: "Former Member" },
+      assignees: [{ name: "Former Member" }],
       comments: [
         { author: { name: "Grace" }, body: "From a former member" },
         { author: { name: "Unknown user" }, body: "Anonymous" },
       ],
     });
     expect(second).not.toHaveProperty("number");
-    expect(second?.assignee?.email).toBeUndefined();
+    expect(second?.assignees[0]?.email).toBeUndefined();
     expect(project.tasks[2]?.comments).toEqual([]);
 
     expect(project.relations).toEqual([

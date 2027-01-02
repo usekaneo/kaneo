@@ -14,6 +14,7 @@ import {
   workspaceUserTable,
 } from "../../database/schema";
 import type { DbOrTx } from "../../project-access/db-or-tx";
+import { removeAssigneesWhere } from "../../task/assignees/remove-assignees-where";
 import { instanceAdminRoleSql } from "../../utils/instance-admin-role";
 import {
   formatBlockedWorkspacesMessage,
@@ -114,6 +115,10 @@ export default async function deleteAccountData(
       );
     }
   }
+
+  // The account's rows cascade, which would leave its tasks without a first
+  // assignee while other people are still assigned.
+  await removeAssigneesWhere(database, (id) => eq(id, userId));
 
   if (plan.workspaceIdsToLeave.length > 0) {
     await database

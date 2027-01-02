@@ -25,7 +25,11 @@ export function describeActivity(activity: WorkspaceActivity, t: Translate) {
     case "task":
       return t("activity:created");
     case "unassigned":
-      return t("activity:unassigned");
+      return eventData?.oldAssignee
+        ? t("activity:unassignedPerson", {
+            name: String(eventData.oldAssignee),
+          })
+        : t("activity:unassigned");
     case "custom_field_changed":
       return describeCustomFieldChange(eventData, activity.excerpt, t);
     case "status_changed":

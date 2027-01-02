@@ -3,7 +3,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronRight, Trash2Icon } from "lucide-react";
-import { type CSSProperties, useMemo, useState, memo } from "react";
+import { type CSSProperties, useState, memo } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AlertDialog,
@@ -17,7 +17,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { useDeleteTask } from "@/hooks/mutations/task/use-delete-task";
 import useWorkspaceById from "@/hooks/queries/workspace/use-workspace-by-id";
-import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
 import { useTaskHoverPrefetch } from "@/hooks/use-task-hover-prefetch";
 import { cn } from "@/lib/cn";
 import { isKeyboardFocus } from "@/lib/is-keyboard-focus";
@@ -126,16 +125,6 @@ function TaskRow({
   );
 
   const hoverPrefetch = useTaskHoverPrefetch(task.id);
-  const { data: workspaceUsers } = useGetActiveWorkspaceUsers(
-    workspace?.id ?? "",
-  );
-
-  const assignee = useMemo(() => {
-    return workspaceUsers?.members?.find(
-      (member) => member.userId === task.userId,
-    );
-  }, [workspaceUsers, task.userId]);
-
   const style: CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition: transition || `transform 200ms ${EASE_OUT_CSS}`,
@@ -310,8 +299,6 @@ function TaskRow({
               projectSlug={projectSlug}
               workspaceId={workspace?.id ?? ""}
               isCompleted={taskIsCompleted}
-              assigneeName={assignee?.user?.name ?? task.assigneeName}
-              assigneeImage={assignee?.user?.image}
             />
           </div>
         </ContextMenuTrigger>

@@ -2514,6 +2514,7 @@
 			"webhookUrlLabel": "Webhook URL'si"
 		},
 		"codeHosting": {
+			"addRepository": "Depo ekle",
 			"browse": "Göz at",
 			"changeToken": "Belirteci değiştir",
 			"checking": "Erişim kontrol ediliyor…",
@@ -2521,6 +2522,10 @@
 			"chooseRepositoryTitle": "Bir depo seçin",
 			"connectProject": "Projeyi bağla",
 			"connectRepository": "Depoyu bağla",
+			"createIssuesDisabled": "Yeni talepler artık bu depoda sorun oluşturmuyor.",
+			"createIssuesEnabled": "Yeni talepler artık bu depoda sorun oluşturuyor.",
+			"createIssuesHint": "Yeni talepler burada bir sorun açar. Bağlı sorunlar her durumda senkronize kalır.",
+			"createIssuesTitle": "Yeni talepler için sorun oluştur",
 			"copied": "Kopyalandı",
 			"copyFailed": "Panoya kopyalanamadı.",
 			"copySecret": "Gizli anahtarı kopyala",
@@ -3269,6 +3274,7 @@
 	"activity": {
 		"assignedToSelf": "talebi kendisine atadı",
 		"unassigned": "talebin atamasını kaldırdı",
+		"unassignedPerson": "{{name}} atamasını kaldırdı",
 		"assignedTo": "talebi {{name}} kişisine atadı",
 		"changedStatus": "durumu {{from}} yerine {{to}} olarak değiştirdi",
 		"changedPriority": "önceliği {{from}} yerine {{to}} olarak değiştirdi",
@@ -3609,7 +3615,13 @@
 			"searchError": "Görevler yüklenemedi",
 			"searchPlaceholder": "Görevlerde ara...",
 			"searchPrompt": "Görev aramak için yazın",
-			"parentIndicator": "{{title}} görevinin alt görevi"
+			"parentIndicator": "{{title}} görevinin alt görevi",
+			"nestedCount_one": "{{count}} alt görev",
+			"nestedCount_other": "{{count}} alt görev",
+			"moveTitle": "Alt görevler de taşınsın mı?",
+			"moveDescription": "Bu alt görevler üst görevleriyle birlikte {{status}} durumuna taşınabilir.",
+			"moveKeep": "Alt görevleri bırak",
+			"moveConfirm": "Alt görevleri taşı"
 		},
 		"properties": {
 			"title": "Özellikler",
@@ -3737,7 +3749,9 @@
 			"fields": {
 				"position": "Manuel (konum)",
 				"createdAt": "Oluşturma tarihi",
+				"updatedAt": "Son güncelleme",
 				"priority": "Öncelik",
+				"startDate": "Başlangıç tarihi",
 				"dueDate": "Bitiş tarihi",
 				"title": "Başlık",
 				"number": "Talep numarası"
@@ -3983,6 +3997,20 @@
 			"layout": "Düzen",
 			"includeSubtasks": "Alt görevleri dahil et",
 			"useProjectDefault": "Proje varsayılanını kullan"
+		},
+		"savedViews": {
+			"title": "Kayıtlı görünümler",
+			"empty": "Geçerli filtreleri, sıralamayı ve düzeni daha sonra yeniden açmak için kaydedin.",
+			"saveCurrent": "Geçerli görünümü kaydet",
+			"name": "Görünüm adı",
+			"save": "Kaydet",
+			"actions": "{{name}} için işlemler",
+			"rename": "Yeniden adlandır",
+			"update": "Geçerli görünüme güncelle",
+			"updated": "Görünüm güncellendi",
+			"deleteTitle": "“{{name}}” silinsin mi?",
+			"deleteDescription": "Yalnızca kayıtlı görünüm silinir. Görevleriniz olduğu gibi kalır.",
+			"loadError": "Kayıtlı görünümler yüklenemedi."
 		},
 		"filterBar": {
 			"label": "Etkin filtreler",

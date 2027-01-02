@@ -12,18 +12,28 @@ import {
 import useBulkSelectionStore from "@/store/bulk-selection";
 import type Task from "@/types/task";
 import { BlockedTasksContext } from "../blocked-tasks-context";
+import { NestedSubtasksToggle } from "../nesting/nested-subtasks-toggle";
 import TaskCardContent from "./task-card-content";
 import { useTaskHoverPrefetch } from "@/hooks/use-task-hover-prefetch";
 import { EASE_OUT_CSS } from "@/lib/motion";
 
+const INDENT = 16;
+const MAX_INDENT = 4;
+
 type TaskCardProps = {
   task: Task;
+  depth?: number;
+  nestedCount?: number;
+  isExpanded?: boolean;
   disableDragDrop?: boolean;
   isFinalColumn?: boolean;
 };
 
 function TaskCard({
   task,
+  depth = 0,
+  nestedCount = 0,
+  isExpanded = true,
   disableDragDrop = false,
   isFinalColumn,
 }: TaskCardProps) {
@@ -66,6 +76,7 @@ function TaskCard({
     opacity: isDragging ? 0.6 : 1,
     touchAction: isDragging ? "none" : "auto",
     zIndex: isDragging ? 999 : "auto",
+    paddingInlineStart: Math.min(depth, MAX_INDENT) * INDENT || undefined,
   };
 
   return (
@@ -86,6 +97,13 @@ function TaskCard({
         isDragging={isDragging}
         onDragTouchStart={handleDragTouchStart}
       />
+      {nestedCount > 0 && (
+        <NestedSubtasksToggle
+          task={task}
+          count={nestedCount}
+          isExpanded={isExpanded}
+        />
+      )}
     </div>
   );
 }

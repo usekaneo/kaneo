@@ -2472,6 +2472,7 @@
 			"webhookUrlLabel": "URL webhook"
 		},
 		"codeHosting": {
+			"addRepository": "Tambah repositori",
 			"browse": "Jelajahi",
 			"changeToken": "Ganti token",
 			"checking": "Memeriksa akses…",
@@ -2479,6 +2480,10 @@
 			"chooseRepositoryTitle": "Pilih repositori",
 			"connectProject": "Hubungkan proyek",
 			"connectRepository": "Hubungkan repositori",
+			"createIssuesDisabled": "Tugas baru tidak lagi membuat issue di repositori ini.",
+			"createIssuesEnabled": "Tugas baru sekarang membuat issue di repositori ini.",
+			"createIssuesHint": "Tugas baru membuka issue di sini. Issue yang tertaut tetap tersinkron dalam kedua kondisi.",
+			"createIssuesTitle": "Buat issue untuk tugas baru",
 			"copied": "Disalin",
 			"copyFailed": "Tidak dapat menyalin ke papan klip.",
 			"copySecret": "Salin rahasia",
@@ -3215,6 +3220,7 @@
 	"activity": {
 		"assignedToSelf": "menugaskan tugas kepada dirinya sendiri",
 		"unassigned": "menghapus penugasan tugas",
+		"unassignedPerson": "membatalkan penugasan {{name}}",
 		"assignedTo": "menugaskan tugas kepada {{name}}",
 		"changedStatus": "mengubah status dari {{from}} menjadi {{to}}",
 		"changedPriority": "mengubah prioritas dari {{from}} menjadi {{to}}",
@@ -3555,7 +3561,12 @@
 			"searchError": "Gagal memuat tugas",
 			"searchPlaceholder": "Cari tugas...",
 			"searchPrompt": "Ketik untuk mencari tugas",
-			"parentIndicator": "Subtugas dari {{title}}"
+			"parentIndicator": "Subtugas dari {{title}}",
+			"nestedCount_other": "{{count}} subtugas",
+			"moveTitle": "Pindahkan subtugas juga?",
+			"moveDescription": "Subtugas ini dapat dipindahkan ke {{status}} bersama tugas induknya.",
+			"moveKeep": "Biarkan subtugas",
+			"moveConfirm": "Pindahkan subtugas"
 		},
 		"properties": {
 			"title": "Properti",
@@ -3679,7 +3690,9 @@
 			"fields": {
 				"position": "Manual (posisi)",
 				"createdAt": "Tanggal dibuat",
+				"updatedAt": "Terakhir diperbarui",
 				"priority": "Prioritas",
+				"startDate": "Tanggal mulai",
 				"dueDate": "Tenggat",
 				"title": "Judul",
 				"number": "Nomor tugas"
@@ -3913,6 +3926,20 @@
 			"layout": "Tata letak",
 			"includeSubtasks": "Sertakan subtugas",
 			"useProjectDefault": "Gunakan pengaturan bawaan proyek"
+		},
+		"savedViews": {
+			"title": "Tampilan tersimpan",
+			"empty": "Simpan filter, urutan, dan tata letak saat ini untuk dibuka lagi nanti.",
+			"saveCurrent": "Simpan tampilan saat ini",
+			"name": "Nama tampilan",
+			"save": "Simpan",
+			"actions": "Tindakan untuk {{name}}",
+			"rename": "Ganti nama",
+			"update": "Perbarui ke tampilan saat ini",
+			"updated": "Tampilan diperbarui",
+			"deleteTitle": "Hapus “{{name}}”?",
+			"deleteDescription": "Hanya tampilan tersimpan yang dihapus. Tugas Anda tetap seperti semula.",
+			"loadError": "Tidak dapat memuat tampilan tersimpan."
 		},
 		"filterBar": {
 			"label": "Filter aktif",

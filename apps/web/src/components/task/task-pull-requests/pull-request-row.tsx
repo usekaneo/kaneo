@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
 import {
-  getPullRequestRepoName,
   getPullRequestStatus,
   pullRequestStatusLabels,
   type PullRequest,
 } from "@/lib/pull-request";
+import { getLinkRepository } from "@/lib/get-link-repository";
 import { PullRequestStatusIcon } from "./pull-request-status-icon";
 
 type PullRequestRowProps = {
@@ -14,7 +14,7 @@ type PullRequestRowProps = {
 export function PullRequestRow({ pullRequest }: PullRequestRowProps) {
   const { t } = useTranslation();
   const status = getPullRequestStatus(pullRequest);
-  const repoName = getPullRequestRepoName(pullRequest.url);
+  const repoName = getLinkRepository(pullRequest.url);
 
   return (
     <a

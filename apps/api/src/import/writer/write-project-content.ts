@@ -104,7 +104,7 @@ export async function writeProjectContent(
       tasks: tasks.length,
       labels,
       comments,
-      assignees: tasks.filter((task) => task.userId).length,
+      assignees: tasks.filter((task) => task.assigneeIds.length > 0).length,
       relations,
     },
     warnings: [

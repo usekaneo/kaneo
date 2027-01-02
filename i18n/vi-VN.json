@@ -2514,6 +2514,7 @@
 			"webhookUrlLabel": "URL webhook"
 		},
 		"codeHosting": {
+			"addRepository": "Thêm kho lưu trữ",
 			"browse": "Duyệt",
 			"changeToken": "Đổi token",
 			"checking": "Đang kiểm tra quyền truy cập…",
@@ -2521,6 +2522,10 @@
 			"chooseRepositoryTitle": "Chọn một kho lưu trữ",
 			"connectProject": "Kết nối dự án",
 			"connectRepository": "Kết nối kho lưu trữ",
+			"createIssuesDisabled": "Công việc mới không còn tạo issue trong kho lưu trữ này.",
+			"createIssuesEnabled": "Công việc mới giờ sẽ tạo issue trong kho lưu trữ này.",
+			"createIssuesHint": "Công việc mới sẽ mở một issue tại đây. Các issue đã liên kết vẫn được đồng bộ trong mọi trường hợp.",
+			"createIssuesTitle": "Tạo issue cho công việc mới",
 			"copied": "Đã sao chép",
 			"copyFailed": "Không thể sao chép vào bộ nhớ tạm.",
 			"copySecret": "Sao chép khóa bí mật",
@@ -3269,6 +3274,7 @@
 	"activity": {
 		"assignedToSelf": "đã tự giao công việc này cho mình",
 		"unassigned": "đã hủy giao công việc",
+		"unassignedPerson": "đã hủy phân công {{name}}",
 		"assignedTo": "đã giao công việc cho {{name}}",
 		"changedStatus": "đã thay đổi trạng thái từ {{from}} sang {{to}}",
 		"changedPriority": "đã thay đổi mức ưu tiên từ {{from}} sang {{to}}",
@@ -3609,7 +3615,12 @@
 			"searchError": "Không thể tải tác vụ",
 			"searchPlaceholder": "Tìm tác vụ...",
 			"searchPrompt": "Nhập để tìm tác vụ",
-			"parentIndicator": "Tác vụ phụ của {{title}}"
+			"parentIndicator": "Tác vụ phụ của {{title}}",
+			"nestedCount_other": "{{count}} công việc con",
+			"moveTitle": "Chuyển cả các công việc con?",
+			"moveDescription": "Các công việc con này có thể chuyển sang {{status}} cùng với công việc cha.",
+			"moveKeep": "Giữ nguyên công việc con",
+			"moveConfirm": "Chuyển công việc con"
 		},
 		"properties": {
 			"title": "Thuộc tính",
@@ -3737,7 +3748,9 @@
 			"fields": {
 				"position": "Thủ công (vị trí)",
 				"createdAt": "Ngày tạo",
+				"updatedAt": "Cập nhật lần cuối",
 				"priority": "Mức ưu tiên",
+				"startDate": "Ngày bắt đầu",
 				"dueDate": "Ngày đến hạn",
 				"title": "Tiêu đề",
 				"number": "Số công việc"
@@ -3983,6 +3996,20 @@
 			"layout": "Bố cục",
 			"includeSubtasks": "Bao gồm nhiệm vụ phụ",
 			"useProjectDefault": "Dùng thiết lập mặc định của dự án"
+		},
+		"savedViews": {
+			"title": "Chế độ xem đã lưu",
+			"empty": "Lưu bộ lọc, cách sắp xếp và bố cục hiện tại để mở lại sau.",
+			"saveCurrent": "Lưu chế độ xem hiện tại",
+			"name": "Tên chế độ xem",
+			"save": "Lưu",
+			"actions": "Thao tác cho {{name}}",
+			"rename": "Đổi tên",
+			"update": "Cập nhật theo chế độ xem hiện tại",
+			"updated": "Đã cập nhật chế độ xem",
+			"deleteTitle": "Xóa “{{name}}”?",
+			"deleteDescription": "Chỉ chế độ xem đã lưu bị xóa. Các công việc của bạn vẫn giữ nguyên.",
+			"loadError": "Không thể tải các chế độ xem đã lưu."
 		},
 		"filterBar": {
 			"label": "Bộ lọc đang áp dụng",

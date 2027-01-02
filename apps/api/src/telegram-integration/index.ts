@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../database";
 import { integrationTable } from "../database/schema";
+import { singleIntegration } from "../database/single-integration";
 import { publishEvent } from "../events";
 import { deletedSchema, projectIdParam } from "../integrations/schema";
 import {
@@ -198,6 +199,7 @@ const telegramIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
       })
       .onConflictDoUpdate({
         target: [integrationTable.projectId, integrationTable.type],
+        targetWhere: singleIntegration(integrationTable.type),
         set: {
           config: JSON.stringify(config),
           updatedAt: new Date(),

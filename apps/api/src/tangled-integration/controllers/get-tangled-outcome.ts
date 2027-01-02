@@ -1,18 +1,18 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import {
-  integrationTable,
-  tangledIntegrationStateTable,
-} from "../../database/schema";
+import { findRepositoryIntegration } from "../../integrations/repositories/find-repository-integration";
+import { tangledIntegrationStateTable } from "../../database/schema";
 
-export async function getTangledOutcome(projectId: string) {
-  const integration = await db.query.integrationTable.findFirst({
-    where: and(
-      eq(integrationTable.projectId, projectId),
-      eq(integrationTable.type, "tangled"),
-    ),
-  });
+export async function getTangledOutcome(
+  projectId: string,
+  integrationId?: string,
+) {
+  const integration = await findRepositoryIntegration(
+    projectId,
+    "tangled",
+    integrationId,
+  );
   if (!integration)
     throw new HTTPException(404, { message: "Tangled connection not found" });
   const state = await db.query.tangledIntegrationStateTable.findFirst({

@@ -1,7 +1,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { useState } from "react";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
-import type { ProjectWithTasks } from "@/types/project";
+import type { CardRow } from "../nesting/nest-column-tasks";
 import { VirtualCardList } from "./virtual-card-list";
 
 vi.mock("../task-card", () => ({
@@ -36,13 +36,10 @@ afterAll(() => {
   });
 });
 
-function column(count: number) {
-  return {
-    id: "done",
-    slug: "done",
-    isFinal: true,
-    tasks: Array.from({ length: count }, (_, index) => ({ id: `t${index}` })),
-  } as unknown as ProjectWithTasks["columns"][number];
+function rows(count: number) {
+  return Array.from({ length: count }, (_, index) => ({
+    task: { id: `t${index}` },
+  })) as CardRow[];
 }
 
 function List({ activeTaskId }: { activeTaskId: string | null }) {
@@ -50,7 +47,7 @@ function List({ activeTaskId }: { activeTaskId: string | null }) {
   return (
     <div ref={setElement}>
       <VirtualCardList
-        column={column(300)}
+        rows={rows(300)}
         activeTaskId={activeTaskId}
         disableDragDrop={false}
         scrollElement={element}

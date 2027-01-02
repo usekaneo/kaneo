@@ -11,22 +11,30 @@ export type TangledConnectionInput = {
   isActive: boolean;
 };
 
-export async function getTangledConnection(projectId: string) {
+export async function listTangledConnections(projectId: string) {
   const response = await client["tangled-integration"].project[
     ":projectId"
-  ].$get({ param: { projectId } });
+  ].integrations.$get({ param: { projectId } });
   if (!response.ok) throw await HttpError.fromResponse(response);
   return response.json();
 }
 
+export type TangledConnection = Awaited<
+  ReturnType<typeof listTangledConnections>
+>[number];
+
 export async function saveTangledConnection(
   projectId: string,
   data: TangledConnectionInput | Partial<TangledConnectionInput>,
-  connected: boolean,
+  integrationId?: string,
 ) {
   const endpoint = client["tangled-integration"].project[":projectId"];
-  const response = connected
-    ? await endpoint.$patch({ param: { projectId }, json: data })
+  const response = integrationId
+    ? await endpoint.$patch({
+        param: { projectId },
+        query: { integrationId },
+        json: data,
+      })
     : await endpoint.$post({
         param: { projectId },
         json: data as TangledConnectionInput,
@@ -35,18 +43,24 @@ export async function saveTangledConnection(
   return response.json();
 }
 
-export async function deleteTangledConnection(projectId: string) {
+export async function deleteTangledConnection(
+  projectId: string,
+  integrationId: string,
+) {
   const response = await client["tangled-integration"].project[
     ":projectId"
-  ].$delete({ param: { projectId } });
+  ].$delete({ param: { projectId }, query: { integrationId } });
   if (!response.ok) throw await HttpError.fromResponse(response);
   return response.json();
 }
 
-export async function getTangledOutcome(projectId: string) {
+export async function getTangledOutcome(
+  projectId: string,
+  integrationId: string,
+) {
   const response = await client["tangled-integration"].project[
     ":projectId"
-  ].outcome.$get({ param: { projectId } });
+  ].outcome.$get({ param: { projectId }, query: { integrationId } });
   if (!response.ok) throw await HttpError.fromResponse(response);
   return response.json();
 }

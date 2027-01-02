@@ -1,3 +1,4 @@
+import { repositoryQuery } from "../integrations/schema";
 import { z } from "../openapi";
 
 const repositoryRef = {
@@ -15,6 +16,7 @@ export const createGitHubBody = z.object(repositoryRef);
 export const updateGitHubBody = z.object({
   isActive: z.boolean().optional(),
   commentTaskLinkOnGitHubIssue: z.boolean().optional(),
+  createIssues: z.boolean().optional(),
 });
 
 export const repositoryPageQuery = z.object({
@@ -37,4 +39,5 @@ export const repositoryPageQuery = z.object({
 export const importGitHubBody = z.object({
   projectId: z.string().min(1).max(128),
   runId: z.string().min(1).max(128).optional(),
+  integrationId: repositoryQuery.shape.integrationId,
 });

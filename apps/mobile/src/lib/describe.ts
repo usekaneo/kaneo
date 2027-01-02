@@ -65,8 +65,12 @@ export function describeActivity(
         ? i18n.t("mobile:notificationText.activity.selfAssigned")
         : i18n.t("mobile:notificationText.activity.assignedTo", { assignee });
     }
-    case "unassigned":
-      return i18n.t("mobile:notificationText.activity.unassigned");
+    case "unassigned": {
+      const name = field(data, "oldAssignee");
+      return name
+        ? i18n.t("activity:unassignedPerson", { name })
+        : i18n.t("mobile:notificationText.activity.unassigned");
+    }
     case "custom_field_changed": {
       const change = formatCustomFieldChange(data, {
         date: formatDate,

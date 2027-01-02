@@ -1,4 +1,6 @@
 import type { PluginTask } from "@kaneo/plugin-sdk/web";
+import { getTaskAssignees } from "@/lib/task-assignees";
+import type { TaskAssignee } from "@/types/task";
 import { selectedDueDay, selectedStartDay } from "@/lib/display-due-date";
 
 type DateValue = string | Date | null | undefined;
@@ -11,8 +13,9 @@ type TaskSource = {
   description: string | null;
   status: string;
   priority: string | null;
-  assigneeId: string | null;
+  userId: string | null;
   assigneeName: string | null;
+  assignees?: TaskAssignee[];
   startDate: DateValue;
   dueDate: DateValue;
   dueDateTimeZone?: string | null;
@@ -49,8 +52,7 @@ export function toPluginTask(task: TaskSource): PluginTask {
     description: task.description ?? null,
     status: task.status,
     priority: task.priority ?? null,
-    assigneeId: task.assigneeId ?? null,
-    assigneeName: task.assigneeName ?? null,
+    assignees: getTaskAssignees(task).map(({ id, name }) => ({ id, name })),
     startDate,
     dueDate,
     ...(startDay && { startDay }),

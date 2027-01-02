@@ -181,7 +181,7 @@ it("moves visible tasks past a legacy maximum and sends one canonical ordering m
       { id: "a", position: 2 },
     ],
   });
-  mocks.success?.(null, mocks.reorder.mock.calls[0]?.[0]);
+  mocks.success?.([], mocks.reorder.mock.calls[0]?.[0]);
   expect(mocks.invalidateQueries).not.toHaveBeenCalledWith({
     queryKey: ["assigned-tasks"],
   });
@@ -304,7 +304,7 @@ it("applies the status filter to an optimistic cross-column drop", () => {
   const updated = mocks.setQueryData.mock.calls[0][1] as ProjectWithTasks;
   view.rerender(projectedBoard(updated, projectTasks));
   expect(shownIds(view, "doing")).toBe("");
-  mocks.success?.(null, mocks.reorder.mock.calls[0]?.[0]);
+  mocks.success?.([], mocks.reorder.mock.calls[0]?.[0]);
   expect(mocks.invalidateQueries).toHaveBeenCalledWith({
     queryKey: ["assigned-tasks"],
   });

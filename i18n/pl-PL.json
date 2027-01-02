@@ -1308,6 +1308,7 @@
 		"moved": "przeniósł(ęła) zadanie z \"{{from}}\" do \"{{to}}\"",
 		"setDueDate": "ustawił(a) termin na {{date}}",
 		"unassigned": "usunął(ęła) przypisanie zadania",
+		"unassignedPerson": "usunął(-ęła) przypisanie: {{name}}",
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
 	"settings": {
@@ -3322,6 +3323,7 @@
 			"webhookUrlLabel": "Adres URL webhooka"
 		},
 		"codeHosting": {
+			"addRepository": "Dodaj repozytorium",
 			"browse": "Przeglądaj",
 			"changeToken": "Zmień token",
 			"checking": "Sprawdzanie dostępu…",
@@ -3329,6 +3331,10 @@
 			"chooseRepositoryTitle": "Wybierz repozytorium",
 			"connectProject": "Połącz projekt",
 			"connectRepository": "Połącz repozytorium",
+			"createIssuesDisabled": "Nowe zadania nie tworzą już zgłoszeń w tym repozytorium.",
+			"createIssuesEnabled": "Nowe zadania tworzą teraz zgłoszenia w tym repozytorium.",
+			"createIssuesHint": "Nowe zadania otwierają tutaj zgłoszenie. Powiązane zgłoszenia pozostają zsynchronizowane w każdym przypadku.",
+			"createIssuesTitle": "Twórz zgłoszenia dla nowych zadań",
 			"copied": "Skopiowano",
 			"copyFailed": "Nie udało się skopiować do schowka.",
 			"copySecret": "Kopiuj sekret",
@@ -4298,10 +4304,12 @@
 			"direction": "Kierunek",
 			"fields": {
 				"createdAt": "Data utworzenia",
+				"updatedAt": "Ostatnia aktualizacja",
 				"dueDate": "Termin",
 				"number": "Numer zadania",
 				"position": "Ręcznie (pozycja)",
 				"priority": "Priorytet",
+				"startDate": "Data rozpoczęcia",
 				"title": "Tytuł"
 			}
 		},
@@ -4340,7 +4348,15 @@
 			"searchError": "Nie udało się załadować zadań",
 			"searchPlaceholder": "Szukaj zadań...",
 			"searchPrompt": "Wpisz tekst, aby wyszukać zadania",
-			"parentIndicator": "Podzadanie zadania {{title}}"
+			"parentIndicator": "Podzadanie zadania {{title}}",
+			"nestedCount_one": "{{count}} podzadanie",
+			"nestedCount_few": "{{count}} podzadania",
+			"nestedCount_many": "{{count}} podzadań",
+			"nestedCount_other": "{{count}} podzadania",
+			"moveTitle": "Przenieść też podzadania?",
+			"moveDescription": "Te podzadania można przenieść do {{status}} razem z zadaniem nadrzędnym.",
+			"moveKeep": "Zostaw podzadania",
+			"moveConfirm": "Przenieś podzadania"
 		},
 		"update": {
 			"error": "Nie udało się zaktualizować zadania"
@@ -4432,6 +4448,20 @@
 			"layout": "Układ",
 			"includeSubtasks": "Uwzględnij podzadania",
 			"useProjectDefault": "Użyj domyślnego ustawienia projektu"
+		},
+		"savedViews": {
+			"title": "Zapisane widoki",
+			"empty": "Zapisz bieżące filtry, sortowanie i układ, aby otworzyć je później.",
+			"saveCurrent": "Zapisz bieżący widok",
+			"name": "Nazwa widoku",
+			"save": "Zapisz",
+			"actions": "Działania dla {{name}}",
+			"rename": "Zmień nazwę",
+			"update": "Zaktualizuj do bieżącego widoku",
+			"updated": "Widok zaktualizowany",
+			"deleteTitle": "Usunąć „{{name}}”?",
+			"deleteDescription": "Usunięty zostanie tylko zapisany widok. Zadania pozostaną bez zmian.",
+			"loadError": "Nie udało się wczytać zapisanych widoków."
 		},
 		"filterBar": {
 			"label": "Aktywne filtry",

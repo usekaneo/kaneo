@@ -2,49 +2,48 @@ import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import { externalLinkTable, taskTable } from "../../database/schema";
+import { taskTable } from "../../database/schema";
 import { parseLinkMetadata } from "../../plugins/github/utils/parse-link-metadata";
 import { hasVerifiedGitHubBinding } from "../../plugins/github/config";
 import { isTaskInFinalState } from "../../plugins/github/services/task-service";
 import { taskMatchesRule } from "../../plugins/sync/eligibility";
 import { isStateSyncPaused } from "../../plugins/sync/state-sync-paused";
 import { providerIssue } from "../../plugins/sync/provider-issue";
-import { isSyncPaused, readSyncRules } from "../../plugins/sync/rules";
-import { getSyncIntegration } from "./get-integration";
+import {
+  isSyncPaused,
+  readSyncRules,
+  type SyncProvider,
+} from "../../plugins/sync/rules";
+import { getSyncLinkIntegration } from "./get-link-integration";
 import { getAuthorizedSyncProject } from "./authorized-project";
 import type { IntegrationDatabase } from "../../plugins/github/services/integration-task-scope";
 import type { ResumeProviderSnapshot } from "./resume-provider-snapshot";
 
 export async function reviewSyncResume(
   projectId: string,
-  provider: string,
+  provider: SyncProvider,
   linkId: string,
   authorizedWorkspaceId: string,
   database: IntegrationDatabase = db,
   providerSnapshot?: ResumeProviderSnapshot,
 ) {
-  const integration = await getSyncIntegration(projectId, provider, database);
+  const { integration, link } = await getSyncLinkIntegration(
+    projectId,
+    provider,
+    linkId,
+    database,
+  );
   if (integration.project.workspaceId !== authorizedWorkspaceId)
     throw new HTTPException(403, {
       message: "Project no longer belongs to the authorized workspace",
     });
-  const link = await database.query.externalLinkTable.findFirst({
+  const task = await database.query.taskTable.findFirst({
     where: and(
-      eq(externalLinkTable.id, linkId),
-      eq(externalLinkTable.integrationId, integration.id),
-      eq(externalLinkTable.resourceType, "issue"),
+      eq(taskTable.id, link.taskId),
+      eq(taskTable.projectId, projectId),
     ),
   });
-  const task =
-    link &&
-    (await database.query.taskTable.findFirst({
-      where: and(
-        eq(taskTable.id, link.taskId),
-        eq(taskTable.projectId, projectId),
-      ),
-    }));
-  if (!link || !task)
-    throw new HTTPException(404, { message: "Linked task not found" });
+  if (!task) throw new HTTPException(404, { message: "Linked task not found" });
   if (
     !integration.isActive ||
     !isSyncPaused(link.metadata) ||

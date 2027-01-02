@@ -45,7 +45,7 @@ export type ImportedTask = {
   dueDate?: string;
   dueDateTimeZone?: string;
   createdAt?: string;
-  assignee?: ImportedPerson;
+  assignees: ImportedPerson[];
   labelKeys: string[];
   comments: ImportedComment[];
 };

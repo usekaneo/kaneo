@@ -4,6 +4,13 @@ import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import db from "../../database";
 import { integrationTable, projectTable } from "../../database/schema";
+import { addRepositoryIntegration } from "../../integrations/repositories/add-repository-integration";
+import { findReconnectable } from "../../integrations/repositories/find-reconnectable";
+import { listRepositoryIntegrations } from "../../integrations/repositories/list-repository-integrations";
+import {
+  giteaRepositoryKey,
+  savedRepositoryKey,
+} from "../../integrations/repositories/repository-key";
 import {
   type GiteaConfig,
   getDefaultGiteaConfig,
@@ -41,17 +48,25 @@ async function createGiteaIntegration({
 
   const normalizedBase = normalizeGiteaBaseUrl(baseUrl);
 
-  const existingIntegration = await db.query.integrationTable.findFirst({
-    where: and(
-      eq(integrationTable.projectId, projectId),
-      eq(integrationTable.type, "gitea"),
-    ),
+  const key = giteaRepositoryKey({
+    baseUrl: normalizedBase,
+    repositoryOwner,
+    repositoryName,
   });
+  const isSameRepository = (row: { config: string }) =>
+    savedRepositoryKey(row.config, giteaRepositoryKey) === key;
+  const existingIntegration = findReconnectable(
+    await listRepositoryIntegrations(projectId, "gitea"),
+    key,
+    giteaRepositoryKey,
+  );
 
   const resolvedToken = await resolveVerificationToken({
     projectId,
     baseUrl: normalizedBase,
     accessToken,
+    repositoryOwner,
+    repositoryName,
   });
 
   try {
@@ -83,16 +98,8 @@ async function createGiteaIntegration({
       continue;
     }
     try {
-      const cfg = JSON.parse(integration.config) as {
-        baseUrl?: string;
-        repositoryOwner?: string;
-        repositoryName?: string;
-      };
-      if (
-        normalizeGiteaBaseUrl(cfg.baseUrl ?? "") === normalizedBase &&
-        cfg.repositoryOwner === repositoryOwner &&
-        cfg.repositoryName === repositoryName
-      ) {
+      const config = JSON.parse(integration.config) as Partial<GiteaConfig>;
+      if (giteaRepositoryKey(config) === key) {
         throw new HTTPException(409, {
           message: `Repository ${repositoryOwner}/${repositoryName} on this Gitea instance is already linked to another project`,
         });
@@ -134,6 +141,8 @@ async function createGiteaIntegration({
   );
 
   if (previousConfig.syncRules) config.syncRules = previousConfig.syncRules;
+  if (previousConfig.createIssues !== undefined)
+    config.createIssues = previousConfig.createIssues;
 
   const validation = await validateGiteaConfig(config);
   if (!validation.valid) {
@@ -177,21 +186,12 @@ async function createGiteaIntegration({
     };
   }
 
-  const [newIntegration] = await db
-    .insert(integrationTable)
-    .values({
-      projectId,
-      type: "gitea",
-      config: JSON.stringify(config),
-      isActive: true,
-    })
-    .returning();
-
-  if (!newIntegration) {
-    throw new HTTPException(500, {
-      message: "Failed to create Gitea integration",
-    });
-  }
+  const newIntegration = await addRepositoryIntegration({
+    projectId,
+    provider: "gitea",
+    config,
+    isSameRepository,
+  });
 
   return {
     id: newIntegration.id,

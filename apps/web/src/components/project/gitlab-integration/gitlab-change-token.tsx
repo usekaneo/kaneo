@@ -6,7 +6,7 @@ import type { GitlabTokenType } from "@/components/project/gitlab-integration/gi
 import { GitlabTokenTypeSelect } from "@/components/project/gitlab-integration/gitlab-token-type-select";
 import { useGitlabVerification } from "@/components/project/gitlab-integration/use-gitlab-verification";
 import { useSaveGitlabIntegration } from "@/components/project/gitlab-integration/use-save-gitlab-integration";
-import type { GitlabIntegration } from "@/fetchers/gitlab-integration/get-gitlab-integration";
+import type { GitlabIntegration } from "@/fetchers/gitlab-integration/list-gitlab-integrations";
 
 type GitlabChangeTokenProps = {
   projectId: string;

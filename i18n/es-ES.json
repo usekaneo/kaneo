@@ -2556,6 +2556,7 @@
 			"webhookUrlLabel": "URL del webhook"
 		},
 		"codeHosting": {
+			"addRepository": "Añadir repositorio",
 			"browse": "Explorar",
 			"changeToken": "Cambiar token",
 			"checking": "Comprobando el acceso…",
@@ -2563,6 +2564,10 @@
 			"chooseRepositoryTitle": "Elige un repositorio",
 			"connectProject": "Conectar proyecto",
 			"connectRepository": "Conectar repositorio",
+			"createIssuesDisabled": "Las tareas nuevas ya no crean issues en este repositorio.",
+			"createIssuesEnabled": "Las tareas nuevas ahora crean issues en este repositorio.",
+			"createIssuesHint": "Las tareas nuevas abren un issue aquí. Los issues vinculados se mantienen sincronizados en cualquier caso.",
+			"createIssuesTitle": "Crear issues para las tareas nuevas",
 			"copied": "Copiado",
 			"copyFailed": "No se ha podido copiar al portapapeles.",
 			"copySecret": "Copiar secreto",
@@ -3323,6 +3328,7 @@
 	"activity": {
 		"assignedToSelf": "se ha asignado la tarea a sí mismo",
 		"unassigned": "desasignado la tarea",
+		"unassignedPerson": "quitó la asignación de {{name}}",
 		"assignedTo": "asignada la tarea a {{name}}",
 		"changedStatus": "cambio en el estado de {{from}} a {{to}}",
 		"changedPriority": "cambio en la prioridad de {{from}} a {{to}}",
@@ -3663,7 +3669,14 @@
 			"searchError": "No se pudieron cargar las tareas",
 			"searchPlaceholder": "Buscar tareas...",
 			"searchPrompt": "Escribe para buscar tareas",
-			"parentIndicator": "Subtarea de {{title}}"
+			"parentIndicator": "Subtarea de {{title}}",
+			"nestedCount_one": "{{count}} subtarea",
+			"nestedCount_many": "{{count}} subtareas",
+			"nestedCount_other": "{{count}} subtareas",
+			"moveTitle": "¿Mover también las subtareas?",
+			"moveDescription": "Estas subtareas pueden moverse a {{status}} junto con su tarea principal.",
+			"moveKeep": "Dejar las subtareas",
+			"moveConfirm": "Mover subtareas"
 		},
 		"properties": {
 			"title": "Propiedades",
@@ -3784,7 +3797,9 @@
 			"fields": {
 				"position": "Manual (posición)",
 				"createdAt": "Fecha de creación",
+				"updatedAt": "Última actualización",
 				"priority": "Prioridad",
+				"startDate": "Fecha de inicio",
 				"dueDate": "Fecha de vencimiento",
 				"title": "Título",
 				"number": "Número de tarea"
@@ -4053,6 +4068,20 @@
 			"layout": "Diseño",
 			"includeSubtasks": "Incluir subtareas",
 			"useProjectDefault": "Usar el valor predeterminado del proyecto"
+		},
+		"savedViews": {
+			"title": "Vistas guardadas",
+			"empty": "Guarda los filtros, el orden y el diseño actuales para volver a abrirlos más tarde.",
+			"saveCurrent": "Guardar vista actual",
+			"name": "Nombre de la vista",
+			"save": "Guardar",
+			"actions": "Acciones para {{name}}",
+			"rename": "Cambiar nombre",
+			"update": "Actualizar con la vista actual",
+			"updated": "Vista actualizada",
+			"deleteTitle": "¿Eliminar «{{name}}»?",
+			"deleteDescription": "Solo se elimina la vista guardada. Tus tareas no cambian.",
+			"loadError": "No se pudieron cargar las vistas guardadas."
 		},
 		"filterBar": {
 			"label": "Filtros activos",
