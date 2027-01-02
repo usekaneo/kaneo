@@ -28,8 +28,10 @@ import { useSortFieldLabels } from "@/components/project/display/use-sort-field-
 import { useTranslation } from "react-i18next";
 import { canReplayMove, captureBoardMove } from "./can-replay-move";
 import { columnKey, duplicateStatuses } from "./column-key";
+import { BlockedTasksContext } from "./blocked-tasks-context";
 import { boardCollisionDetection } from "./board-collision-detection";
 import { findTaskColumn } from "./drag-preview/find-task-column";
+import { getBlockedTaskIds } from "./get-blocked-task-ids";
 import { moveBoardTask } from "./move-task";
 import { BoardNestingContext } from "./nesting/board-nesting-context";
 import { useBoardNesting } from "./nesting/use-board-nesting";
@@ -37,6 +39,7 @@ import { useDragPreview } from "./drag-preview/use-drag-preview";
 import { useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { useReorderTasks } from "@/hooks/mutations/task/use-reorder-tasks";
+import useGetProjectTaskRelations from "@/hooks/queries/task-relation/use-get-project-task-relations";
 import { useTaskViewShortcuts } from "@/components/project/task-view-keys/use-task-view-shortcuts";
 import { useProjectBackground } from "@/hooks/use-project-background";
 import { cn } from "@/lib/cn";
@@ -344,6 +347,16 @@ function KanbanBoard({
     [completeProject.columns],
   );
 
+  // Cross-project boards have no single project to load relations for.
+  const { data: relations } = useGetProjectTaskRelations(
+    onTaskStatusChange ? "" : project.id,
+  );
+  // The unfiltered project: a blocker hidden by a filter still blocks.
+  const blockedTaskIds = useMemo(
+    () => getBlockedTaskIds(relations ?? [], completeProject),
+    [relations, completeProject],
+  );
+
   if (!project?.columns) {
     return (
       <div className="flex h-full w-full flex-col bg-linear-to-b from-muted/25 to-background">
@@ -393,95 +406,101 @@ function KanbanBoard({
     : null;
 
   return (
-    <DndContext
-      sensors={sensors}
-      accessibility={{
-        screenReaderInstructions: {
-          draggable: t("tasks:board.keyboardInstructions"),
-        },
-      }}
-      collisionDetection={boardCollisionDetection}
-      onDragStart={handleDragStart}
-      onDragOver={handleDragOver}
-      onDragEnd={handleDragEnd}
-      onDragCancel={resetDrag}
-    >
-      <div
-        className={cn("flex h-full w-full flex-col", {
-          "bg-linear-to-b from-muted/20 to-background": !background,
-        })}
+    <BlockedTasksContext value={blockedTaskIds}>
+      <DndContext
+        sensors={sensors}
+        accessibility={{
+          screenReaderInstructions: {
+            draggable: t("tasks:board.keyboardInstructions"),
+          },
+        }}
+        collisionDetection={boardCollisionDetection}
+        onDragStart={handleDragStart}
+        onDragOver={handleDragOver}
+        onDragEnd={handleDragEnd}
+        onDragCancel={resetDrag}
       >
         <div
-          className={cn(
-            "min-h-0 flex-1 scroll-px-4 overflow-x-auto [-webkit-overflow-scrolling:touch]",
-            // Snap whole columns into view on phones; off while dragging so it
-            // doesn't fight dnd-kit's auto-scroll.
-            activeId === null && "snap-x snap-mandatory sm:snap-none",
-          )}
+          className={cn("flex h-full w-full flex-col", {
+            "bg-linear-to-b from-muted/20 to-background": !background,
+          })}
         >
-          <div className="flex h-full min-w-max gap-4 px-4 py-4 md:px-5">
-            <BoardNestingContext value={nesting.context}>
-              {(dragPreview.preview ?? queuedProject).columns.map((column) => (
-                <div
-                  key={columnKey(column)}
-                  className="h-full max-w-96 min-w-[min(20rem,calc(100vw-4.5rem))] shrink-0 flex-1 snap-start"
-                >
-                  <Column
-                    workspaceId={project.workspaceId}
-                    projectId={project.id}
-                    column={column}
-                    archiveTasks={
-                      completeColumns.get(columnKey(column))?.tasks ??
-                      column.tasks
-                    }
-                    activeTaskId={
-                      activeId !== null &&
-                      column.tasks.some((task) => task.id === activeId)
-                        ? activeId.toString()
-                        : null
-                    }
-                    sortHint={
-                      columnKey(column) === sortHintColumnId && automaticSort
-                        ? t("tasks:kanban.automaticallySortedHint", {
-                            sort: sortFieldLabels[automaticSort],
-                          })
-                        : undefined
-                    }
-                    disableDragDrop={
-                      disableDragDrop || ambiguous.has(column.slug)
-                    }
-                    disableSorting={isAutomaticallySorted}
-                    disableCollectionActions={disableCollectionActions}
-                    animateEntries={!isLoadingPages}
-                    disableTaskCreation={disableTaskCreation}
-                  />
-                </div>
-              ))}
-            </BoardNestingContext>
-          </div>
-        </div>
-      </div>
-      <DragOverlay
-        dropAnimation={
-          reduceMotion || disableDropAnimation ? null : dropAnimation
-        }
-      >
-        {activeTask ? (
-          <div className="rotate-1 scale-[1.03] shadow-lg transition-[rotate,scale] duration-150 ease-out starting:rotate-0 starting:scale-100 motion-reduce:transition-none">
-            <div className="ring-2 ring-ring/35 rounded-lg">
-              <TaskCardContent
-                task={activeTask}
-                isFinalColumn={activeIsFinal}
-                disableDragDrop
-                isDragging
-              />
+          <div
+            className={cn(
+              "min-h-0 flex-1 scroll-px-4 overflow-x-auto [-webkit-overflow-scrolling:touch]",
+              // Snap whole columns into view on phones; off while dragging so it
+              // doesn't fight dnd-kit's auto-scroll.
+              activeId === null && "snap-x snap-mandatory sm:snap-none",
+            )}
+          >
+            <div className="flex h-full min-w-max gap-4 px-4 py-4 md:px-5">
+              <BoardNestingContext value={nesting.context}>
+                {(dragPreview.preview ?? queuedProject).columns.map(
+                  (column) => (
+                    <div
+                      key={columnKey(column)}
+                      className="h-full max-w-96 min-w-[min(20rem,calc(100vw-4.5rem))] shrink-0 flex-1 snap-start"
+                    >
+                      <Column
+                        workspaceId={project.workspaceId}
+                        projectId={project.id}
+                        column={column}
+                        archiveTasks={
+                          completeColumns.get(columnKey(column))?.tasks ??
+                          column.tasks
+                        }
+                        activeTaskId={
+                          activeId !== null &&
+                          column.tasks.some((task) => task.id === activeId)
+                            ? activeId.toString()
+                            : null
+                        }
+                        sortHint={
+                          columnKey(column) === sortHintColumnId &&
+                          automaticSort
+                            ? t("tasks:kanban.automaticallySortedHint", {
+                                sort: sortFieldLabels[automaticSort],
+                              })
+                            : undefined
+                        }
+                        disableDragDrop={
+                          disableDragDrop || ambiguous.has(column.slug)
+                        }
+                        disableSorting={isAutomaticallySorted}
+                        disableCollectionActions={disableCollectionActions}
+                        animateEntries={!isLoadingPages}
+                        disableTaskCreation={disableTaskCreation}
+                      />
+                    </div>
+                  ),
+                )}
+              </BoardNestingContext>
             </div>
           </div>
-        ) : null}
-      </DragOverlay>
+        </div>
+        <DragOverlay
+          dropAnimation={
+            reduceMotion || disableDropAnimation ? null : dropAnimation
+          }
+        >
+          {activeTask ? (
+            <div className="rotate-1 scale-[1.03] shadow-lg transition-[rotate,scale] duration-150 ease-out starting:rotate-0 starting:scale-100 motion-reduce:transition-none">
+              <div className="ring-2 ring-ring/35 rounded-lg">
+                <TaskCardContent
+                  task={activeTask}
+                  isFinalColumn={activeIsFinal}
+                  isBlocked={blockedTaskIds.has(activeTask.id)}
+                  disableDragDrop
+                  isDragging
+                />
+              </div>
+            </div>
+          ) : null}
+        </DragOverlay>
 
-      {!disableBulkActions && <BulkToolbar />}
-    </DndContext>
+        {!disableBulkActions && <BulkToolbar />}
+      </DndContext>
+    </BlockedTasksContext>
   );
 }
 

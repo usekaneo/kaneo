@@ -3585,6 +3585,7 @@
 				"blocked_by": "engellenen",
 				"related": "ilişkilidir"
 			},
+			"blocked": "Engellendi",
 			"blockedBy": "Engelleyen",
 			"parentPlaceholder": "Üst talebi belirle…"
 		},

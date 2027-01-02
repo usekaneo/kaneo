@@ -5,11 +5,13 @@ import {
   type CSSProperties,
   type TouchEvent,
   useCallback,
+  useContext,
   useEffect,
   useRef,
 } from "react";
 import useBulkSelectionStore from "@/store/bulk-selection";
 import type Task from "@/types/task";
+import { BlockedTasksContext } from "../blocked-tasks-context";
 import { NestedSubtasksToggle } from "../nesting/nested-subtasks-toggle";
 import TaskCardContent from "./task-card-content";
 import { useTaskHoverPrefetch } from "@/hooks/use-task-hover-prefetch";
@@ -64,6 +66,7 @@ function TaskCard({
     (event: TouchEvent<HTMLElement>) => touchStartRef.current?.(event),
     [],
   );
+  const isBlocked = useContext(BlockedTasksContext).has(task.id);
   const hoverPrefetch = useTaskHoverPrefetch(task.id);
   useRestoreTaskFocus(task.id, useBulkSelectionStore);
 
@@ -90,6 +93,7 @@ function TaskCard({
         attributes={attributes}
         disableDragDrop={disableDragDrop}
         isFinalColumn={isFinalColumn}
+        isBlocked={isBlocked}
         isDragging={isDragging}
         onDragTouchStart={handleDragTouchStart}
       />

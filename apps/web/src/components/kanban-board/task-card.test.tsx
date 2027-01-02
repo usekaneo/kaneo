@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import type { CardField } from "@/components/custom-fields/card-fields";
 import type Task from "@/types/task";
+import { BlockedTasksContext } from "./blocked-tasks-context";
 import TaskCard from "./task-card";
 
 const navigate = vi.hoisted(() => vi.fn());
@@ -229,4 +230,32 @@ it("opens a parent in another project from a card that also has children", () =>
       taskId: "parent",
     },
   });
+});
+
+it("shows why a blocked card is greyed out", () => {
+  render(
+    <QueryClientProvider client={queryClient}>
+      <Board>
+        <BlockedTasksContext value={new Set([task.id])}>
+          <TaskCard task={task} isFinalColumn={false} />
+        </BlockedTasksContext>
+      </Board>
+    </QueryClientProvider>,
+  );
+
+  expect(screen.getByText("tasks:relations.blocked")).toBeTruthy();
+});
+
+it("drops the blocked label in a final column", () => {
+  render(
+    <QueryClientProvider client={queryClient}>
+      <Board>
+        <BlockedTasksContext value={new Set([task.id])}>
+          <TaskCard task={task} isFinalColumn />
+        </BlockedTasksContext>
+      </Board>
+    </QueryClientProvider>,
+  );
+
+  expect(screen.queryByText("tasks:relations.blocked")).toBeNull();
 });

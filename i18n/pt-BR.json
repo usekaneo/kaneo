@@ -3639,6 +3639,7 @@
 				"blocked_by": "bloqueado por",
 				"related": "relaciona-se a"
 			},
+			"blocked": "Bloqueada",
 			"blockedBy": "Bloqueada por",
 			"parentPlaceholder": "Definir tarefa principal…"
 		},

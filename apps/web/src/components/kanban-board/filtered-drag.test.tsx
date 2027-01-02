@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
     onDragCancel: () => void;
   },
   reorder: vi.fn(),
+  relations: [] as object[],
   setQueryData: vi.fn(),
   invalidateQueries: vi.fn(),
   dropAnimation: undefined as unknown,
@@ -56,6 +57,9 @@ vi.mock("@tanstack/react-query", () => ({
   },
 }));
 vi.mock("@kaneo/libs", () => ({ client: {} }));
+vi.mock("@/hooks/queries/task-relation/use-get-project-task-relations", () => ({
+  default: () => ({ data: mocks.relations }),
+}));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
   useRouter: () => ({ preloadRoute: () => Promise.resolve() }),
@@ -73,8 +77,10 @@ vi.mock("@/hooks/use-project-background", () => ({
   useProjectBackground: () => null,
 }));
 vi.mock("../bulk-selection/bulk-toolbar", () => ({ default: () => null }));
-vi.mock("./column", () => ({
-  default: ({
+vi.mock("./column", async () => {
+  const { useContext } = await import("react");
+  const { BlockedTasksContext } = await import("./blocked-tasks-context");
+  const Column = ({
     column,
     sortHint,
   }: {
@@ -82,12 +88,14 @@ vi.mock("./column", () => ({
     sortHint?: string;
   }) => (
     <div
+      data-blocked={[...useContext(BlockedTasksContext)].join(",")}
       data-testid={`column-${column.id}`}
       data-task-ids={column.tasks.map((task) => task.id).join(",")}
       data-sort-hint={sortHint}
     />
-  ),
-}));
+  );
+  return { default: Column };
+});
 vi.mock("./task-card/task-card-content", () => ({ default: () => null }));
 vi.mock("@dnd-kit/core", () => ({
   DndContext: (props: typeof mocks.dnd & { children: ReactNode }) => {
@@ -124,6 +132,7 @@ beforeEach(() => {
   mocks.isReordering = false;
   mocks.isFetching = false;
   mocks.dropAnimation = undefined;
+  mocks.relations = [];
 });
 afterEach(cleanup);
 
@@ -557,4 +566,20 @@ it("changes only status across columns on workspace boards", () => {
   );
   expect(mocks.reorder).not.toHaveBeenCalled();
   expect(mocks.setQueryData).not.toHaveBeenCalled();
+});
+
+it("keeps a task blocked when a filter hides its blocker", () => {
+  const complete = testBoard();
+  const filtered = {
+    ...complete,
+    columns: complete.columns.filter((column) => column.id === "todo"),
+  };
+  mocks.relations = [
+    { sourceTaskId: "c", targetTaskId: "a", relationType: "blocks" },
+  ];
+  const view = render(
+    <KanbanBoard project={filtered} completeProject={complete} />,
+  );
+
+  expect(view.getByTestId("column-todo").dataset.blocked).toBe("a");
 });
