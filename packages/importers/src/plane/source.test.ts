@@ -386,11 +386,14 @@ describe("readProject", () => {
       description: "Spec\n\n- [x] outline",
       dueDate: "2026-04-01T00:00:00.000Z",
       dueDateTimeZone: "UTC",
-      assignee: { name: "Jane Doe", email: "jane@example.com" },
+      assignees: [
+        { name: "Jane Doe", email: "jane@example.com" },
+        { name: "Bob Ray", email: "bob@example.com" },
+      ],
       labelKeys: ["l-ui", "l-bug", "l-other"],
       comments: [],
     });
-    expect(result.tasks[2]?.assignee).toBeUndefined();
+    expect(result.tasks[2]?.assignees).toEqual([]);
     expect(result.labels).toEqual([
       { key: "l-bug", name: "Bug", color: "#e11d48" },
       { key: "l-ui", name: "UI", color: "#00ff00" },
@@ -399,9 +402,7 @@ describe("readProject", () => {
     expect(result.relations).toEqual([
       { sourceKey: "w-parent", targetKey: "w-child", type: "subtask" },
     ]);
-    expect(result.warnings).toEqual([
-      "1 work item has more than one assignee. Kaneo keeps one assignee per task, so only the first was assigned.",
-    ]);
+    expect(result.warnings).toEqual([]);
   });
 
   it("falls back to /issues/ on older self-hosted builds and reads comments", async () => {
@@ -526,7 +527,7 @@ describe("readProject", () => {
       call.url.pathname.endsWith("/work-items/"),
     );
     expect(itemCall?.url.searchParams.get("expand")).toBe("assignees");
-    expect(result.tasks[0]?.assignee).toEqual({ name: "Jane" });
+    expect(result.tasks[0]?.assignees).toEqual([{ name: "Jane" }]);
     expect(result.warnings).toContain(
       "Plane did not share the project member list with this token, so some assignee emails may be missing.",
     );

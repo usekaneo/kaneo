@@ -301,3 +301,39 @@ it.each([-1, 2_147_483_647])(
     ).resolves.toEqual([{ id: task.id, position: 0, status: "planned" }]);
   },
 );
+
+it("marks only tasks that change column as updated", async () => {
+  const { user, workspace } = await createWorkspaceMember();
+  const { project, columns } = await createProjectFixture({
+    workspaceId: workspace.id,
+  });
+  const before = new Date("2026-01-01T00:00:00Z");
+  const task = (number: number) => ({
+    projectId: project.id,
+    number,
+    title: `Task ${number}`,
+    status: columns.todo.slug,
+    columnId: columns.todo.id,
+    position: number,
+    updatedAt: before,
+  });
+  const [moved, sibling] = await db
+    .insert(schema.taskTable)
+    .values([task(1), task(2)])
+    .returning();
+  assert(moved && sibling);
+  const start = Date.now();
+  await reorderTasks(
+    project.id,
+    [
+      { id: sibling.id, position: 1, status: columns.todo.slug },
+      { id: moved.id, position: 1, status: columns.done.slug },
+    ],
+    user.id,
+  );
+  const [first, second] = await db.query.taskTable.findMany({
+    orderBy: (t, { asc }) => asc(t.number),
+  });
+  expect(Math.abs(first!.updatedAt.getTime() - start)).toBeLessThan(60_000);
+  expect(second!.updatedAt).toEqual(before);
+});

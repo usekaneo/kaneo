@@ -31,8 +31,7 @@ function scheduledTask(start: string, end: string): ScheduledTask {
     priority: null,
     startDate: start,
     dueDate: end,
-    assigneeId: null,
-    assigneeName: null,
+    assignees: [],
     scheduleStart: parseISO(start),
     scheduleEnd: parseISO(end),
   };

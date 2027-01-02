@@ -29,7 +29,11 @@ export const attachmentDownloadSchema = z
   .object({
     method: z.literal("GET"),
     url: z.string().openapi({
-      description: "Signed URL. Anyone holding it can read the file.",
+      description:
+        "Signed URL. Anyone holding it and the headers can read the file.",
+    }),
+    headers: z.record(z.string(), z.string()).openapi({
+      description: "Headers that must accompany the download request.",
     }),
     expiresAt: isoDateTime,
     filename: z.string(),

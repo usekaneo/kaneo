@@ -11,6 +11,7 @@ import {
 } from "../../../database/schema";
 import { activeIntegrationCondition } from "../../active-integration-condition";
 import { canSyncTask } from "../../sync/eligibility";
+import { canCreateIssue } from "../../sync/issue-repository";
 import { lockIssueCreationForMove } from "../../sync/lease";
 import { isSyncPaused } from "../../sync/rules";
 import { sameConfig } from "../../sync/same-config";
@@ -20,6 +21,7 @@ import { parseLinkMetadata } from "../utils/parse-link-metadata";
 import { issueEditScope } from "../utils/deferred-issue-edit";
 import { queueGithubMove } from "./queue-github-move";
 import { createExternalLink, findExternalLink } from "./link-manager";
+import { moveDestination } from "./move-destination";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -42,10 +44,21 @@ export async function prepareGithubMove(
     )
     .orderBy(integrationTable.id)
     .for("update");
-  const destination = bindings.find((row) => row.projectId === destinationId);
+  for (const source of bindings)
+    if (source.projectId === sourceId) await detachIssues(tx, taskId, source);
+  const destination = await moveDestination(
+    tx,
+    taskId,
+    bindings.filter((row) => row.projectId === destinationId),
+  );
   await queueGithubMove(tx, taskId, destinationId, destination?.id);
-  const source = bindings.find((row) => row.projectId === sourceId);
-  if (!source) return;
+}
+
+async function detachIssues(
+  tx: Transaction,
+  taskId: string,
+  source: typeof integrationTable.$inferSelect,
+) {
   if (!(await lockIssueCreationForMove(tx, source.id, taskId)))
     throw new HTTPException(409, {
       message: "GitHub is synchronizing this task. Retry the move shortly.",
@@ -179,11 +192,18 @@ export async function restoreGithubIssue(
         ),
       )
       .for("update");
+    await tx
+      .select({ id: taskTable.id })
+      .from(taskTable)
+      .where(eq(taskTable.id, taskId))
+      .for("no key update");
     if (
       !binding ||
       !sameConfig(binding.config, JSON.stringify(config)) ||
       !(await canSyncTask(taskId, binding.id, tx, binding.config)) ||
-      (await findExternalLink(binding.id, "issue", issue.issueNumber, tx))
+      (await findExternalLink(binding.id, "issue", issue.issueNumber, tx)) ||
+      // Another repository of this project may already have the task's issue.
+      !(await canCreateIssue(taskId, binding.id, tx))
     )
       return null;
     const metadata = {

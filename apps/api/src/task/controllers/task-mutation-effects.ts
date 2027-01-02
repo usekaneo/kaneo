@@ -2,17 +2,21 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import createActivities from "../../activity/controllers/create-activities";
 import type { ExternalActor } from "../../activity/external-actor";
-import db from "../../database";
+import type db from "../../database";
 import {
   activityTable,
   taskReminderSentTable,
   taskTable,
-  userTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { enqueueDescriptionNotifications } from "../../plugins/description-notifications/enqueue";
 import { scheduleOrphanedAssetCleanup } from "../../storage/cleanup-assets";
 import { getSubtaskParentProjects } from "../get-subtask-parent-projects";
+import {
+  assigneeActivities,
+  assigneeDiff,
+} from "../assignees/assignee-activities";
+import type { TaskAssignee } from "../assignees/load-task-assignees";
 import { notifyDescriptionMentions } from "../notify-description-mentions";
 import {
   dueDateActivityData,
@@ -29,11 +33,10 @@ type Changes = Partial<
     | "status"
     | "priority"
     | "description"
-    | "userId"
     | "dueDate"
     | "dueDateTimeZone"
   >
->;
+> & { assignees?: TaskAssignee[] };
 export type TaskBefore = Pick<
   Task,
   "id" | "projectId" | "title" | "status" | "priority" | "userId" | "dueDate"
@@ -41,6 +44,7 @@ export type TaskBefore = Pick<
   description?: string | null;
   columnId?: string | null;
   dueDateTimeZone?: string | null;
+  assignees?: TaskAssignee[];
 };
 
 export async function recordTaskMutation(
@@ -48,7 +52,7 @@ export async function recordTaskMutation(
   before: TaskBefore,
   changes: Changes,
   userId?: string,
-  options?: { assigneeName?: string | null; externalActor?: ExternalActor },
+  options?: { externalActor?: ExternalActor },
 ) {
   if (
     changes.description !== undefined &&
@@ -108,38 +112,15 @@ export async function recordTaskMutation(
     });
   }
 
-  if (changes.userId !== undefined && before.userId !== changes.userId) {
-    if (changes.userId) {
-      const assigneeName =
-        options?.assigneeName !== undefined
-          ? (options.assigneeName ?? undefined)
-          : (
-              await tx
-                .select({ name: userTable.name })
-                .from(userTable)
-                .where(eq(userTable.id, changes.userId))
-                .limit(1)
-            )[0]?.name;
-      activities.push({
-        taskId: before.id,
-        type: "assignee_changed",
-        userId: userId ?? null,
-        content: null,
-        eventData: {
-          newAssigneeId: changes.userId,
-          newAssignee: assigneeName,
-          isSelfAssigned: userId === changes.userId,
-        },
-      });
-    } else {
-      activities.push({
-        taskId: before.id,
-        type: "unassigned",
-        userId: userId ?? null,
-        content: null,
-        eventData: {},
-      });
-    }
+  if (changes.assignees && before.assignees) {
+    activities.push(
+      ...assigneeActivities(
+        before.id,
+        userId ?? null,
+        before.assignees,
+        changes.assignees,
+      ),
+    );
   }
 
   if (changes.dueDate !== undefined && dueDateChanged(before, changes)) {
@@ -162,6 +143,32 @@ export async function recordTaskMutation(
   }
 }
 
+/**
+ * One event per edit, however many people it adds or removes. The singular
+ * fields keep describing a one-person change to clients that read only them.
+ */
+async function publishAssigneeChange(
+  common: Record<string, unknown>,
+  before: TaskAssignee[],
+  after: TaskAssignee[],
+) {
+  const oldAssigneeIds = before.map(({ id }) => id);
+  const newAssigneeIds = after.map(({ id }) => id);
+  // A new order alone can change who is first.
+  if (oldAssigneeIds.join() === newAssigneeIds.join()) return;
+  const { added, removed } = assigneeDiff(before, after);
+  const current = added[0] ?? after[0];
+  await publishEvent(current ? "task.assignee_changed" : "task.unassigned", {
+    ...common,
+    oldAssignee: (removed[0] ?? before[0])?.id ?? null,
+    newAssignee: current?.name,
+    newAssigneeId: current?.id ?? null,
+    oldAssigneeIds,
+    newAssigneeIds,
+    type: current ? "assignee_changed" : "unassigned",
+  });
+}
+
 export async function publishTaskMutation(
   before: Partial<TaskBefore>,
   after: Pick<TaskBefore, "id" | "projectId" | "title"> & Partial<TaskBefore>,
@@ -171,11 +178,10 @@ export async function publishTaskMutation(
     skipSubtaskParentRefresh?: boolean;
     skipRelationRefresh?: boolean;
     fields?: Array<keyof Changes>;
-    assigneeName?: string | null;
     sourceIntegrationId?: string;
   },
 ) {
-  const changed = (field: keyof Changes) =>
+  const changed = (field: Exclude<keyof Changes, "assignees">) =>
     (!options.fields || options.fields.includes(field)) &&
     before[field] !== after[field];
   const common = {
@@ -240,30 +246,8 @@ export async function publishTaskMutation(
       newPriority: after.priority,
       type: "priority_changed",
     });
-  if (changed("userId")) {
-    const assignee =
-      options.assigneeName !== undefined
-        ? { name: options.assigneeName ?? undefined }
-        : after.userId
-          ? (
-              await db
-                .select({ name: userTable.name })
-                .from(userTable)
-                .where(eq(userTable.id, after.userId))
-                .limit(1)
-            )[0]
-          : undefined;
-    await publishEvent(
-      after.userId ? "task.assignee_changed" : "task.unassigned",
-      {
-        ...common,
-        oldAssignee: before.userId,
-        newAssignee: assignee?.name,
-        newAssigneeId: after.userId,
-        type: after.userId ? "assignee_changed" : "unassigned",
-      },
-    );
-  }
+  if (before.assignees && after.assignees)
+    await publishAssigneeChange(common, before.assignees, after.assignees);
   if (
     (!options.fields || options.fields.includes("dueDate")) &&
     dueDateChanged(before, after)

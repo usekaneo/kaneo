@@ -62,6 +62,7 @@ describe("mapIssue", () => {
       title: "MY_PROJ-7",
       description: "",
       priority: "no-priority",
+      assignees: [],
       labelKeys: [],
       comments: [],
     });

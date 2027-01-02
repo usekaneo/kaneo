@@ -20,12 +20,14 @@ import type { GitHubAppInfo } from "@/fetchers/github-integration/get-app-info";
 
 type GithubSetupPanelProps = {
   projectId: string;
+  onConnected?: () => void;
   appInfo: GitHubAppInfo | undefined;
 };
 
 export function GithubSetupPanel({
   projectId,
   appInfo,
+  onConnected,
 }: GithubSetupPanelProps) {
   const { t } = useTranslation();
   const [value, setValue] = useState("");
@@ -76,8 +78,8 @@ export function GithubSetupPanel({
             type="button"
             loading={connecting}
             disabled={!linked || !repository || blocked}
-            onClick={() => {
-              if (repository) void connect(repository);
+            onClick={async () => {
+              if (repository && (await connect(repository))) onConnected?.();
             }}
           >
             {t("settings:codeHosting.connectRepository")}

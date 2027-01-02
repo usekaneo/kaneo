@@ -67,6 +67,8 @@ function presignedPutSignatureFor(
 
 describe("S3 helpers", () => {
   beforeEach(() => {
+    vi.stubEnv("LOCAL_STORAGE_PATH", undefined);
+    vi.stubEnv("AZURE_STORAGE_CONTAINER_URL", undefined);
     vi.stubEnv("S3_ENDPOINT", "https://storage.example.test");
     vi.stubEnv("S3_BUCKET", "kaneo");
     vi.stubEnv("S3_ACCESS_KEY_ID", "test-access-key");

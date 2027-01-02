@@ -1,5 +1,6 @@
 import type { ImportedTask } from "../types.js";
 import type { KaneoBoardTask, KaneoMember } from "./client.js";
+import { taskAssignees } from "./mapping.js";
 
 export type WarningFacts = {
   tasks: KaneoBoardTask[];
@@ -23,8 +24,10 @@ export const CUSTOM_FIELDS_UNREADABLE_WARNING =
 export function buildWarnings(facts: WarningFacts): string[] {
   const warnings: string[] = [];
 
-  const unresolved = facts.tasks.filter(
-    (task) => task.userId && !facts.members.get(task.userId)?.email?.trim(),
+  const unresolved = facts.tasks.filter((task) =>
+    taskAssignees(task).some(
+      (assignee) => !facts.members.get(assignee.id)?.email?.trim(),
+    ),
   ).length;
   if (unresolved > 0) {
     warnings.push(

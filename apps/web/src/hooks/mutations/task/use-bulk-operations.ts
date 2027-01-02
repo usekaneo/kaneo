@@ -3,6 +3,7 @@ import { useBulkArchiveTasks } from "./use-bulk-archive-tasks";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invalidateTaskRelations } from "@/lib/invalidate-task-relations";
 import { invalidateMyWork } from "@/lib/invalidate-my-work";
+import { askToMoveSubtasks } from "@/components/task/subtask-move-dialog/ask-to-move-subtasks";
 import bulkOperation, {
   type ExpectedColumn,
 } from "@/fetchers/task/bulk-operation";
@@ -51,7 +52,7 @@ export function useBulkOperations() {
   const bulkChangeStatus = useMutation({
     // Status changes must fail offline instead of running a stale confirmation when connectivity returns.
     networkMode: "always",
-    mutationFn: ({
+    mutationFn: async ({
       taskIds,
       status,
       expectedColumn,
@@ -60,29 +61,40 @@ export function useBulkOperations() {
       status: string;
       expectedColumn?: ExpectedColumn;
     }) => {
-      return bulkOperation({
+      const subtasks = expectedColumn
+        ? []
+        : await askToMoveSubtasks(taskIds, status);
+      const result = await bulkOperation({
         taskIds,
         operation: "updateStatus",
         value: status,
         ...(expectedColumn && { expectedColumn }),
+        ...(subtasks.length > 0 && { moveSubtasks: true }),
       });
+      return { ...result, subtasks };
     },
-    onSuccess: (_, { taskIds, expectedColumn }) =>
-      invalidateBulkTaskStatus(queryClientRef, taskIds, expectedColumn),
+    onSuccess: ({ subtasks }, { taskIds, expectedColumn }) =>
+      invalidateBulkTaskStatus(
+        queryClientRef,
+        [...taskIds, ...subtasks.map((subtask) => subtask.id)],
+        expectedColumn,
+      ),
   });
 
+  // Adds one person to every task, or unassigns everyone without a user.
   const bulkAssign = useMutation({
     mutationFn: async ({
       taskIds,
       userId,
     }: {
       taskIds: string[];
-      userId: string;
+      userId: string | null;
     }) => {
       await bulkOperation({
         taskIds,
-        operation: "updateAssignee",
-        value: userId,
+        ...(userId
+          ? { operation: "addAssignee", value: userId }
+          : { operation: "updateAssignee", value: null }),
       });
     },
     onSuccess: invalidateLinkedTasks,

@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { projectTable, taskTable } from "../../database/schema";
 import { findInaccessibleProjectIds } from "../../project-access/find-inaccessible-project-ids";
+import { loadTaskAssignees } from "../../task/assignees/load-task-assignees";
 import { lockTaskUpdateAccess } from "../../task/controllers/lock-task-update-access";
 import { announceComment } from "./announce-comment";
 import { insertComment } from "./insert-comment";
@@ -23,7 +24,6 @@ async function createComment(
     // its event must use the same scope even when a move is waiting.
     const [task] = await tx
       .select({
-        assigneeId: taskTable.userId,
         projectId: taskTable.projectId,
         title: taskTable.title,
         workspaceId: projectTable.workspaceId,
@@ -51,7 +51,11 @@ async function createComment(
       external,
     });
 
-    return { task, ...inserted };
+    const assignees = await loadTaskAssignees(tx, [taskId]);
+    return {
+      task: { ...task, assignees: assignees.get(taskId) ?? [] },
+      ...inserted,
+    };
   });
 
   await announceComment({ task, activity, user, userId, content });

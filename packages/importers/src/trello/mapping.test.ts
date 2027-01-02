@@ -215,7 +215,7 @@ describe("mapBoard assignees and warnings", () => {
     { id: "m-nameless", fullName: "", username: "ghost" },
   ];
 
-  it("falls back to a username or the next available member", () => {
+  it("falls back to a username and skips unknown members", () => {
     const project = mapBoard(
       board({
         members,
@@ -227,12 +227,11 @@ describe("mapBoard assignees and warnings", () => {
       { owner },
     );
 
-    expect(project.tasks.map((task) => task.assignee)).toEqual([
-      { name: "ghost" },
-      { name: "Sam Smith" },
+    expect(project.tasks.map((task) => task.assignees)).toEqual([
+      [{ name: "ghost" }],
+      [{ name: "Sam Smith" }],
     ]);
     expect(project.warnings).toEqual([
-      "1 card had more than one member. Kaneo keeps one assignee per task, so only the first member was kept.",
       "Trello does not share members' email addresses, so assignees are matched to Kaneo members by full name.",
     ]);
   });

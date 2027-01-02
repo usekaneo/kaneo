@@ -1,5 +1,6 @@
 import { asc, inArray } from "drizzle-orm";
 import { externalLinkTable, labelTable } from "../../database/schema";
+import { loadTaskAssignees } from "../assignees/load-task-assignees";
 import type { TaskReadDatabase } from "../bounded-read";
 import { getSubtaskCounts } from "../get-subtask-counts";
 import { parseLinkMetadata } from "../parse-link-metadata";
@@ -18,7 +19,7 @@ function groupByTask<Row extends { taskId: string | null }, Item>(
   return byTask;
 }
 
-/** Subtask counts, labels and external links for one page of board tasks. */
+/** Assignees, subtask counts, labels and external links for one page of board tasks. */
 export async function loadTaskDecorations(
   db: TaskReadDatabase,
   taskIds: string[],
@@ -32,6 +33,7 @@ export async function loadTaskDecorations(
     false,
     userId,
   );
+  const assignees = await loadTaskAssignees(db, taskIds);
   const labels = taskIds.length
     ? await db
         .select({
@@ -63,6 +65,7 @@ export async function loadTaskDecorations(
 
   return (taskId: string) => ({
     subtaskCounts: subtaskCounts.get(taskId) ?? { completed: 0, total: 0 },
+    assignees: assignees.get(taskId) ?? [],
     labels: labelsByTask.get(taskId) ?? [],
     externalLinks: linksByTask.get(taskId) ?? [],
   });

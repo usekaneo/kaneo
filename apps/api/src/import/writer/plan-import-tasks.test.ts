@@ -14,6 +14,7 @@ function task(
     title: `Task ${key}`,
     description: "",
     priority: "medium",
+    assignees: [],
     labelKeys: [],
     comments: [],
     ...overrides,
@@ -32,7 +33,7 @@ function plan(tasks: ImportedTask[]) {
     numbers: tasks.map((_, i) => i + 1),
     now,
     newId: () => `task-${++id}`,
-    assign: () => null,
+    assign: () => [],
   });
 }
 

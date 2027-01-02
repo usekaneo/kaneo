@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { PullRequestStatusIcon } from "@/components/task/task-pull-requests/pull-request-status-icon";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AssigneeAvatars } from "@/components/task/properties/assignee-avatars";
 import { Dialog, DialogClose, DialogPopup } from "@/components/ui/dialog";
 import { usePublicTaskDescription } from "@/hooks/queries/task/use-public-task-description";
 import { displayDueDate } from "@/lib/display-due-date";
@@ -22,13 +22,14 @@ import {
 import { formatDateMedium, formatDateShort } from "@/lib/format";
 import { getExternalWebUrl } from "@/lib/external-url";
 import { getStatusDisplayLabel } from "@/lib/i18n/domain";
+import { getLinkRepository } from "@/lib/get-link-repository";
 import {
-  getPullRequestRepoName,
   getPullRequests,
   getPullRequestStatus,
   pullRequestStatusLabels,
 } from "@/lib/pull-request";
-import { getInitials } from "@/lib/get-initials";
+import { formatAssigneeNames } from "@/lib/format-assignee-names";
+import { getTaskAssignees } from "@/lib/task-assignees";
 import { getPriorityIcon } from "@/lib/priority";
 import type { ExternalLink } from "@/types/external-link";
 import type Task from "@/types/task";
@@ -81,6 +82,7 @@ export function PublicTaskDetailModal({
     ? getStatusDisplayLabel(task.status, column?.name)
     : "";
   const dueDate = displayDueDate(task);
+  const assignees = getTaskAssignees(task);
   const dueStatus = getDueDateStatus(
     dueDate,
     column?.isFinal ?? isTaskCompleted(task.status),
@@ -153,18 +155,10 @@ export function PublicTaskDetailModal({
                   </div>
                 )}
 
-                {task.assigneeName && (
+                {assignees.length > 0 && (
                   <div className="flex items-center gap-2 px-2.5 py-1 text-xs bg-muted text-muted-foreground rounded-md">
-                    <Avatar className="h-4 w-4">
-                      <AvatarImage
-                        src={task.assigneeImage ?? ""}
-                        alt={task.assigneeName ?? ""}
-                      />
-                      <AvatarFallback className="text-[10px]">
-                        {getInitials(task.assigneeName)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span>{task.assigneeName}</span>
+                    <AssigneeAvatars assignees={assignees} className="size-4" />
+                    <span>{formatAssigneeNames(assignees)}</span>
                   </div>
                 )}
               </div>
@@ -210,7 +204,7 @@ export function PublicTaskDetailModal({
                   <div className="space-y-2">
                     {pullRequests.map((pr) => {
                       const status = getPullRequestStatus(pr);
-                      const repoName = getPullRequestRepoName(pr.url);
+                      const repoName = getLinkRepository(pr.url);
                       return (
                         <a
                           key={pr.id}
@@ -263,7 +257,7 @@ export function PublicTaskDetailModal({
                                 t("publicProject:taskDetail.issueFallback")}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                              #{issue.externalId}
+                              {getLinkRepository(issue.url)}#{issue.externalId}
                             </span>
                           </div>
                         </div>

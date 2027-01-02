@@ -1,19 +1,20 @@
 import { hasProjectBoardTask } from "@/lib/board-task";
 import { patchBoardTask } from "@/lib/patch-board-task";
 import type { ProjectWithTasks } from "@/types/project";
+import { taskAssigneeFields } from "@/lib/task-assignees";
 import type Task from "@/types/task";
+import type { TaskAssignee } from "@/types/task";
 
 export function addCreatedTask(
   board: ProjectWithTasks | undefined,
   task: Partial<Task> &
     Pick<Task, "id" | "title" | "status" | "projectId" | "createdAt">,
-  assignee?: { id: string; name: string; image: string | null },
+  assignees: TaskAssignee[] = [],
 ) {
   if (!board || board.id !== task.projectId) return;
   // A refresh or a live update can arrive before the create response.
   if (hasProjectBoardTask(board, task.id)) return;
 
-  const user = assignee?.id === task.userId ? assignee : undefined;
   const card: Task = {
     ...task,
     number: task.number ?? null,
@@ -22,10 +23,7 @@ export function addCreatedTask(
     startDate: task.startDate ?? null,
     dueDate: task.dueDate ?? null,
     position: task.position ?? 0,
-    userId: task.userId ?? null,
-    assigneeId: task.assigneeId ?? task.userId ?? null,
-    assigneeName: task.assigneeName ?? user?.name ?? null,
-    assigneeImage: task.assigneeImage ?? user?.image ?? null,
+    ...taskAssigneeFields(task.assignees ?? assignees),
     labels: task.labels ?? [],
     externalLinks: task.externalLinks ?? [],
   };

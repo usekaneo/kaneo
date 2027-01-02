@@ -4,6 +4,7 @@ import { announceComment } from "../../activity/controllers/announce-comment";
 import { insertComment } from "../../activity/controllers/insert-comment";
 import { createCommentBody } from "../../comment/schema";
 import { taskTable } from "../../database/schema";
+import { loadTaskAssignees } from "../../task/assignees/load-task-assignees";
 import {
   publishTaskMutation,
   recordTaskMutation,
@@ -36,7 +37,6 @@ async function addEmbedComment(
     });
   const [task] = await tx
     .select({
-      assigneeId: taskTable.userId,
       projectId: taskTable.projectId,
       title: taskTable.title,
     })
@@ -48,11 +48,16 @@ async function addEmbedComment(
     userId,
     content,
   });
+  const assignees = await loadTaskAssignees(tx, [taskId]);
   return {
     commentId: activity.id,
     publish: () =>
       announceComment({
-        task: { ...task, workspaceId },
+        task: {
+          ...task,
+          workspaceId,
+          assignees: assignees.get(taskId) ?? [],
+        },
         activity,
         user,
         userId,

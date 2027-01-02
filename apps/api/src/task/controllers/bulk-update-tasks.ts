@@ -22,7 +22,9 @@ import {
 import { dueDateResolver } from "./resolve-due-date";
 import { publishEvent } from "../../events";
 import { bulkTaskLabels } from "../../label/controllers/bulk-task-labels";
-import { assertAssignableUser } from "../../utils/assert-assignable-user";
+import { assigneeActivities } from "../assignees/assignee-activities";
+import { changeTaskAssignees } from "../assignees/change-task-assignees";
+import type { AssigneeChange } from "../assignees/next-assignee-ids";
 import { hasInstanceAdminRole } from "../../utils/instance-admin-role";
 import { publishTaskMutation } from "./task-mutation-effects";
 import {
@@ -34,12 +36,15 @@ import {
   getSubtaskChildren,
   getSubtaskParentProjects,
 } from "../get-subtask-parent-projects";
+import { lockSubtasksToMove } from "../subtask-moves/lock-subtasks-to-move";
 import { assertValidPriority } from "../validate-task-fields";
 
 type BulkOperation =
   | "updateStatus"
   | "updatePriority"
   | "updateAssignee"
+  | "addAssignee"
+  | "removeAssignee"
   | "delete"
   | "addLabel"
   | "removeLabel"
@@ -52,6 +57,7 @@ async function bulkUpdateTasks({
   dueDateTimeZone,
   userId,
   expectedColumn,
+  moveSubtasks = false,
 }: {
   taskIds: string[];
   operation: BulkOperation;
@@ -59,9 +65,15 @@ async function bulkUpdateTasks({
   dueDateTimeZone?: string;
   userId: string;
   expectedColumn?: ExpectedColumn;
+  moveSubtasks?: boolean;
 }) {
   if (expectedColumn && operation !== "updateStatus")
     throw new HTTPException(400, { message: "Invalid column precondition" });
+  // A confirmed column moves exactly the tasks the user confirmed.
+  if (moveSubtasks && (expectedColumn || operation !== "updateStatus"))
+    throw new HTTPException(400, {
+      message: "moveSubtasks requires updateStatus without expectedColumn",
+    });
   if (dueDateTimeZone && operation !== "updateDueDate")
     throw new HTTPException(400, {
       message: "dueDateTimeZone requires updateDueDate",
@@ -157,6 +169,9 @@ async function bulkUpdateTasks({
       const projectIds = [...new Set(tasks.map((t) => t.projectId))];
 
       const { updatedTasks, beforeById } = await db.transaction(async (tx) => {
+        const moving = moveSubtasks
+          ? [...tasks, ...(await lockSubtasksToMove(tx, foundIds, value))]
+          : tasks;
         const confirmation = expectedColumn
           ? await lockConfirmedColumn(tx, expectedColumn, value, userId)
           : null;
@@ -166,7 +181,9 @@ async function bulkUpdateTasks({
             projectId,
             confirmation
               ? confirmation.destinationId
-              : await resolveTaskStatusColumn(tx, projectId, value),
+              : await resolveTaskStatusColumn(tx, projectId, value, {
+                  requireUnique: moveSubtasks,
+                }),
           );
         }
         const before = await tx
@@ -178,7 +195,7 @@ async function bulkUpdateTasks({
           .from(taskTable)
           .where(
             and(
-              sql`${taskTable.id} = ANY(${sql.param(foundIds)}::text[])`,
+              sql`${taskTable.id} = ANY(${sql.param(moving.map((task) => task.id))}::text[])`,
               expectedColumn &&
                 eq(taskTable.projectId, expectedColumn.projectId),
             ),
@@ -200,7 +217,7 @@ async function bulkUpdateTasks({
           userId: string | null;
         }> = [];
         for (const projectId of projectIds) {
-          const projectTaskIds = tasks
+          const projectTaskIds = moving
             .filter((task) => task.projectId === projectId)
             .map((task) => task.id);
           const changed = await tx
@@ -251,7 +268,9 @@ async function bulkUpdateTasks({
         return { updatedTasks: result, beforeById };
       });
       updatedCount = updatedTasks.length;
-      const parentProjects = await getSubtaskParentProjects(foundIds);
+      const parentProjects = await getSubtaskParentProjects(
+        updatedTasks.map((task) => task.id),
+      );
       await publishEvent("subtask-parents.refresh", {
         projects: parentProjects,
       });
@@ -346,30 +365,26 @@ async function bulkUpdateTasks({
       break;
     }
 
-    case "updateAssignee": {
+    case "updateAssignee":
+    case "addAssignee":
+    case "removeAssignee": {
       const assigneeId = value?.trim() || null;
-
-      if (assigneeId) {
-        await assertAssignableUser(
-          assigneeId,
-          workspaceId,
-          tasks.map((task) => task.projectId),
-        );
+      if (!assigneeId && operation !== "updateAssignee") {
+        throw new HTTPException(400, { message: "Assignee ID is required" });
       }
+      const change: AssigneeChange =
+        operation === "updateAssignee" || !assigneeId
+          ? { single: assigneeId }
+          : operation === "addAssignee"
+            ? { add: assigneeId }
+            : { remove: assigneeId };
 
-      const assignee = assigneeId
-        ? await db.query.userTable.findFirst({
-            columns: { name: true },
-            where: eq(userTable.id, assigneeId),
-          })
-        : undefined;
-      const before = await db.transaction(async (tx) => {
+      const { before, assignees } = await db.transaction(async (tx) => {
         const locked = await tx
           .select({
             id: taskTable.id,
             projectId: taskTable.projectId,
             title: taskTable.title,
-            userId: taskTable.userId,
           })
           .from(taskTable)
           .where(inArray(taskTable.id, foundIds))
@@ -387,53 +402,25 @@ async function bulkUpdateTasks({
           throw new HTTPException(409, {
             message: "Tasks changed projects; retry the operation",
           });
-        await tx
-          .update(taskTable)
-          .set({ userId: assigneeId })
-          .where(inArray(taskTable.id, foundIds));
-        const assigneeActivities = locked.flatMap((task) => {
-          if (task.userId === assigneeId) return [];
-          return [
-            assigneeId
-              ? {
-                  taskId: task.id,
-                  type: "assignee_changed",
-                  userId,
-                  content: null,
-                  eventData: {
-                    newAssigneeId: assigneeId,
-                    newAssignee: assignee?.name ?? undefined,
-                    isSelfAssigned: userId === assigneeId,
-                  },
-                }
-              : {
-                  taskId: task.id,
-                  type: "unassigned",
-                  userId,
-                  content: null,
-                  eventData: {},
-                },
-          ];
-        });
-        if (assigneeActivities.length > 0) {
-          await createActivities(assigneeActivities, tx);
-        }
-        return locked;
+        const assignees = await changeTaskAssignees(
+          tx,
+          locked,
+          workspaceId,
+          change,
+        );
+        const activities = [...assignees].flatMap(([taskId, change]) =>
+          assigneeActivities(taskId, userId, change.before, change.after),
+        );
+        if (activities.length > 0) await createActivities(activities, tx);
+        return { before: locked, assignees };
       });
       updatedCount = before.length;
       for (const task of before)
         await publishTaskMutation(
-          task,
-          {
-            ...task,
-            userId: assigneeId,
-          },
+          { ...task, assignees: assignees.get(task.id)?.before },
+          { ...task, assignees: assignees.get(task.id)?.after },
           userId,
-          {
-            workspaceId,
-            fields: ["userId"],
-            assigneeName: assignee?.name ?? null,
-          },
+          { workspaceId, fields: ["assignees"] },
         );
       break;
     }

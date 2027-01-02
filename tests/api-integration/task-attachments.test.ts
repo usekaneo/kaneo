@@ -565,6 +565,7 @@ describe("task attachment upload", () => {
     const body = (await response.json()) as Record<string, string>;
     expect(body).toEqual({
       method: "GET",
+      headers: {},
       url: expect.stringContaining(key),
       expiresAt: expect.any(String),
       filename: "shot.png",

@@ -993,7 +993,7 @@ export function registerTools(
     "update_task_assignee",
     {
       description:
-        "Assign a task to a workspace member, or pass a null userId to unassign it.",
+        "Replace a task's assignees with one workspace member, or pass a null userId to unassign everyone. Passing the first assignee changes nothing. Use add_task_assignee or remove_task_assignee to keep the other assignees.",
       inputSchema: z.object({
         taskId: nonEmptyString,
         userId: nonEmptyString
@@ -1009,6 +1009,37 @@ export function registerTools(
         }),
       ),
   );
+
+  for (const [name, method, description] of [
+    [
+      "add_task_assignee",
+      "PUT",
+      "Assign one more workspace member to a task and keep the others.",
+    ],
+    [
+      "remove_task_assignee",
+      "DELETE",
+      "Unassign one person from a task and keep the others.",
+    ],
+  ] as const) {
+    registerTool(
+      name,
+      {
+        description,
+        inputSchema: z.object({
+          taskId: nonEmptyString,
+          userId: nonEmptyString.describe("Member user ID"),
+        }),
+      },
+      async (args) =>
+        run(() =>
+          client.json(
+            `/api/task/${encodeURIComponent(args.taskId)}/assignees/${encodeURIComponent(args.userId)}`,
+            { method },
+          ),
+        ),
+    );
+  }
 
   registerTool(
     "update_task_due_date",

@@ -75,6 +75,11 @@ import {
   taskWithAssigneeSchema,
   workspaceBoardSchema,
 } from "./response";
+import { findSubtasksToMove } from "./subtask-moves/find-subtasks-to-move";
+import {
+  previewSubtaskMovesBody,
+  subtaskMovesSchema,
+} from "./subtask-moves/schema";
 import {
   assignedTasksQuery,
   bulkUpdateBody,
@@ -85,6 +90,7 @@ import {
   finalizeImageUploadBody,
   imageUploadBody,
   stagedImageUploadBody,
+  taskAssigneeParam,
   finalizeStagedImageUploadBody,
   importTasksBody,
   listTasksQuery,
@@ -263,6 +269,36 @@ const finalizeStagedUploadRoute = createRoute({
   },
 });
 
+const previewSubtaskMovesRoute = createRoute({
+  method: "post",
+  operationId: "previewSubtaskMoves",
+  path: "/subtask-moves",
+  tags: ["Tasks"],
+  summary: "Preview subtask moves",
+  description:
+    "List the subtasks that would move too if these tasks moved to a status with `moveSubtasks`. Changes nothing.",
+  middleware: [
+    workspaceAccess.fromTasks(),
+    requireWorkspacePermission({ task: ["read", "update"] }),
+  ] as const,
+  request: {
+    body: {
+      required: true,
+      content: { "application/json": { schema: previewSubtaskMovesBody } },
+    },
+  },
+  responses: {
+    200: jsonResponse("Subtasks that would move", subtaskMovesSchema),
+    400: errorResponse(
+      "Invalid body, or the tasks span more than one workspace",
+    ),
+    403: errorResponse(
+      "No access to the project, or missing task:read or task:update permission",
+    ),
+    404: errorResponse("No tasks found"),
+  },
+});
+
 const reorderTasksRoute = createRoute({
   method: "post",
   operationId: "reorderTasks",
@@ -374,7 +410,7 @@ const getTaskRoute = createRoute({
   tags: ["Tasks"],
   summary: "Get task",
   description:
-    "Get a single task by ID, with its assignee name. The board view omits descriptions above 64 KiB and includes task and same-project parent subtask progress.",
+    "Get a single task by ID, with its assignees. The board view omits descriptions above 64 KiB and includes task and same-project parent subtask progress.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["read"] }),
@@ -484,7 +520,7 @@ const patchTaskRoute = createRoute({
   tags: ["Tasks"],
   summary: "Update selected task fields",
   description:
-    "Apply all supplied fields together. Omitted fields retain their values. Send null to clear an assignee, description, or date. When only dates change, the response omits descriptions larger than 64 KiB and sets descriptionDeferred to true. Use the task detail or description pages for the full text.",
+    "Apply all supplied fields together. Omitted fields retain their values. Send null to clear a description or date, and an empty assigneeIds list to unassign everyone. When only dates change, the response omits descriptions larger than 64 KiB and sets descriptionDeferred to true. Use the task detail or description pages for the full text.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -649,7 +685,7 @@ const updateTaskAssigneeRoute = createRoute({
   tags: ["Tasks"],
   summary: "Update task assignee",
   description:
-    "Assign a task to a workspace member, or send null to unassign it.",
+    "Assign a task to one workspace member, or send null to unassign everyone. Use the add and remove routes to change one of several assignees.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["assign"] }),
@@ -671,6 +707,51 @@ const updateTaskAssigneeRoute = createRoute({
     404: errorResponse(
       "Task not found, or assignee is not a member of the workspace",
     ),
+  },
+});
+
+const addTaskAssigneeRoute = createRoute({
+  method: "put",
+  operationId: "addTaskAssignee",
+  path: "/{id}/assignees/{userId}",
+  tags: ["Tasks"],
+  summary: "Add a task assignee",
+  description:
+    "Assign one more workspace member to a task and keep the others. Adding someone who is already assigned changes nothing.",
+  middleware: [
+    workspaceAccess.fromTask(),
+    requireWorkspacePermission({ task: ["assign"] }),
+    requireEntitlement,
+  ] as const,
+  request: { params: taskAssigneeParam },
+  responses: {
+    200: jsonResponse("The updated task", taskSchema),
+    400: errorResponse("The task already has the maximum of 50 assignees"),
+    403: errorResponse(
+      "Missing task:assign permission, or the person cannot be assigned to this task",
+    ),
+    404: errorResponse("Task not found"),
+  },
+});
+
+const removeTaskAssigneeRoute = createRoute({
+  method: "delete",
+  operationId: "removeTaskAssignee",
+  path: "/{id}/assignees/{userId}",
+  tags: ["Tasks"],
+  summary: "Remove a task assignee",
+  description:
+    "Unassign one person from a task and keep the others. Removing someone who is not assigned changes nothing.",
+  middleware: [
+    workspaceAccess.fromTask(),
+    requireWorkspacePermission({ task: ["assign"] }),
+    requireEntitlement,
+  ] as const,
+  request: { params: taskAssigneeParam },
+  responses: {
+    200: jsonResponse("The updated task", taskSchema),
+    403: errorResponse("Missing task:assign permission"),
+    404: errorResponse("Task not found"),
   },
 });
 
@@ -952,8 +1033,14 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
     return c.json(tasks, 200);
   })
   .openapi(bulkUpdateTasksRoute, async (c) => {
-    const { taskIds, operation, value, dueDateTimeZone, expectedColumn } =
-      c.req.valid("json");
+    const {
+      taskIds,
+      operation,
+      value,
+      dueDateTimeZone,
+      expectedColumn,
+      moveSubtasks,
+    } = c.req.valid("json");
     const userId = c.get("userId");
 
     if (!userId) {
@@ -981,6 +1068,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       dueDateTimeZone,
       userId,
       expectedColumn,
+      moveSubtasks,
     });
 
     return c.json(result, 200);
@@ -1008,9 +1096,19 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
     return c.json({ id: asset.id, url: `${base}/asset/${asset.id}` }, 200);
   })
   .openapi(reorderTasksRoute, async (c) => {
-    const { projectId, tasks, expectedTasks } = c.req.valid("json");
+    const { projectId, tasks, expectedTasks, moveSubtasks } =
+      c.req.valid("json");
     return c.json(
-      await reorderTasks(projectId, tasks, c.get("userId"), expectedTasks),
+      await reorderTasks(projectId, tasks, c.get("userId"), expectedTasks, {
+        moveSubtasks,
+      }),
+      200,
+    );
+  })
+  .openapi(previewSubtaskMovesRoute, async (c) => {
+    const { taskIds, status } = c.req.valid("json");
+    return c.json(
+      { subtasks: await findSubtasksToMove(db, taskIds, status) },
       200,
     );
   })
@@ -1025,6 +1123,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       priority,
       status,
       userId,
+      assigneeIds,
       recurrence,
       customFields,
       draftAssetIds,
@@ -1049,7 +1148,8 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
     const task = await createTask({
       projectId,
       currentUserId: c.get("userId"),
-      userId: userId,
+      userId,
+      assigneeIds,
       title,
       description,
       startDate: parsedStartDate,
@@ -1159,7 +1259,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
     const { id } = c.req.valid("param");
     const changes = c.req.valid("json");
     if (
-      changes.userId !== undefined &&
+      (changes.userId !== undefined || changes.assigneeIds !== undefined) &&
       !(await hasWorkspacePermission(c, { task: ["assign"] }))
     ) {
       throw new HTTPException(403, {
@@ -1222,9 +1322,35 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
     const { userId } = c.req.valid("json");
     const currentUserId = c.get("userId");
 
-    const task = await updateTaskAssignee({ id, userId, currentUserId });
+    const task = await updateTaskAssignee({
+      id,
+      change: { single: userId },
+      currentUserId,
+    });
 
     return c.json(task, 200);
+  })
+  .openapi(addTaskAssigneeRoute, async (c) => {
+    const { id, userId } = c.req.valid("param");
+    return c.json(
+      await updateTaskAssignee({
+        id,
+        change: { add: userId },
+        currentUserId: c.get("userId"),
+      }),
+      200,
+    );
+  })
+  .openapi(removeTaskAssigneeRoute, async (c) => {
+    const { id, userId } = c.req.valid("param");
+    return c.json(
+      await updateTaskAssignee({
+        id,
+        change: { remove: userId },
+        currentUserId: c.get("userId"),
+      }),
+      200,
+    );
   })
   .openapi(updateTaskDueDateRoute, async (c) => {
     const { id } = c.req.valid("param");

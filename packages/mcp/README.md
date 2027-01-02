@@ -118,7 +118,7 @@ For headless or sandboxed environments where opening a browser is impractical, s
 - Session: `whoami`, `list_workspaces`, `list_workspace_members`, `list_notifications`
 - Search: `search`
 - Projects: `list_projects`, `get_project`, `create_project`, `update_project`, `list_project_columns`
-- Tasks: `list_tasks`, `get_task`, `get_task_by_ticket_id`, `create_task`, `update_task`, `delete_task`, `move_task`, `update_task_status`, `update_task_assignee`, `update_task_due_date`, `update_task_recurrence`, `list_task_activity`
+- Tasks: `list_tasks`, `get_task`, `get_task_by_ticket_id`, `create_task`, `update_task`, `delete_task`, `move_task`, `update_task_status`, `update_task_assignee`, `add_task_assignee`, `remove_task_assignee`, `update_task_due_date`, `update_task_recurrence`, `list_task_activity`
 - Task attachments: `list_task_attachments`, `prepare_task_attachment_upload`, `finalize_task_attachment_upload`, `get_task_attachment_download_url`, `delete_task_attachment`
 - Custom fields: `list_project_custom_fields`, `create_project_custom_field`, `update_project_custom_field`, `reorder_project_custom_fields`, `delete_project_custom_field`, `get_task_custom_field_values`, `set_task_custom_field_value`
 - Time entries: `list_task_time_entries`, `get_time_entry`, `create_time_entry`, `update_time_entry`
@@ -144,12 +144,12 @@ the project.
 ## Task attachments
 
 1. Call `prepare_task_attachment_upload` with the filename, MIME type and exact byte length. New uploads go in a comment by default. Choose `placement: "description"` to append to the task description.
-2. Send the raw file to the returned `url` with `method: "PUT"`, the returned headers and the exact `Content-Length`. The client transferring the file must be able to reach the instance's `S3_ENDPOINT`, or its `S3_PRESIGNED_URL_ORIGIN` when that is set.
+2. Send the raw file to the returned `url` with `method: "PUT"`, the returned headers and the exact `Content-Length`. The client transferring the file must be able to reach the returned `url`. With S3 that is the instance's `S3_ENDPOINT`, or its `S3_PRESIGNED_URL_ORIGIN` when that is set. With a local folder or Azure Blob Storage it is the Kaneo API.
 3. Call `finalize_task_attachment_upload` with the returned key, the same file metadata and placement, and optional text for a comment. If verification is in progress, retry with the same finalize input. Discard the PUT URL after success.
 
 To replace a file, pass its `attachmentId` to prepare and finalize and omit placement and text. Replacement keeps the attachment ID, its stable URL and existing card labels. List and download report the latest filename, type and size. The stable URL can serve cached bytes for up to 120 seconds for private assets and 300 seconds for public assets.
 
-Call `get_task_attachment_download_url` for a signed GET and download the bytes directly from storage. Signed URLs are bearer credentials. Keep them out of messages and logs. The reported expiry is an upper bound because storage credentials may expire sooner. A PUT URL can still overwrite live bytes with a file of the same size and type until it expires, even after finalize.
+Call `get_task_attachment_download_url` for a signed GET, then request the returned `url` with the returned headers. Signed URLs and their headers are bearer credentials. Keep them out of messages and logs. The reported expiry is an upper bound because storage credentials may expire sooner. With S3, a PUT URL can still overwrite live bytes with a file of the same size and type until it expires, even after finalize.
 
 Replacement and deletion check references on the owning task. Replacement requires edit access to every reference. Deletion removes supported embeds from the description and editable comments. If an embed can't be removed safely or a reference can't be edited, deletion reports a conflict and leaves the task unchanged.
 

@@ -17,6 +17,7 @@ import {
   taskTable,
 } from "../../database/schema";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
+import { assignedToAny } from "../assignees/task-assignee-rows";
 import { priorityRank } from "../priority-rank";
 import { taskInFinalColumn } from "../task-in-final-column";
 
@@ -31,7 +32,7 @@ async function getAssignedTasks(
   const openAndMine = and(
     eq(projectTable.workspaceId, workspaceId),
     isNull(projectTable.archivedAt),
-    eq(taskTable.userId, userId),
+    assignedToAny([userId]),
     ne(taskTable.status, "archived"),
     sql`not ${taskInFinalColumn}`,
     projectAccessCondition(userId, projectTable.id),

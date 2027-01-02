@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import db from "../../database";
 import { integrationTable } from "../../database/schema";
 import { readSyncRules, syncProviders } from "./rules";
@@ -16,6 +16,8 @@ export async function getSyncIntegrations(
       inArray(integrationTable.type, [...syncProviders]),
       integrationId ? eq(integrationTable.id, integrationId) : undefined,
     ),
+    // The repository connected first gets the task's issue.
+    orderBy: [asc(integrationTable.createdAt), asc(integrationTable.id)],
   });
   return rows.flatMap((integration) => {
     try {

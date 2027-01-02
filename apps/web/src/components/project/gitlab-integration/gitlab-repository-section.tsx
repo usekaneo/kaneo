@@ -1,13 +1,14 @@
 import { MessageSquareIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { CommentLinkRow } from "@/components/project/code-hosting/comment-link-row";
+import { CreateIssuesRow } from "@/components/project/code-hosting/create-issues-row";
 import { RepositoryLink } from "@/components/project/code-hosting/repository-link";
 import { StoredTokenRow } from "@/components/project/code-hosting/stored-token-row";
 import { GitlabChangeToken } from "@/components/project/gitlab-integration/gitlab-change-token";
 import { IntegrationCheckLine } from "@/components/project/integrations/panel/integration-check-line";
 import { IntegrationPanelSection } from "@/components/project/integrations/panel/integration-panel-section";
 import { Button } from "@/components/ui/button";
-import type { GitlabIntegration } from "@/fetchers/gitlab-integration/get-gitlab-integration";
+import type { GitlabIntegration } from "@/fetchers/gitlab-integration/list-gitlab-integrations";
 import { useUpdateGitlabIntegration } from "@/hooks/mutations/gitlab-integration/use-update-gitlab-integration";
 import { toast } from "@/lib/toast";
 
@@ -37,6 +38,7 @@ export function GitlabRepositorySection({
     try {
       await update({
         projectId,
+        integrationId: integration.id,
         json: { commentTaskLinkOnGitlabIssue: next },
       });
       toast.success(
@@ -82,13 +84,26 @@ export function GitlabRepositorySection({
         </IntegrationCheckLine>
       )}
       {isConnected ? (
-        <CommentLinkRow
-          title={t("settings:gitlabIntegration.commentTaskLinkTitle")}
-          description={t("settings:gitlabIntegration.commentTaskLinkHint")}
-          checked={integration.commentTaskLinkOnGitlabIssue ?? true}
-          disabled={isPending}
-          onCheckedChange={toggleComment}
-        />
+        <>
+          <CreateIssuesRow
+            checked={integration.createIssues}
+            disabled={isPending}
+            onSave={(createIssues) =>
+              update({
+                projectId,
+                integrationId: integration.id,
+                json: { createIssues },
+              })
+            }
+          />
+          <CommentLinkRow
+            title={t("settings:gitlabIntegration.commentTaskLinkTitle")}
+            description={t("settings:gitlabIntegration.commentTaskLinkHint")}
+            checked={integration.commentTaskLinkOnGitlabIssue ?? true}
+            disabled={isPending}
+            onCheckedChange={toggleComment}
+          />
+        </>
       ) : null}
       <StoredTokenRow
         maskedToken={integration.maskedAccessToken}

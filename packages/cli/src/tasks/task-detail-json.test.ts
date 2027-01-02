@@ -16,6 +16,7 @@ describe("toTaskDetailJson", () => {
       statusName: "In Progress",
       priority: "urgent",
       assignee: { id: "u1", name: "Ada Lovelace" },
+      assignees: [{ id: "u1", name: "Ada Lovelace" }],
       dueDate: resolvedTask.task.dueDate,
       startDate: resolvedTask.task.startDate,
       recurrence,

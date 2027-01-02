@@ -12,7 +12,7 @@ export async function announceComment({
   content,
 }: {
   task: {
-    assigneeId: string | null;
+    assignees: { id: string }[];
     projectId: string;
     title: string;
     workspaceId: string;
@@ -57,14 +57,11 @@ export async function announceComment({
     }
   }
 
-  if (
-    task.assigneeId &&
-    task.assigneeId !== userId &&
-    !mentionedIds.includes(task.assigneeId)
-  ) {
+  for (const { id: assigneeId } of task.assignees) {
+    if (assigneeId === userId || mentionedIds.includes(assigneeId)) continue;
     try {
       await createNotification({
-        userId: task.assigneeId,
+        userId: assigneeId,
         type: "task_comment",
         eventData: {
           taskTitle: task.title,

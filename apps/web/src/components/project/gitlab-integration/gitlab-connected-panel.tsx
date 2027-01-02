@@ -9,7 +9,7 @@ import { useSaveGitlabIntegration } from "@/components/project/gitlab-integratio
 import { IntegrationPanel } from "@/components/project/integrations/panel/integration-panel";
 import { IntegrationPanelFooter } from "@/components/project/integrations/panel/integration-panel-footer";
 import { SyncRulesSection } from "@/components/project/sync-rules/sync-rules-section";
-import type { GitlabIntegration } from "@/fetchers/gitlab-integration/get-gitlab-integration";
+import type { GitlabIntegration } from "@/fetchers/gitlab-integration/list-gitlab-integrations";
 import { useDeleteGitlabIntegration } from "@/hooks/mutations/gitlab-integration/use-create-gitlab-integration";
 import { toast } from "@/lib/toast";
 
@@ -30,7 +30,7 @@ export function GitlabConnectedPanel({
 
   const disconnect = async () => {
     try {
-      await remove(projectId);
+      await remove({ projectId, integrationId: integration.id });
       toast.success(t("settings:gitlabIntegration.toast.removed"), {
         icon: UnplugIcon,
       });
@@ -74,11 +74,13 @@ export function GitlabConnectedPanel({
       ) : null}
       <GitlabIssuesSection
         projectId={projectId}
+        integrationId={integration.id}
         isConnected={Boolean(integration.isActive)}
       />
       <SyncRulesSection
-        key={`${projectId}:gitlab`}
+        key={integration.id}
         projectId={projectId}
+        integrationId={integration.id}
         provider="gitlab"
       />
       <IntegrationPanelFooter>

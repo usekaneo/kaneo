@@ -96,7 +96,7 @@ export function registerAttachmentTools(
     "prepare_task_attachment_upload",
     {
       description:
-        "Prepare a signed PUT for a task attachment. Send the raw file using the returned headers and an exact Content-Length matching size. Keep the URL secret, then finalize with the returned key. New uploads default to a comment. For a replacement, provide attachmentId and omit placement.",
+        "Prepare a signed PUT for a task attachment. Send the raw file using the returned headers and an exact Content-Length matching size. Keep the URL and headers secret, then finalize with the returned key. New uploads default to a comment. For a replacement, provide attachmentId and omit placement.",
       inputSchema: prepareInput,
     },
     ({ taskId, attachmentId, placement = "comment", ...file }) =>
@@ -140,7 +140,7 @@ export function registerAttachmentTools(
     {
       ...readOnly,
       description:
-        "Return a signed GET URL and current file metadata. Download directly from storage. Keep the URL secret. It can expire before expiresAt if the signing credentials expire.",
+        "Return a signed GET URL and current file metadata. Download using the returned headers. Keep the URL and headers secret. It can expire before expiresAt if the signing credentials expire.",
       inputSchema: attachmentInput,
     },
     ({ taskId, attachmentId }) =>

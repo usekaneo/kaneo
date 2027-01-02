@@ -38,9 +38,11 @@ import { generateLink } from "@/lib/generate-link";
 import { getInitials } from "@/lib/get-initials";
 import { getPriorityLabel } from "@/lib/i18n/domain";
 import { getPriorityIcon } from "@/lib/priority";
+import { getTaskAssigneeIds } from "@/lib/task-assignees";
 import { getTaskPath } from "@/lib/task-link";
 import { toast } from "@/lib/toast";
 import type Task from "@/types/task";
+import { assigneeChange } from "@/components/task/menus/assignee-change";
 import { PriorityGlyph } from "@/components/task-chips/priority-glyph";
 import CreateTaskModal from "@/components/shared/modals/create-task-modal";
 import { DueDateSubmenu } from "./due-date-submenu";
@@ -148,9 +150,6 @@ export default function TaskCardContextMenuContent({
         case "status":
           await updateTaskStatus({ ...task, status: value as string });
           break;
-        case "userId":
-          await updateTaskAssignee({ ...task, userId: value as string });
-          break;
         case "title":
           await updateTaskTitle({ ...task, title: value as string });
           break;
@@ -166,6 +165,21 @@ export default function TaskCardContextMenuContent({
             [field]: value,
           });
       }
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : t("tasks:update.error"),
+      );
+    }
+  };
+
+  const assigneeIds = getTaskAssigneeIds(task);
+
+  const changeAssignee = async (value: string) => {
+    try {
+      await updateTaskAssignee({
+        task,
+        change: assigneeChange(value, assigneeIds),
+      });
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : t("tasks:update.error"),
@@ -265,8 +279,8 @@ export default function TaskCardContextMenuContent({
             </ContextMenuSubTrigger>
             <ContextMenuSubContent className="w-48">
               <ContextMenuCheckboxItem
-                checked={!task.userId}
-                onCheckedChange={() => handleChange("userId", "")}
+                checked={assigneeIds.length === 0}
+                onCheckedChange={() => changeAssignee("")}
                 closeOnClick
               >
                 <div
@@ -282,11 +296,8 @@ export default function TaskCardContextMenuContent({
               {usersOptions.map((user) => (
                 <ContextMenuCheckboxItem
                   key={user.value}
-                  checked={task.userId === user.value}
-                  onCheckedChange={() =>
-                    handleChange("userId", user.value ?? "")
-                  }
-                  closeOnClick
+                  checked={assigneeIds.includes(user.value)}
+                  onCheckedChange={() => changeAssignee(user.value)}
                 >
                   <Avatar className="h-6 w-6">
                     <AvatarImage src={user.image ?? ""} alt={user.name || ""} />

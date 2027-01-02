@@ -13,6 +13,7 @@ import {
   orphanLeaseName,
   pendingOrphanedAssets,
 } from "./cleanup-assets";
+import { describeStorageError } from "./describe-storage-error";
 import { deleteS3Object } from "./s3";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -130,16 +131,7 @@ export async function retryStorageCleanup(): Promise<{ degraded: boolean }> {
       } catch (error) {
         degraded = true;
         // Provider identifiers diagnose failures without exposing uploaded paths.
-        const failure = error as {
-          name?: string;
-          code?: string;
-          $metadata?: { httpStatusCode?: number };
-        } | null;
-        console.error("Storage cleanup failed", {
-          name: failure?.name,
-          code: failure?.code,
-          status: failure?.$metadata?.httpStatusCode,
-        });
+        console.error("Storage cleanup failed", describeStorageError(error));
         await tx
           .update(storageCleanupTable)
           .set({ lastAttemptAt: new Date() })

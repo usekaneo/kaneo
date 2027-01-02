@@ -81,9 +81,16 @@ Name | Description | Default |
 
 ### Object Storage
 
-Kaneo uses S3-compatible object storage for private uploads in task descriptions and task comments.
+Kaneo stores private uploads in a local folder, Azure Blob Storage, or S3-compatible storage. Set one of these two variables to use a local folder or Azure. It takes priority over the `S3_*` settings, and files already stored in S3 stop loading. Without either, Kaneo uses S3. See [Files and uploads](/core/installation/object-storage-and-image-uploads).
 
-For self-hosted storage, follow the [Silo setup](/core/installation/silo). For managed storage, see [AWS S3 and other providers](/core/installation/storage-backends). The endpoint must be reachable by both the API and the browser, unless browsers upload through `S3_PRESIGNED_URL_ORIGIN`.
+Name | Description |
+--- | --- |
+| `LOCAL_STORAGE_PATH` | Folder for uploaded files. Mount a persistent volume there. |
+| `AZURE_STORAGE_CONTAINER_URL` | URL of an existing private container, such as `https://youraccount.blob.core.windows.net/kaneo`. |
+
+`S3_MAX_IMAGE_UPLOAD_BYTES`, `S3_KEY_PREFIX`, and `S3_PRESIGN_TTL_SECONDS` apply to every kind of storage.
+
+For self-hosted S3 storage, follow the [Silo setup](/core/installation/silo). For managed storage, see [AWS S3 and other providers](/core/installation/storage-backends). The endpoint must be reachable by both the API and the browser, unless browsers upload through `S3_PRESIGNED_URL_ORIGIN`.
 
 Name | Description | Default |
 --- | --- | --- |

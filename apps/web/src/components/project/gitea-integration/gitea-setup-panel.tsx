@@ -20,9 +20,13 @@ import { Button } from "@/components/ui/button";
 
 type GiteaSetupPanelProps = {
   projectId: string;
+  onConnected?: () => void;
 };
 
-export function GiteaSetupPanel({ projectId }: GiteaSetupPanelProps) {
+export function GiteaSetupPanel({
+  projectId,
+  onConnected,
+}: GiteaSetupPanelProps) {
   const { t } = useTranslation();
   const [baseUrl, setBaseUrl] = useState("");
   const [token, setToken] = useState("");
@@ -103,8 +107,8 @@ export function GiteaSetupPanel({ projectId }: GiteaSetupPanelProps) {
             type="button"
             loading={saving}
             disabled={!access || blocked}
-            onClick={() => {
-              if (access) void save(access, verified);
+            onClick={async () => {
+              if (access && (await save(access, verified))) onConnected?.();
             }}
           >
             {t("settings:codeHosting.connectRepository")}
