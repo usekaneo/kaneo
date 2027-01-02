@@ -16238,6 +16238,66 @@
 						"addLabelError": {
 							"type": "string"
 						},
+						"moveToProject": {
+							"type": "string"
+						},
+						"moveToProjectStatus": {
+							"type": "string"
+						},
+						"moveToProjectPending": {
+							"type": "string"
+						},
+						"moveToProjectSuccess": {
+							"type": "string"
+						},
+						"moveToProjectSuccess_zero": {
+							"type": "string"
+						},
+						"moveToProjectSuccess_one": {
+							"type": "string"
+						},
+						"moveToProjectSuccess_two": {
+							"type": "string"
+						},
+						"moveToProjectSuccess_few": {
+							"type": "string"
+						},
+						"moveToProjectSuccess_many": {
+							"type": "string"
+						},
+						"moveToProjectSuccess_other": {
+							"type": "string"
+						},
+						"moveToProjectError": {
+							"type": "string"
+						},
+						"moveToProjectError_zero": {
+							"type": "string"
+						},
+						"moveToProjectError_one": {
+							"type": "string"
+						},
+						"moveToProjectError_two": {
+							"type": "string"
+						},
+						"moveToProjectError_few": {
+							"type": "string"
+						},
+						"moveToProjectError_many": {
+							"type": "string"
+						},
+						"moveToProjectError_other": {
+							"type": "string"
+						},
+						"removeLabel": {
+							"type": "string"
+						},
+						"removeLabelSuccess": {
+							"type": "string"
+						},
+						"removeLabelError": {
+							"type": "string"
+						},
 						"updateDueDateError": {
 							"type": "string"
 						},
@@ -16295,6 +16355,12 @@
 						"updatePriorityError",
 						"addLabel",
 						"addLabelError",
+						"moveToProject",
+						"moveToProjectStatus",
+						"moveToProjectPending",
+						"removeLabel",
+						"removeLabelSuccess",
+						"removeLabelError",
 						"updateDueDateError",
 						"actions",
 						"searchActions",

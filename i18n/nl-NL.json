@@ -3897,7 +3897,15 @@
 			"priorityPlaceholder": "Prioriteit instellen…",
 			"assigneePlaceholder": "Toewijzen aan…",
 			"labelPlaceholder": "Label toevoegen…",
-			"columnPlaceholder": "Naar kolom verplaatsen…"
+			"columnPlaceholder": "Naar kolom verplaatsen…",
+			"removeLabel": "Label verwijderen",
+			"removeLabelError": "Verwijderen label mislukt",
+			"removeLabelSuccess": "Label verwijderd van de geselecteerde taken",
+			"moveToProject": "Naar project verplaatsen",
+			"moveToProjectError": "{{count}} taken konden niet worden verplaatst",
+			"moveToProjectPending": "Taken verplaatsen...",
+			"moveToProjectStatus": "Status voor taken zonder overeenkomende status in dat project",
+			"moveToProjectSuccess": "{{count}} taken naar het project verplaatst"
 		},
 		"move": {
 			"title": "Taak verplaatsen",

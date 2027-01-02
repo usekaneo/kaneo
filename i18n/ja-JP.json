@@ -3856,7 +3856,15 @@
 			"priorityPlaceholder": "優先度を設定…",
 			"assigneePlaceholder": "担当者を割り当て…",
 			"labelPlaceholder": "ラベルを追加…",
-			"columnPlaceholder": "列に移動…"
+			"columnPlaceholder": "列に移動…",
+			"removeLabel": "ラベルを削除",
+			"removeLabelError": "ラベルの削除に失敗しました",
+			"removeLabelSuccess": "選択したタスクからラベルを削除しました",
+			"moveToProject": "プロジェクトに移動",
+			"moveToProjectError": "{{count}} 件のタスクを移動できませんでした",
+			"moveToProjectPending": "タスクを移動中...",
+			"moveToProjectStatus": "移動先に同じステータスがないタスクのステータス",
+			"moveToProjectSuccess": "{{count}} 件のタスクをプロジェクトに移動しました"
 		},
 		"editor": {
 			"table": {

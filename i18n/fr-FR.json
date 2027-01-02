@@ -3971,7 +3971,15 @@
 			"priorityPlaceholder": "Définir la priorité…",
 			"assigneePlaceholder": "Assigner à…",
 			"labelPlaceholder": "Ajouter une étiquette…",
-			"columnPlaceholder": "Déplacer vers la colonne…"
+			"columnPlaceholder": "Déplacer vers la colonne…",
+			"removeLabel": "Retirer un label",
+			"removeLabelError": "Échec du retrait du label",
+			"removeLabelSuccess": "Label retiré des tâches sélectionnées",
+			"moveToProject": "Déplacer vers un projet",
+			"moveToProjectError": "{{count}} tâches n'ont pas pu être déplacées",
+			"moveToProjectPending": "Déplacement des tâches...",
+			"moveToProjectStatus": "Statut des tâches sans équivalent dans ce projet",
+			"moveToProjectSuccess": "{{count}} tâches déplacées vers le projet"
 		},
 		"editor": {
 			"table": {

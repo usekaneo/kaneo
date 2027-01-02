@@ -3908,7 +3908,15 @@
 			"priorityPlaceholder": "Постави приоритет…",
 			"assigneePlaceholder": "Додели на…",
 			"labelPlaceholder": "Додај ознака…",
-			"columnPlaceholder": "Премести во колона…"
+			"columnPlaceholder": "Премести во колона…",
+			"removeLabel": "Отстрани етикета",
+			"removeLabelError": "Неуспешно отстранување на етикета",
+			"removeLabelSuccess": "Етикетата е отстранета од избраните задачи",
+			"moveToProject": "Премести во проект",
+			"moveToProjectError": "{{count}} задачи не можеа да се преместат",
+			"moveToProjectPending": "Се преместуваат задачите...",
+			"moveToProjectStatus": "Статус за задачи без соодветен статус во тој проект",
+			"moveToProjectSuccess": "{{count}} задачи се преместени во проектот"
 		},
 		"editor": {
 			"table": {

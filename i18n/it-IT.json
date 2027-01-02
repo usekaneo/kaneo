@@ -3971,7 +3971,15 @@
 			"priorityPlaceholder": "Imposta priorità…",
 			"assigneePlaceholder": "Assegna a…",
 			"labelPlaceholder": "Aggiungi etichetta…",
-			"columnPlaceholder": "Sposta nella colonna…"
+			"columnPlaceholder": "Sposta nella colonna…",
+			"removeLabel": "Rimuovi Etichetta",
+			"removeLabelError": "Rimozione etichetta fallita",
+			"removeLabelSuccess": "Etichetta rimossa dalle attività selezionate",
+			"moveToProject": "Sposta in un progetto",
+			"moveToProjectError": "Impossibile spostare {{count}} attività",
+			"moveToProjectPending": "Spostamento delle attività...",
+			"moveToProjectStatus": "Stato per le attività senza uno stato corrispondente in quel progetto",
+			"moveToProjectSuccess": "{{count}} attività spostate nel progetto"
 		},
 		"editor": {
 			"table": {

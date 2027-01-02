@@ -3937,7 +3937,15 @@
 			"priorityPlaceholder": "Ustaw priorytet…",
 			"assigneePlaceholder": "Przypisz do…",
 			"labelPlaceholder": "Dodaj etykietę…",
-			"columnPlaceholder": "Przenieś do kolumny…"
+			"columnPlaceholder": "Przenieś do kolumny…",
+			"removeLabel": "Usuń etykietę",
+			"removeLabelError": "Nie udało się usunąć etykiety",
+			"removeLabelSuccess": "Usunięto etykietę z wybranych zadań",
+			"moveToProject": "Przenieś do projektu",
+			"moveToProjectError": "Nie udało się przenieść zadań: {{count}}",
+			"moveToProjectPending": "Przenoszenie zadań...",
+			"moveToProjectStatus": "Status zadań bez odpowiednika w tym projekcie",
+			"moveToProjectSuccess": "Przeniesiono zadań do projektu: {{count}}"
 		},
 		"common": {
 			"loadingTask": "Ładowanie zadania...",

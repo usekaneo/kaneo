@@ -3845,7 +3845,15 @@
 			"priorityPlaceholder": "Atur prioritas…",
 			"assigneePlaceholder": "Tugaskan ke…",
 			"labelPlaceholder": "Tambah label…",
-			"columnPlaceholder": "Pindahkan ke kolom…"
+			"columnPlaceholder": "Pindahkan ke kolom…",
+			"removeLabel": "Hapus Label",
+			"removeLabelError": "Gagal menghapus label",
+			"removeLabelSuccess": "Label dihapus dari tugas yang dipilih",
+			"moveToProject": "Pindahkan ke Proyek",
+			"moveToProjectError": "{{count}} tugas tidak dapat dipindahkan",
+			"moveToProjectPending": "Memindahkan tugas...",
+			"moveToProjectStatus": "Status untuk tugas yang statusnya tidak ada di proyek tersebut",
+			"moveToProjectSuccess": "{{count}} tugas dipindahkan ke proyek"
 		},
 		"editor": {
 			"table": {

@@ -3971,7 +3971,15 @@
 			"priorityPlaceholder": "Definir prioridade…",
 			"assigneePlaceholder": "Atribuir a…",
 			"labelPlaceholder": "Adicionar etiqueta…",
-			"columnPlaceholder": "Mover para a coluna…"
+			"columnPlaceholder": "Mover para a coluna…",
+			"removeLabel": "Remover etiqueta",
+			"removeLabelError": "Falha ao remover etiqueta",
+			"removeLabelSuccess": "Etiqueta removida das tarefas selecionadas",
+			"moveToProject": "Mover para um projeto",
+			"moveToProjectError": "Não foi possível mover {{count}} tarefas",
+			"moveToProjectPending": "Movendo tarefas...",
+			"moveToProjectStatus": "Status para tarefas sem um status correspondente nesse projeto",
+			"moveToProjectSuccess": "{{count}} tarefas movidas para o projeto"
 		},
 		"editor": {
 			"table": {

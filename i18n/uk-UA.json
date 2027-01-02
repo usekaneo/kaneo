@@ -4034,7 +4034,15 @@
 			"priorityPlaceholder": "Встановити пріоритет…",
 			"assigneePlaceholder": "Призначити…",
 			"labelPlaceholder": "Додати мітку…",
-			"columnPlaceholder": "Перемістити в колонку…"
+			"columnPlaceholder": "Перемістити в колонку…",
+			"removeLabel": "Видалити мітку",
+			"removeLabelError": "Не вдалося видалити мітку",
+			"removeLabelSuccess": "Мітку видалено з обраних завдань",
+			"moveToProject": "Перемістити до проєкту",
+			"moveToProjectError": "Не вдалося перемістити завдань: {{count}}",
+			"moveToProjectPending": "Переміщення завдань...",
+			"moveToProjectStatus": "Статус для завдань, яким немає відповідника в цьому проєкті",
+			"moveToProjectSuccess": "Переміщено завдань до проєкту: {{count}}"
 		},
 		"editor": {
 			"table": {

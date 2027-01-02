@@ -3908,7 +3908,15 @@
 			"priorityPlaceholder": "Öncelik belirle…",
 			"assigneePlaceholder": "Ata…",
 			"labelPlaceholder": "Etiket ekle…",
-			"columnPlaceholder": "Sütuna taşı…"
+			"columnPlaceholder": "Sütuna taşı…",
+			"removeLabel": "Etiketi Kaldır",
+			"removeLabelError": "Etiket kaldırılamadı",
+			"removeLabelSuccess": "Etiket seçili taleplerden kaldırıldı",
+			"moveToProject": "Projeye Taşı",
+			"moveToProjectError": "{{count}} talep taşınamadı",
+			"moveToProjectPending": "Talepler taşınıyor...",
+			"moveToProjectStatus": "O projede karşılığı olmayan talepler için durum",
+			"moveToProjectSuccess": "{{count}} talep projeye taşındı"
 		},
 		"editor": {
 			"table": {

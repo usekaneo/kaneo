@@ -3922,7 +3922,15 @@
 			"priorityPlaceholder": "Angiv prioritet…",
 			"assigneePlaceholder": "Tildel til…",
 			"labelPlaceholder": "Tilføj etiket…",
-			"columnPlaceholder": "Flyt til kolonne…"
+			"columnPlaceholder": "Flyt til kolonne…",
+			"removeLabel": "Fjern etiket",
+			"removeLabelError": "Etiketten kunne ikke fjernes",
+			"removeLabelSuccess": "Etiketten er fjernet fra de valgte opgaver",
+			"moveToProject": "Flyt til projekt",
+			"moveToProjectError": "{{count}} opgaver kunne ikke flyttes",
+			"moveToProjectPending": "Flytter opgaver...",
+			"moveToProjectStatus": "Status for opgaver uden en tilsvarende status i projektet",
+			"moveToProjectSuccess": "{{count}} opgaver flyttet til projektet"
 		},
 		"editor": {
 			"table": {

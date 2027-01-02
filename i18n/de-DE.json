@@ -3908,7 +3908,15 @@
 			"priorityPlaceholder": "Priorität festlegen…",
 			"assigneePlaceholder": "Zuweisen an…",
 			"labelPlaceholder": "Label hinzufügen…",
-			"columnPlaceholder": "In Spalte verschieben…"
+			"columnPlaceholder": "In Spalte verschieben…",
+			"removeLabel": "Label entfernen",
+			"removeLabelError": "Label konnte nicht entfernt werden",
+			"removeLabelSuccess": "Label von den ausgewählten Aufgaben entfernt",
+			"moveToProject": "In Projekt verschieben",
+			"moveToProjectError": "{{count}} Aufgaben konnten nicht verschoben werden",
+			"moveToProjectPending": "Aufgaben werden verschoben...",
+			"moveToProjectStatus": "Status für Aufgaben ohne passenden Status im Zielprojekt",
+			"moveToProjectSuccess": "{{count}} Aufgaben ins Projekt verschoben"
 		},
 		"editor": {
 			"table": {

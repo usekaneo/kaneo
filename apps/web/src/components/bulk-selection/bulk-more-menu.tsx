@@ -1,4 +1,11 @@
-import { Archive, MoreHorizontal, Search, Trash2 } from "lucide-react";
+import {
+  Archive,
+  FolderInput,
+  MoreHorizontal,
+  Search,
+  Tag,
+  Trash2,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   Menu,
@@ -11,12 +18,16 @@ import { barButtonClass } from "./bar-button-class";
 
 type BulkMoreMenuProps = {
   onSearch: () => void;
+  onMoveToProject?: () => void;
+  onRemoveLabel?: () => void;
   onArchive?: () => void;
   onDelete?: () => void;
 };
 
 export function BulkMoreMenu({
   onSearch,
+  onMoveToProject,
+  onRemoveLabel,
   onArchive,
   onDelete,
 }: BulkMoreMenuProps) {
@@ -40,6 +51,19 @@ export function BulkMoreMenu({
           <Search />
           {t("tasks:bulk.searchActions")}
         </MenuItem>
+        {(onMoveToProject || onRemoveLabel) && <MenuSeparator />}
+        {onMoveToProject && (
+          <MenuItem onClick={onMoveToProject}>
+            <FolderInput />
+            {t("tasks:bulk.moveToProject")}
+          </MenuItem>
+        )}
+        {onRemoveLabel && (
+          <MenuItem onClick={onRemoveLabel}>
+            <Tag />
+            {t("tasks:bulk.removeLabel")}
+          </MenuItem>
+        )}
         {onArchive && (
           <>
             <MenuSeparator />

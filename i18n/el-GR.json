@@ -3908,7 +3908,15 @@
 			"priorityPlaceholder": "Ορισμός προτεραιότητας…",
 			"assigneePlaceholder": "Ανάθεση σε…",
 			"labelPlaceholder": "Προσθήκη ετικέτας…",
-			"columnPlaceholder": "Μετακίνηση σε στήλη…"
+			"columnPlaceholder": "Μετακίνηση σε στήλη…",
+			"removeLabel": "Αφαίρεση ετικέτας",
+			"removeLabelError": "Αποτυχία αφαίρεσης ετικέτας",
+			"removeLabelSuccess": "Η ετικέτα αφαιρέθηκε από τις επιλεγμένες εργασίες",
+			"moveToProject": "Μετακίνηση σε έργο",
+			"moveToProjectError": "Δεν ήταν δυνατή η μετακίνηση {{count}} εργασιών",
+			"moveToProjectPending": "Μετακίνηση εργασιών...",
+			"moveToProjectStatus": "Κατάσταση για εργασίες χωρίς αντίστοιχη κατάσταση σε αυτό το έργο",
+			"moveToProjectSuccess": "{{count}} εργασίες μετακινήθηκαν στο έργο"
 		},
 		"editor": {
 			"table": {

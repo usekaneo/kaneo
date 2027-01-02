@@ -4086,7 +4086,15 @@
 			"priorityPlaceholder": "Задать приоритет…",
 			"assigneePlaceholder": "Назначить…",
 			"labelPlaceholder": "Добавить метку…",
-			"columnPlaceholder": "Переместить в колонку…"
+			"columnPlaceholder": "Переместить в колонку…",
+			"removeLabel": "Удалить метку",
+			"removeLabelError": "Не удалось удалить метку",
+			"removeLabelSuccess": "Метка удалена из выбранных задач",
+			"moveToProject": "Переместить в проект",
+			"moveToProjectError": "Не удалось переместить задач: {{count}}",
+			"moveToProjectPending": "Перемещение задач...",
+			"moveToProjectStatus": "Статус для задач, которым нет соответствия в этом проекте",
+			"moveToProjectSuccess": "Перемещено задач в проект: {{count}}"
 		},
 		"editor": {
 			"table": {

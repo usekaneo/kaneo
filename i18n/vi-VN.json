@@ -3907,7 +3907,15 @@
 			"priorityPlaceholder": "Đặt mức ưu tiên…",
 			"assigneePlaceholder": "Giao cho…",
 			"labelPlaceholder": "Thêm nhãn…",
-			"columnPlaceholder": "Chuyển sang cột…"
+			"columnPlaceholder": "Chuyển sang cột…",
+			"removeLabel": "Gỡ nhãn",
+			"removeLabelError": "Không thể gỡ nhãn",
+			"removeLabelSuccess": "Đã gỡ nhãn khỏi các công việc đã chọn",
+			"moveToProject": "Chuyển sang dự án",
+			"moveToProjectError": "Không thể chuyển {{count}} công việc",
+			"moveToProjectPending": "Đang chuyển công việc...",
+			"moveToProjectStatus": "Trạng thái cho công việc không có trạng thái tương ứng trong dự án đó",
+			"moveToProjectSuccess": "Đã chuyển {{count}} công việc sang dự án"
 		},
 		"editor": {
 			"table": {

@@ -3919,7 +3919,15 @@
 			"priorityPlaceholder": "Prioriteti təyin et…",
 			"assigneePlaceholder": "Təyin et…",
 			"labelPlaceholder": "Etiket əlavə et…",
-			"columnPlaceholder": "Sütuna köçür…"
+			"columnPlaceholder": "Sütuna köçür…",
+			"removeLabel": "Etiketi sil",
+			"removeLabelError": "Etiketi silmək alınmadı",
+			"removeLabelSuccess": "Etiket seçilmiş tapşırıqlardan silindi",
+			"moveToProject": "Layihəyə köçür",
+			"moveToProjectError": "{{count}} tapşırığı köçürmək alınmadı",
+			"moveToProjectPending": "Tapşırıqlar köçürülür...",
+			"moveToProjectStatus": "Həmin layihədə uyğun vəziyyəti olmayan tapşırıqlar üçün vəziyyət",
+			"moveToProjectSuccess": "{{count}} tapşırıq layihəyə köçürüldü"
 		},
 		"editor": {
 			"table": {

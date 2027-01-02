@@ -29,6 +29,7 @@ import type { OptionMenuItem } from "@/components/common/option-menu/option-menu
 import { BulkOptionPopover } from "./bulk-option-popover";
 import { toolbarPresenceClass } from "./toolbar-presence-class";
 import { useBulkActions } from "./use-bulk-actions";
+import { useBulkMove } from "./use-bulk-move";
 import { useBulkOptions } from "./use-bulk-options";
 import { useBulkSelectionKeys } from "./use-bulk-selection-keys";
 import { useToolbarPresence } from "./use-toolbar-presence";
@@ -64,9 +65,15 @@ export function BulkBar({
 }: BulkBarProps) {
   const { t } = useTranslation();
   const actions = useBulkActions(selectionTokens, removeFromSelection);
+  const move = useBulkMove(selectionTokens, removeFromSelection);
   const options = useBulkOptions(actions);
   const { mounted, hidden, displayCount } = useToolbarPresence(actions.count);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [commandGroup, setCommandGroup] = useState<string | null>(null);
+  const openCommand = (group: string | null) => {
+    setCommandGroup(group);
+    setCommandOpen(true);
+  };
   useBulkSelectionKeys({
     hasSelection: actions.count > 0,
     selectAll,
@@ -151,6 +158,24 @@ export function BulkBar({
           ),
         }
       : null,
+    can.labels
+      ? {
+          value: "remove-label",
+          label: t("tasks:bulk.removeLabel"),
+          items: toCommandItems(
+            "remove-label",
+            options.removableLabelOptions,
+            actions.removeLabel,
+          ),
+        }
+      : null,
+    can.edit
+      ? {
+          value: "move",
+          label: t("tasks:bulk.moveToProject"),
+          items: toCommandItems("move", move.projectOptions, move.pickProject),
+        }
+      : null,
     can.edit || can.delete
       ? {
           value: "actions",
@@ -180,6 +205,9 @@ export function BulkBar({
         }
       : null,
   ].filter((group): group is BulkCommandGroup => Boolean(group?.items.length));
+
+  const hasGroup = (value: string) =>
+    groups.some((group) => group.value === value);
 
   const moveLabel =
     variant === "board"
@@ -279,7 +307,15 @@ export function BulkBar({
             ))}
           {groups.length > 0 && (
             <BulkMoreMenu
-              onSearch={() => setCommandOpen(true)}
+              onSearch={() => openCommand(null)}
+              onMoveToProject={
+                hasGroup("move") ? () => openCommand("move") : undefined
+              }
+              onRemoveLabel={
+                hasGroup("remove-label")
+                  ? () => openCommand("remove-label")
+                  : undefined
+              }
               onArchive={can.edit ? () => void actions.archive() : undefined}
               onDelete={can.delete ? actions.deleteConfirm.request : undefined}
             />
@@ -290,7 +326,27 @@ export function BulkBar({
       <BulkActionCommand
         open={commandOpen}
         onOpenChange={setCommandOpen}
-        groups={groups}
+        groups={
+          commandGroup
+            ? groups.filter((group) => group.value === commandGroup)
+            : groups
+        }
+      />
+
+      <BulkActionCommand
+        open={move.status.open}
+        onOpenChange={move.status.onOpenChange}
+        groups={[
+          {
+            value: "move-status",
+            label: t("tasks:bulk.moveToProjectStatus"),
+            items: toCommandItems(
+              "move-status",
+              move.status.options,
+              move.status.pick,
+            ),
+          },
+        ]}
       />
 
       <BulkDeleteConfirm
