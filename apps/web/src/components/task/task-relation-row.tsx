@@ -25,7 +25,6 @@ type TaskRelationRowProps = {
   kind: RelationKind;
   projectId: string;
   workspaceId: string;
-  assignee?: { name?: string | null; image?: string | null } | null;
   canEdit: boolean;
   onRemove: () => void;
 };
@@ -35,7 +34,6 @@ export function TaskRelationRow({
   kind,
   projectId,
   workspaceId,
-  assignee,
   canEdit,
   onRemove,
 }: TaskRelationRowProps) {
@@ -62,7 +60,7 @@ export function TaskRelationRow({
     userId: linkedTask.userId,
     assigneeId: linkedTask.userId,
     assigneeName: linkedTask.assigneeName,
-    assigneeImage: "",
+    assignees: linkedTask.assignees,
     projectId: linkedTask.projectId,
   };
 
@@ -109,10 +107,9 @@ export function TaskRelationRow({
           tag={<RelationTag kind={kind} />}
           assignee={
             <ReferenceAssigneeButton
+              task={task}
               tasks={[task]}
               workspaceId={workspaceId}
-              name={assignee?.name ?? linkedTask.assigneeName}
-              image={assignee?.image}
             />
           }
         />

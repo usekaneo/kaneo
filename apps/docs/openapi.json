@@ -298,6 +298,13 @@
               "null"
             ]
           },
+          "assignees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskAssignee"
+            },
+            "description": "Everyone assigned to the task, in the order they were assigned. The first one is also in the singular assignee fields."
+          },
           "projectId": {
             "type": "string"
           },
@@ -374,6 +381,7 @@
           "assigneeName",
           "assigneeId",
           "assigneeImage",
+          "assignees",
           "projectId",
           "subtaskCounts",
           "labels",
@@ -420,6 +428,28 @@
           "timeZone"
         ],
         "description": "When a task with this rule moves into a final column, the next task is created with its dates moved forward by one interval from the completed task's due date."
+      },
+      "TaskAssignee": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "image": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "image"
+        ]
       },
       "TaskLabel": {
         "type": "object",
@@ -1624,7 +1654,14 @@
               "string",
               "null"
             ],
-            "description": "The assignee, if any."
+            "description": "The first assignee, if any."
+          },
+          "assignees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskAssignee"
+            },
+            "description": "Everyone assigned to the task, in the order they were assigned. The first one is also in the singular assignee fields."
           },
           "title": {
             "type": "string"
@@ -1835,6 +1872,7 @@
               }
             },
             "required": [
+              "assignees",
               "columnId",
               "assigneeName",
               "assigneeId"
@@ -1948,6 +1986,12 @@
               "null"
             ]
           },
+          "assigneeIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "labels": {
             "type": "array",
             "items": {
@@ -1964,6 +2008,7 @@
           "dueDate",
           "startDate",
           "userId",
+          "assigneeIds",
           "labels"
         ]
       },
@@ -4790,6 +4835,13 @@
               "string",
               "null"
             ]
+          },
+          "assignees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskAssignee"
+            },
+            "description": "Everyone assigned to the task, in the order they were assigned. The first one is also in the singular assignee fields."
           }
         },
         "required": [
@@ -4801,7 +4853,8 @@
           "number",
           "projectId",
           "userId",
-          "assigneeName"
+          "assigneeName",
+          "assignees"
         ]
       },
       "CreatedExternalLink": {
@@ -13938,6 +13991,8 @@
                       "updateStatus",
                       "updatePriority",
                       "updateAssignee",
+                      "addAssignee",
+                      "removeAssignee",
                       "delete",
                       "addLabel",
                       "removeLabel",
@@ -13949,7 +14004,7 @@
                       "string",
                       "null"
                     ],
-                    "description": "The new value for the chosen operation. Unused by `delete`; null clears an assignee or due date."
+                    "description": "The new value for the chosen operation. Unused by `delete`; null clears the assignees or due date. addAssignee and removeAssignee take one user ID and leave the other assignees in place. updateAssignee replaces all of them, unless the value is already the first assignee."
                   },
                   "expectedColumn": {
                     "type": "object",
@@ -14683,7 +14738,16 @@
                   },
                   "userId": {
                     "type": "string",
-                    "description": "Assignee, if any."
+                    "description": "A single assignee. Ignored when assigneeIds is set."
+                  },
+                  "assigneeIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "maxItems": 50,
+                    "description": "Everyone to assign, in order."
                   },
                   "recurrence": {
                     "allOf": [
@@ -15037,7 +15101,7 @@
           "Tasks"
         ],
         "summary": "Get task",
-        "description": "Get a single task by ID, with its assignee name. The board view omits descriptions above 64 KiB and includes task and same-project parent subtask progress.",
+        "description": "Get a single task by ID, with its assignees. The board view omits descriptions above 64 KiB and includes task and same-project parent subtask progress.",
         "parameters": [
           {
             "schema": {
@@ -15173,7 +15237,8 @@
                     "maximum": 2147483646
                   },
                   "userId": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "The first assignee. Repeating it keeps the other assignees. Another value replaces all of them, and omitting it clears them."
                   }
                 },
                 "required": [
@@ -15259,7 +15324,7 @@
           "Tasks"
         ],
         "summary": "Update selected task fields",
-        "description": "Apply all supplied fields together. Omitted fields retain their values. Send null to clear an assignee, description, or date. When only dates change, the response omits descriptions larger than 64 KiB and sets descriptionDeferred to true. Use the task detail or description pages for the full text.",
+        "description": "Apply all supplied fields together. Omitted fields retain their values. Send null to clear a description or date, and an empty assigneeIds list to unassign everyone. When only dates change, the response omits descriptions larger than 64 KiB and sets descriptionDeferred to true. Use the task detail or description pages for the full text.",
         "parameters": [
           {
             "schema": {
@@ -15320,7 +15385,17 @@
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "description": "A single assignee, or null for none. Repeating the first assignee keeps the others; another value replaces all of them. Ignored when assigneeIds is set."
+                  },
+                  "assigneeIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "maxItems": 50,
+                    "description": "Everyone who should be assigned, in order."
                   }
                 }
               }
@@ -15707,7 +15782,16 @@
                             "string",
                             "null"
                           ],
-                          "description": "Assignable user's ID or email address. Emails match case-insensitively. Null, empty, or omitted leaves the task unassigned."
+                          "description": "Assignable user's ID or email address. Emails match case-insensitively. Null, empty, or omitted leaves the task unassigned. Ignored when assigneeIds is set."
+                        },
+                        "assigneeIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "maxItems": 50,
+                          "description": "IDs or email addresses of everyone to assign, in order."
                         }
                       },
                       "required": [
@@ -15991,7 +16075,7 @@
           "Tasks"
         ],
         "summary": "Update task assignee",
-        "description": "Assign a task to a workspace member, or send null to unassign it.",
+        "description": "Assign a task to one workspace member, or send null to unassign everyone. Use the add and remove routes to change one of several assignees.",
         "parameters": [
           {
             "schema": {
@@ -16014,7 +16098,7 @@
                       "string",
                       "null"
                     ],
-                    "description": "Null unassigns."
+                    "description": "Null unassigns everyone. Repeating the first assignee keeps the others; another value replaces all of them."
                   }
                 },
                 "required": [
@@ -16067,6 +16151,160 @@
           },
           "404": {
             "description": "Task not found, or assignee is not a member of the workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/task/{id}/assignees/{userId}": {
+      "put": {
+        "operationId": "addTaskAssignee",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Add a task assignee",
+        "description": "Assign one more workspace member to a task and keep the others. Adding someone who is already assigned changes nothing.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The updated task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The task already has the maximum of 50 assignees",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing task:assign permission, or the person cannot be assigned to this task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeTaskAssignee",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Remove a task assignee",
+        "description": "Unassign one person from a task and keep the others. Removing someone who is not assigned changes nothing.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The updated task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing task:assign permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found",
             "content": {
               "application/json": {
                 "schema": {

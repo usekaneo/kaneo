@@ -1,5 +1,6 @@
 import type db from "../../database";
 import { activityTable, taskTable } from "../../database/schema";
+import { insertCoAssignees } from "../../task/assignees/write-task-assignees";
 import { chunk } from "./chunk";
 import type { PlannedImportTask } from "./plan-import-tasks";
 
@@ -27,8 +28,12 @@ export async function writeImportTasks(
         dueDate: task.dueDate,
         dueDateTimeZone: task.dueDateTimeZone,
         createdAt: task.createdAt,
-        userId: task.userId,
+        userId: task.assigneeIds[0] ?? null,
       })),
+    );
+    await insertCoAssignees(
+      tx,
+      new Map(batch.map((task) => [task.id, task.assigneeIds])),
     );
 
     await tx.insert(activityTable).values(

@@ -3274,6 +3274,7 @@
 	"activity": {
 		"assignedToSelf": "ανέθεσε την εργασία στον εαυτό του/της",
 		"unassigned": "αφαίρεσε την ανάθεση από την εργασία",
+		"unassignedPerson": "αφαίρεσε την ανάθεση από: {{name}}",
 		"assignedTo": "ανέθεσε την εργασία στον/στην {{name}}",
 		"changedStatus": "άλλαξε την κατάσταση από {{from}} σε {{to}}",
 		"changedPriority": "άλλαξε την προτεραιότητα από {{from}} σε {{to}}",

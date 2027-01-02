@@ -12,6 +12,7 @@ export type ImportCandidate = {
   readonly dueDate?: string | null | undefined;
   readonly dueDateTimeZone?: string | null | undefined;
   readonly userId?: string | null | undefined;
+  readonly assigneeIds?: ReadonlyArray<string> | undefined;
   readonly labels: number;
 };
 
@@ -57,6 +58,22 @@ function nullableText(
   return text(fields, key, where);
 }
 
+function textList(
+  fields: Fields,
+  key: string,
+  where: string,
+): Result.Result<ReadonlyArray<string> | undefined, InvalidArgument> {
+  const value = fields[key];
+  if (value === undefined || value === null) return Result.succeed(undefined);
+  if (!Array.isArray(value)) {
+    return Result.fail(invalid(`${where} has a ${key} that is not a list.`));
+  }
+  const items = value.filter((item) => typeof item === "string");
+  return items.length === value.length
+    ? Result.succeed(items)
+    : Result.fail(invalid(`${where} has a ${key} that is not a list of text.`));
+}
+
 function date(
   fields: Fields,
   key: string,
@@ -97,6 +114,7 @@ function parseTask(
     dueDate: date(item, "dueDate", named),
     dueDateTimeZone: nullableText(item, "dueDateTimeZone", named),
     userId: nullableText(item, "userId", named),
+    assigneeIds: textList(item, "assigneeIds", named),
   }).pipe(
     Result.map((fields) => ({
       title,

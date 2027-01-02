@@ -197,9 +197,10 @@ describe("TaskShortcuts", () => {
     press({ key: "i", code: "KeyI" });
     await act(async () => {});
 
-    expect(mocks.updateAssignee).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "task-1", userId: "user-1" }),
-    );
+    expect(mocks.updateAssignee).toHaveBeenCalledWith({
+      task: expect.objectContaining({ id: "task-1" }),
+      change: { add: "user-1" },
+    });
     expect(mocks.message).toHaveBeenCalledWith("tasks:shortcuts.assignedToMe", {
       icon: expect.anything(),
     });

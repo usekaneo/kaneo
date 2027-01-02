@@ -3,6 +3,7 @@ import useGetCustomFieldsByProject from "@/hooks/queries/custom-field/use-get-cu
 import useGetLabelsByWorkspace from "@/hooks/queries/label/use-get-labels-by-workspace";
 import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
 import type { KnownReferences } from "@/lib/saved-views/known-references";
+import { getTaskAssigneeIds } from "@/lib/task-assignees";
 import { UNASSIGNED_ASSIGNEE_FILTER } from "@/lib/task-filters/unassigned-assignee-filter";
 import type { ProjectWithTasks } from "@/types/project";
 
@@ -30,7 +31,7 @@ export function useKnownReferences(
           ...users.members.map((member) => member.userId),
           // Former members can still be assigned to tasks.
           ...project.columns.flatMap(({ tasks }) =>
-            tasks.flatMap((task) => task.userId ?? []),
+            tasks.flatMap(getTaskAssigneeIds),
           ),
         ]),
       labels,

@@ -3274,6 +3274,7 @@
 	"activity": {
 		"assignedToSelf": "将任务指派给了自己",
 		"unassigned": "取消了任务指派",
+		"unassignedPerson": "取消了对 {{name}} 的分配",
 		"assignedTo": "将任务指派给 {{name}}",
 		"changedStatus": "将状态从 {{from}} 改为 {{to}}",
 		"changedPriority": "将优先级从 {{from}} 改为 {{to}}",

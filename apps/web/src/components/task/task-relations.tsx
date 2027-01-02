@@ -6,8 +6,6 @@ import { CommandFooter } from "@/components/ui/command";
 import useCreateTaskRelation from "@/hooks/mutations/task-relation/use-create-task-relation";
 import useDeleteTaskRelation from "@/hooks/mutations/task-relation/use-delete-task-relation";
 import useGetTaskRelations from "@/hooks/queries/task-relation/use-get-task-relations";
-import useWorkspaceById from "@/hooks/queries/workspace/use-workspace-by-id";
-import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { toast } from "@/lib/toast";
 import type { RelationKind } from "./sections/relation-tag";
@@ -56,10 +54,6 @@ export default function TaskRelations({
     isPending: relationsPending,
     isError: relationsFailed,
   } = useGetTaskRelations(taskId);
-  const workspace = useWorkspaceById(workspaceId);
-  const { data: workspaceUsers } = useGetActiveWorkspaceUsers(
-    workspace?.id ?? "",
-  );
   const createRelation = useCreateTaskRelation();
   const deleteRelation = useDeleteTaskRelation(taskId);
   const { canUpdateTasks } = useWorkspacePermission();
@@ -115,11 +109,6 @@ export default function TaskRelations({
     deleteRelation.mutate(relationId);
   };
 
-  const getAssignee = (userId: string | null) => {
-    if (!userId || !workspaceUsers?.members) return null;
-    return workspaceUsers.members.find((member) => member.userId === userId);
-  };
-
   const excludedIds = unpickableTaskIds(
     selectedRelationType,
     taskId,
@@ -157,7 +146,6 @@ export default function TaskRelations({
               kind={item.kind}
               projectId={projectId}
               workspaceId={workspaceId}
-              assignee={getAssignee(item.task.userId)?.user}
               canEdit={canEdit}
               onRemove={() => handleRemoveRelation(item.id)}
             />

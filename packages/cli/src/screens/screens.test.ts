@@ -47,6 +47,7 @@ function task(
     statusName: status,
     priority,
     assignee: options.assignee ? { id: "u1", name: options.assignee } : null,
+    assignees: options.assignee ? [{ id: "u1", name: options.assignee }] : [],
     dueDate: options.due === undefined ? null : day(options.due),
     startDate: null,
     createdAt: day(-10),

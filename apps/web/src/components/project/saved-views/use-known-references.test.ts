@@ -50,3 +50,25 @@ it("does not stay blocked when a list fails to load", () => {
   queries.labels = { data: undefined, isPending: false };
   expect(isReady(project)).toBe(true);
 });
+
+it("keeps former members who are still on a task, in any position", () => {
+  const person = (id: string) => ({ id, name: id, image: null });
+  const board = {
+    columns: [
+      {
+        id: "to-do",
+        tasks: [
+          { userId: "first", assignees: [person("first"), person("second")] },
+        ],
+      },
+    ],
+  } as unknown as ProjectWithTasks;
+  const { known } = renderHook(() =>
+    useKnownReferences("project", "workspace", board),
+  ).result.current;
+  expect([...(known.assignees ?? [])]).toEqual([
+    "unassigned",
+    "first",
+    "second",
+  ]);
+});

@@ -22,7 +22,7 @@ import {
 } from "react-native";
 import { LinearGradientFallback } from "@/features/board/fade";
 
-import { Avatar, AvatarStack, EmptyAvatar } from "@/components/avatar";
+import { AvatarStack, EmptyAvatar } from "@/components/avatar";
 import { StatusIcon } from "@/components/icons";
 import { projectOption } from "@/components/picker-options";
 import { ListGroupHeader } from "@/components/rows";
@@ -37,6 +37,8 @@ import {
 } from "@/components/screen";
 import { OptionSheet } from "@/components/sheet";
 import { Txt } from "@/components/text";
+import { changeTaskAssignee } from "@/lib/change-task-assignee";
+import { taskAssignees } from "@/lib/task-assignees";
 import { IconButton, Touch } from "@/components/ui";
 import {
   emptyFilters,
@@ -488,6 +490,7 @@ export default function BoardScreen() {
                 }
               />
               {lane.tasks.map((t) => {
+                const assignees = taskAssignees(t);
                 const dueDate = displayDueDate(t);
                 const reference = today(t.dueDateTimeZone);
                 const overdue = !lane.isFinal && isOverdue(dueDate, reference);
@@ -521,12 +524,8 @@ export default function BoardScreen() {
                         {formatDueShort(dueDate, reference)}
                       </Txt>
                     ) : null}
-                    {t.assigneeName ? (
-                      <Avatar
-                        name={t.assigneeName}
-                        image={t.assigneeImage}
-                        size={22}
-                      />
+                    {assignees.length ? (
+                      <AvatarStack people={assignees} size={26} />
                     ) : (
                       <EmptyAvatar />
                     )}
@@ -699,7 +698,7 @@ export default function BoardScreen() {
           );
         }}
         onAssign={(userId) => {
-          if (quick) void run(() => api.updateAssignee(quick.task.id, userId));
+          if (quick) void run(() => changeTaskAssignee(quick.task, userId));
         }}
         onPriority={(priority) => {
           if (quick)

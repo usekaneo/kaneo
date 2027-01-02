@@ -108,6 +108,7 @@ export class KaneoClient {
       priority: string;
       dueDate?: string;
       userId?: string;
+      assigneeIds?: string[];
     },
   ): Promise<KaneoTask> {
     return this.request<KaneoTask>(

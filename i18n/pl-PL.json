@@ -1308,6 +1308,7 @@
 		"moved": "przeniósł(ęła) zadanie z \"{{from}}\" do \"{{to}}\"",
 		"setDueDate": "ustawił(a) termin na {{date}}",
 		"unassigned": "usunął(ęła) przypisanie zadania",
+		"unassignedPerson": "usunął(-ęła) przypisanie: {{name}}",
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
 	"settings": {

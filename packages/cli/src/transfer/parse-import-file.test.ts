@@ -17,7 +17,12 @@ describe("parseImportDocument", () => {
       userId: null,
     };
     const tasks = [
-      { ...base, dueDateTimeZone: "Pacific/Kiritimati" },
+      {
+        ...base,
+        userId: "u1",
+        assigneeIds: ["u1", "u2"],
+        dueDateTimeZone: "Pacific/Kiritimati",
+      },
       { ...base, dueDateTimeZone: null },
       base,
     ];

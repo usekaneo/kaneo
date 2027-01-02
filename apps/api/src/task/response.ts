@@ -1,4 +1,5 @@
 import { nullableResponseTimestamp, responseTimestamp, z } from "../openapi";
+import { taskAssigneesSchema } from "./assignees/schema";
 import { taskRecurrenceSchema } from "./recurrence/schema";
 
 const priorityDescription = "One of: no-priority, low, medium, high, urgent.";
@@ -21,7 +22,8 @@ export const taskSchema = z
     userId: z
       .string()
       .nullable()
-      .openapi({ description: "The assignee, if any." }),
+      .openapi({ description: "The first assignee, if any." }),
+    assignees: taskAssigneesSchema.optional(),
     title: z.string(),
     description: z.string().nullable(),
     descriptionDeferred: z.boolean().optional().openapi({
@@ -81,6 +83,7 @@ export const taskWithAssigneeSchema = taskSchema
     updatedAt: responseTimestamp.optional(),
     assigneeName: z.string().nullable(),
     assigneeId: z.string().nullable(),
+    assignees: taskAssigneesSchema,
   })
   .openapi("TaskWithAssignee");
 
@@ -142,6 +145,7 @@ export const boardTaskSchema = z
     assigneeName: z.string().nullable(),
     assigneeId: z.string().nullable(),
     assigneeImage: z.string().nullable(),
+    assignees: taskAssigneesSchema,
     projectId: z.string(),
     isSubtask: z.boolean().optional(),
     subtaskCounts: z
@@ -271,6 +275,7 @@ export const taskExportSchema = z
           dueDateTimeZone: dueDateTimeZoneSchema,
           startDate: z.string().nullable().openapi({ format: "date-time" }),
           userId: z.string().nullable(),
+          assigneeIds: z.array(z.string()),
           labels: z
             .array(
               z

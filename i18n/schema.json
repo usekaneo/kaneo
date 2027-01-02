@@ -13431,6 +13431,9 @@
 				"unassigned": {
 					"type": "string"
 				},
+				"unassignedPerson": {
+					"type": "string"
+				},
 				"assignedTo": {
 					"type": "string"
 				},
@@ -13894,6 +13897,7 @@
 			"required": [
 				"assignedToSelf",
 				"unassigned",
+				"unassignedPerson",
 				"assignedTo",
 				"changedStatus",
 				"changedPriority",

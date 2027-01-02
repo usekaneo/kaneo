@@ -3274,6 +3274,7 @@
 	"activity": {
 		"assignedToSelf": "कार्य खुद को सौंपा",
 		"unassigned": "कार्य असाइन हटाया",
+		"unassignedPerson": "ने {{name}} का असाइनमेंट हटाया",
 		"assignedTo": "कार्य {{name}} को सौंपा",
 		"changedStatus": "स्थिति {{from}} से {{to}} में बदली",
 		"changedPriority": "प्राथमिकता {{from}} से {{to}} में बदली",

@@ -10,6 +10,19 @@ const task = {
 };
 
 describe("matchesWorkspaceBoardQuery", () => {
+  it("matches any of several assignees", () => {
+    const shared = {
+      ...task,
+      assignees: ["u1", "u2"].map((id) => ({ id, name: id, image: null })),
+    };
+    expect(matchesWorkspaceBoardQuery(shared, { assigneeIds: "u2,u9" })).toBe(
+      true,
+    );
+    expect(matchesWorkspaceBoardQuery(shared, { assigneeIds: "u9" })).toBe(
+      false,
+    );
+  });
+
   it("checks every comma-separated filter", () => {
     const unassigned = { ...task, userId: null };
     const query = {

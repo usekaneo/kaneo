@@ -22,6 +22,11 @@ import {
   taskRelationTable,
   userTable,
 } from "../../database/schema";
+import { loadTaskAssignees } from "../assignees/load-task-assignees";
+import {
+  assignedToAny,
+  taskAssigneeRows,
+} from "../assignees/task-assignee-rows";
 import { boundedTaskRead, type TaskReadDatabase } from "../bounded-read";
 import {
   boardDescription,
@@ -121,7 +126,7 @@ async function getTasksPage(
   }
 
   if (options.assigneeId) {
-    conditions.push(eq(taskTable.userId, options.assigneeId));
+    conditions.push(assignedToAny([options.assigneeId]));
   }
 
   conditions.push(
@@ -147,7 +152,7 @@ async function getTasksPage(
     asc(taskTable.id),
   ];
 
-  const taskCountQuery = db
+  const [taskCount] = await db
     .select({
       count: sql<number>`count(*)`,
       revision: boardRevision(options.publicOnly, [
@@ -156,17 +161,10 @@ async function getTasksPage(
         taskTable.status,
         // Row versions detect content edits without hashing large descriptions.
         sql`${taskTable}.xmin::text`,
-        userTable.name,
-        userTable.image,
       ]),
     })
     .from(taskTable)
-    .$dynamic();
-  const [taskCount] = await (
-    options.publicOnly
-      ? taskCountQuery.leftJoin(userTable, eq(taskTable.userId, userTable.id))
-      : taskCountQuery
-  ).where(whereClause);
+    .where(whereClause);
 
   const total = Number(taskCount?.count ?? 0);
 
@@ -247,6 +245,7 @@ async function getTasksPage(
 
   const taskIds = paginatedTasks.map((task) => task.id);
 
+  const assignees = await loadTaskAssignees(db, taskIds);
   const subtaskCounts = await getSubtaskCounts(
     db,
     taskIds,
@@ -432,6 +431,18 @@ async function getTasksPage(
       .from(externalLinkTable)
       .innerJoin(taskTable, eq(externalLinkTable.taskId, taskTable.id))
       .where(whereClause);
+    const [people] = await db
+      .select({
+        revision: boardRevision(true, [
+          taskAssigneeRows.taskId,
+          userTable.name,
+          userTable.image,
+        ]),
+      })
+      .from(taskAssigneeRows)
+      .innerJoin(taskTable, eq(taskAssigneeRows.taskId, taskTable.id))
+      .innerJoin(userTable, eq(taskAssigneeRows.userId, userTable.id))
+      .where(whereClause);
     const parent = alias(taskTable, "board_parent");
     const [children] = await db
       .select({
@@ -453,7 +464,7 @@ async function getTasksPage(
           eq(projectTable.isPublic, true),
         ),
       );
-    publicRelatedRevision = `${labels?.revision}:${links?.revision}:${children?.revision}`;
+    publicRelatedRevision = `${labels?.revision}:${links?.revision}:${people?.revision}:${children?.revision}`;
   }
 
   const enrichTask = ({
@@ -462,6 +473,7 @@ async function getTasksPage(
   }: Omit<(typeof paginatedTasks)[number], "boardColumnId">) => ({
     ...task,
     ...(options.publicOnly ? {} : { updatedAt }),
+    assignees: assignees.get(task.id) ?? [],
     subtaskCounts: subtaskCounts.get(task.id) ?? { completed: 0, total: 0 },
     ...(!options.publicOnly && userId
       ? { subtaskParents: subtaskParents.get(task.id) ?? [] }

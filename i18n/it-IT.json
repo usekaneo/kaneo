@@ -3328,6 +3328,7 @@
 	"activity": {
 		"assignedToSelf": "ha assegnato l'attività a sé stesso",
 		"unassigned": "ha rimosso l'assegnazione dell'attività",
+		"unassignedPerson": "ha rimosso {{name}} dagli assegnatari",
 		"assignedTo": "ha assegnato l'attività a {{name}}",
 		"changedStatus": "ha cambiato lo stato da {{from}} a {{to}}",
 		"changedPriority": "ha cambiato la priorità da {{from}} a {{to}}",

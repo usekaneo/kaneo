@@ -154,8 +154,14 @@ export function describeActivity(
     case "create":
     case "task":
       return { summary: "created the task", detail: null };
-    case "unassigned":
-      return { summary: "removed the assignee", detail: null };
+    case "unassigned": {
+      // Older rows do not say who was removed.
+      const name = stringField(eventDataOf(activity) ?? {}, "oldAssignee");
+      return {
+        summary: name ? `unassigned ${name}` : "removed the assignee",
+        detail: null,
+      };
+    }
     case "description_changed":
       return { summary: "updated the description", detail: null };
   }

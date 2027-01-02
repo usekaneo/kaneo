@@ -46,7 +46,9 @@ export function GanttTaskSummary({
         <p className="gantt:w-full gantt:truncate gantt:text-[11px] gantt:leading-tight gantt:text-muted-foreground">
           {format(task.scheduleStart, "MMM d, yyyy")} -{" "}
           {format(task.scheduleEnd, "MMM d, yyyy")}
-          {task.assigneeName ? ` • ${task.assigneeName}` : ""}
+          {task.assignees.length > 0
+            ? ` • ${task.assignees.map((assignee) => assignee.name).join(", ")}`
+            : ""}
         </p>
       </button>
       {outOfRange && (

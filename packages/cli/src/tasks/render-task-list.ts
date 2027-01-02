@@ -8,6 +8,7 @@ import {
 } from "../render/task-format.js";
 import type { Ui } from "../render/ui.js";
 import type { BoardColumnSummary } from "./load-board.js";
+import { assigneeNames } from "./task-assignees.js";
 import type { TaskJson } from "./task-json.js";
 
 export type TaskListView = {
@@ -80,7 +81,9 @@ export function renderTaskList(ui: Ui, view: TaskListView): string[] {
         optional: true,
         minWidth: 10,
         cell: (task): Cell =>
-          task.assignee?.name ? [text(task.assignee.name)] : [],
+          task.assignees.length > 0
+            ? [text(assigneeNames(task.assignees))]
+            : [],
       },
       {
         header: "Due",

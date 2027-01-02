@@ -3274,6 +3274,7 @@
 	"activity": {
 		"assignedToSelf": "hat sich die Aufgabe selbst zugewiesen",
 		"unassigned": "hat die Zuweisung der Aufgabe entfernt",
+		"unassignedPerson": "hat die Zuweisung von {{name}} entfernt",
 		"assignedTo": "hat die Aufgabe {{name}} zugewiesen",
 		"changedStatus": "hat den Status von {{from}} zu {{to}} geändert",
 		"changedPriority": "hat die Priorität von {{from}} zu {{to}} geändert",

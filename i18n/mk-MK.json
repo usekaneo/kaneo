@@ -3274,6 +3274,7 @@
 	"activity": {
 		"assignedToSelf": "ја додели задачата на себеси",
 		"unassigned": "ја одзеде задачата",
+		"unassignedPerson": "ја отстрани доделбата на {{name}}",
 		"assignedTo": "ја додели задачата на {{name}}",
 		"changedStatus": "го промени статусот од {{from}} во {{to}}",
 		"changedPriority": "го промени приоритетот од {{from}} во {{to}}",

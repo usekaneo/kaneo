@@ -2,6 +2,7 @@ import { i18n } from "@/lib/i18n";
 import type { BoardData, BoardTask } from "@/lib/api/types";
 import { displayDueDate } from "@/lib/display-due-date";
 import { isOverdue, ticketId, today } from "@/lib/format";
+import { taskAssignees } from "@/lib/task-assignees";
 import { STATUS_ARCHIVED, STATUS_PLANNED } from "@/lib/style";
 
 export const UNASSIGNED = "__unassigned__";
@@ -48,8 +49,9 @@ export function matches(
     if (!inTitle && !inNumber) return false;
   }
   if (f.assignees.length) {
-    const key = task.assigneeId ?? task.userId ?? UNASSIGNED;
-    if (!f.assignees.includes(key)) return false;
+    const ids = taskAssignees(task).map((assignee) => assignee.id);
+    if (!ids.length) ids.push(UNASSIGNED);
+    if (!ids.some((id) => f.assignees.includes(id))) return false;
   }
   if (
     f.priorities.length &&

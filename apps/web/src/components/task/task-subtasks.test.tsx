@@ -23,7 +23,6 @@ const mocks = vi.hoisted(() => ({
   deleteTask: vi.fn(),
   unlinkPending: false,
   getColumns: vi.fn(),
-  getMembers: vi.fn(() => ({ data: { members: [] } })),
   getRelations: vi.fn(),
   fetchColumns: vi.fn(),
   updateStatus: vi.fn(),
@@ -90,12 +89,6 @@ vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
 vi.mock("@/hooks/queries/workspace/use-get-workspaces", () => ({
   default: () => ({ data: [{ id: "workspace-1", slug: "design" }] }),
 }));
-vi.mock(
-  "@/hooks/queries/workspace-users/use-get-active-workspace-users",
-  () => ({
-    useGetActiveWorkspaceUsers: mocks.getMembers,
-  }),
-);
 vi.mock("@/hooks/queries/project/use-get-project", () => ({
   default: () => ({ data: undefined }),
 }));
@@ -249,7 +242,6 @@ describe("cross-project subtask progress", () => {
   it("unlinks the relation without deleting the child task", async () => {
     mocks.deleteRelation.mockResolvedValue({});
     renderCrossProjectChild(false);
-    expect(mocks.getMembers).toHaveBeenCalledWith("workspace-1");
     const button = screen.getByRole("button", {
       name: "tasks:subtasks.removeChild",
     });

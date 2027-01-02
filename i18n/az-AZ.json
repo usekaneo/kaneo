@@ -3274,6 +3274,7 @@
 	"activity": {
 		"assignedToSelf": "Tapşırığı özünə təyin etdi",
 		"unassigned": "Tapşırığın icraçısını çıxardı",
+		"unassignedPerson": "{{name}} təyinatını ləğv etdi",
 		"assignedTo": "Tapşırığı {{name}} adlı şəxsə təyin etdi",
 		"changedStatus": "Vəziyyəti {{from}} vəziyyətindən {{to}} vəziyyətinə dəyişdi",
 		"changedPriority": "Prioriteti {{from}} səviyyəsindən {{to}} səviyyəsinə dəyişdi",

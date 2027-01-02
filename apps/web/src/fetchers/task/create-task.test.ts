@@ -33,28 +33,28 @@ describe("createTask", () => {
     });
   });
 
-  it("omits a blank assignee from an unassigned task", async () => {
+  it("omits assignees from an unassigned task", async () => {
     await createTask(
       "Unassigned task",
       "",
       "project-1",
-      "",
+      [],
       "to-do",
       undefined,
       undefined,
       "no-priority",
     );
 
-    expect(mocks.post.mock.calls[0][0].json).not.toHaveProperty("userId");
+    expect(mocks.post.mock.calls[0][0].json).not.toHaveProperty("assigneeIds");
   });
 
-  it("sends the selected assignee, due day and picker time zone", async () => {
+  it("sends the selected assignees, due day and picker time zone", async () => {
     const due = new Date(2026, 11, 1);
     await createTask(
       "Due task",
       "",
       "project-1",
-      "user-1",
+      ["user-1", "user-2"],
       "to-do",
       undefined,
       due,
@@ -63,7 +63,7 @@ describe("createTask", () => {
     expect(mocks.post).toHaveBeenCalledWith({
       param: { projectId: "project-1" },
       json: expect.objectContaining({
-        userId: "user-1",
+        assigneeIds: ["user-1", "user-2"],
         dueDate: due.toISOString(),
         dueDateTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       }),

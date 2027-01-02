@@ -3328,6 +3328,7 @@
 	"activity": {
 		"assignedToSelf": "atribuiu a tarefa a si mesmo",
 		"unassigned": "removeu o responsável da tarefa",
+		"unassignedPerson": "removeu a atribuição de {{name}}",
 		"assignedTo": "atribuiu a tarefa a {{name}}",
 		"changedStatus": "mudou o status de {{from}} para {{to}}",
 		"changedPriority": "mudou a prioridade de {{from}} para {{to}}",

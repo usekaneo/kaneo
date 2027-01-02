@@ -3274,6 +3274,7 @@
 	"activity": {
 		"assignedToSelf": "tildelte opgaven til sig selv",
 		"unassigned": "fjernede tildelingen af opgaven",
+		"unassignedPerson": "fjernede {{name}} som ansvarlig",
 		"assignedTo": "tildelte opgaven til {{name}}",
 		"changedStatus": "ændrede status fra {{from}} til {{to}}",
 		"changedPriority": "ændrede prioritet fra {{from}} til {{to}}",

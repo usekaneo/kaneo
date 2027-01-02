@@ -1,6 +1,7 @@
 import { boundedTaskRead } from "../bounded-read";
 import { alias } from "drizzle-orm/pg-core";
 import { boardDescription, descriptionDeferred } from "../description-pages";
+import { loadTaskAssignees } from "../assignees/load-task-assignees";
 import { isSubtask } from "../is-subtask";
 import { getSubtaskCounts } from "../get-subtask-counts";
 import { getSubtaskParents } from "../get-subtask-parents";
@@ -54,8 +55,12 @@ async function getTask(taskId: string, board = false, userId?: string) {
     });
   }
 
-  if (!board) return task[0];
-  const { workspaceId, ...result } = task[0];
+  const details = {
+    ...task[0],
+    assignees: (await loadTaskAssignees(db, [taskId])).get(taskId) ?? [],
+  };
+  if (!board) return details;
+  const { workspaceId, ...result } = details;
   if (!workspaceId) return result;
   const parent = alias(taskTable, "parent");
   const parents = await db

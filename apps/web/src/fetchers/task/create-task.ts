@@ -13,7 +13,7 @@ async function createTask(
   title: string,
   description: string,
   projectId: string,
-  userId: string | undefined,
+  assigneeIds: string[] | undefined,
   status: string,
   startDate: Date | undefined,
   dueDate: Date | undefined,
@@ -32,7 +32,7 @@ async function createTask(
     json: {
       title,
       description,
-      ...(userId ? { userId } : {}),
+      ...(assigneeIds?.length ? { assigneeIds } : {}),
       status,
       startDate: startDate?.toISOString() || undefined,
       dueDate: dueDate?.toISOString() || undefined,

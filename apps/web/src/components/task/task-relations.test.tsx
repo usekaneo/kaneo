@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import type Task from "@/types/task";
 import TaskRelations from "./task-relations";
 
 const mocks = vi.hoisted(() => ({
@@ -42,13 +43,6 @@ vi.mock("@/hooks/queries/project/use-get-project", () => ({
 vi.mock("@/hooks/queries/column/use-get-columns", () => ({
   useGetColumns: () => ({ data: [] }),
 }));
-vi.mock("@/hooks/queries/workspace/use-workspace-by-id", () => ({
-  default: () => ({ id: "workspace" }),
-}));
-vi.mock(
-  "@/hooks/queries/workspace-users/use-get-active-workspace-users",
-  () => ({ useGetActiveWorkspaceUsers: () => ({ data: undefined }) }),
-);
 vi.mock("@/hooks/mutations/task-relation/use-create-task-relation", () => ({
   default: () => ({ mutateAsync: mocks.create, isPending: false }),
 }));
@@ -59,7 +53,8 @@ vi.mock("@/hooks/use-workspace-permission", () => ({
   useWorkspacePermission: () => ({ canUpdateTasks: () => true }),
 }));
 vi.mock("./sections/reference-assignee-button", () => ({
-  ReferenceAssigneeButton: () => null,
+  ReferenceAssigneeButton: ({ task }: { task: Task }) =>
+    task.assignees?.map(({ name }) => name).join(" and "),
 }));
 vi.mock("./subtask-status-popover", () => ({
   default: ({ children }: { children: React.ReactNode }) => children,
@@ -76,6 +71,11 @@ function linked(id: string, projectId: string, number: number) {
     projectId,
     userId: null,
     assigneeName: null,
+    assignees: ["Ada", "Grace"].map((name) => ({
+      id: `${name}-${id}`,
+      name: `${name} ${id}`,
+      image: null,
+    })),
   };
 }
 
@@ -209,4 +209,10 @@ it("removes a link to a task in another project", async () => {
   fireEvent.contextMenu(screen.getByText("Linked remote"));
   fireEvent.click(await screen.findByText("tasks:relations.removeRelation"));
   expect(mocks.remove).toHaveBeenCalledExactlyOnceWith("remote-link");
+});
+
+it("shows everyone assigned to a linked task", () => {
+  renderRelations();
+  expect(screen.getByText("Ada remote and Grace remote")).toBeTruthy();
+  expect(screen.getByText("Ada local and Grace local")).toBeTruthy();
 });
