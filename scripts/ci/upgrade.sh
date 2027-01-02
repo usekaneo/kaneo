@@ -17,6 +17,7 @@ else
   # The latest GitHub release excludes prereleases and package-only releases.
   tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
 fi
+unset GH_TOKEN
 version=${tag#v}
 node scripts/security/validate-release-version.mjs "$version" --new-version
 if [[ "$tag" != "v$version" ]]; then
@@ -44,13 +45,13 @@ authoritative_ref=$(docker image inspect "$image" --format '{{index .RepoDigests
 KANEO_UPGRADE_IMAGE=$authoritative_ref
 mkdir -p .cache/ci-results
 printf 'Upgrade baseline: %s\n' "$KANEO_UPGRADE_IMAGE" | tee .cache/ci-results/upgrade-baseline.txt
-compose=(docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml --profile upgrade)
+compose=(docker compose --env-file /dev/null -p "${KANEO_CI_PROJECT:-kaneo-ci}" -f scripts/ci/compose.yml --profile upgrade)
 "${compose[@]}" up -d --wait --wait-timeout 120 upgrade
 curl --fail --silent --show-error --max-time 15 --request PUT --data-binary '' \
   --aws-sigv4 aws:amz:us-east-1:s3 --user local-test-access:local-test-secret-only \
   "$KANEO_CI_MINIO_ORIGIN/kaneo-ci-test"
 node scripts/ci/upgrade.mjs seed "$KANEO_CI_UPGRADE_ORIGIN" .cache/ci-results/upgrade-state.json
 "${compose[@]}" stop upgrade
-export KANEO_UPGRADE_IMAGE=kaneo:ci
+export KANEO_UPGRADE_IMAGE="${KANEO_CI_IMAGE:-kaneo:ci}"
 "${compose[@]}" up -d --no-deps --wait --wait-timeout 120 --force-recreate upgrade
 node scripts/ci/upgrade.mjs verify "$KANEO_CI_UPGRADE_ORIGIN" .cache/ci-results/upgrade-state.json

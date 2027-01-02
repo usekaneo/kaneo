@@ -13,6 +13,8 @@ You need:
 - **Access token** with the `api` scope and at least the **Developer** role on the target project.
 - **Project path**: the full path including any groups, same as in the GitLab UI.
 
+A Kaneo project can use several GitLab projects. Select **Add repository** to connect the next one. See [Connect several repositories](/core/integrations#connect-several-repositories).
+
 ## Access token
 
 1. In GitLab, open **Settings → Access tokens → Add new token** (personal, project, and group tokens all work).
@@ -67,7 +69,7 @@ Open **Workflow → Automations** in the Kaneo project and choose the destinatio
 
 ## GitLab on a private network
 
-By default Kaneo refuses a GitLab URL that resolves to a private or loopback address. If your instance is only reachable inside your network, set `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true` on the API. The same variable lifts the check for Gitea, notification destinations, and [import sources](/core/migrations), so only enable it on a trusted deployment.
+By default Kaneo refuses a GitLab URL that resolves to a private, loopback, or reserved address. If your instance is only reachable inside your network, set `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true` on the API. The same variable lifts the check for Gitea, notification destinations, and [import sources](/core/migrations), so only enable it on a trusted deployment.
 
 Without this variable the GitLab URL must use `https`, since the access token is sent with every request.
 

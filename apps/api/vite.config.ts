@@ -3,6 +3,13 @@ import { defineConfig } from "vite-plus";
 export default defineConfig({
   run: {
     tasks: {
+      serve: {
+        command: "vp run dev",
+        dependsOn: [
+          { task: "compile", from: ["dependencies", "devDependencies"] },
+        ],
+        cache: false,
+      },
       compile: {
         command:
           "esbuild src/index.ts --bundle --platform=node --outdir=dist --format=esm --packages=external",
@@ -30,7 +37,8 @@ export default defineConfig({
         },
       },
       "check:types": {
-        command: "tsc --noEmit -p tsconfig.json",
+        command:
+          "tsc --noEmit --incremental --checkers 2 --tsBuildInfoFile .cache/typecheck.tsbuildinfo -p tsconfig.json",
         dependsOn: [
           { task: "compile", from: ["dependencies", "devDependencies"] },
         ],

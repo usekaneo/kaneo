@@ -99,8 +99,10 @@ export function useBulkActions(
       ),
     assign: (userId: string) =>
       run(
-        (taskIds) => operations.bulkAssign({ taskIds, userId }),
-        t("tasks:bulk.assignSuccess", { count }),
+        (taskIds) => operations.bulkAssign({ taskIds, userId: userId || null }),
+        t(userId ? "tasks:bulk.assignSuccess" : "tasks:bulk.updateSuccess", {
+          count,
+        }),
         UserRoundIcon,
         t("tasks:bulk.assignError"),
       ),

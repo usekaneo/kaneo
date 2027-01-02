@@ -232,6 +232,8 @@ export const handleTaskAssigneeChanged = taskWebhook<TaskAssigneeChangedEvent>(
     oldAssigneeId: event.oldAssignee ?? null,
     newAssigneeId: event.newAssigneeId,
     newAssignee: event.newAssignee ?? null,
+    oldAssigneeIds: event.oldAssigneeIds,
+    newAssigneeIds: event.newAssigneeIds,
   }),
 );
 
@@ -240,6 +242,8 @@ export const handleTaskUnassigned = taskWebhook<TaskUnassignedEvent>(
   "task.unassigned",
   (event) => ({
     title: event.title,
+    oldAssigneeIds: event.oldAssigneeIds,
+    newAssigneeIds: event.newAssigneeIds,
   }),
 );
 

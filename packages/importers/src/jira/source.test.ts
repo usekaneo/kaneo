@@ -531,6 +531,7 @@ describe("readProject on Jira Cloud", () => {
         description: "",
         priority: "low",
         createdAt: "2024-01-01T10:00:00.000Z",
+        assignees: [],
         labelKeys: [],
         comments: [],
       },
@@ -544,7 +545,7 @@ describe("readProject on Jira Cloud", () => {
         dueDate: "2024-06-30T00:00:00.000Z",
         dueDateTimeZone: "UTC",
         createdAt: "2024-01-01T10:00:00.000Z",
-        assignee: { name: "Ada Lovelace", email: "ada@example.com" },
+        assignees: [{ name: "Ada Lovelace", email: "ada@example.com" }],
         labelKeys: ["frontend"],
         comments: [
           {
@@ -567,7 +568,7 @@ describe("readProject on Jira Cloud", () => {
         description: "",
         priority: "medium",
         createdAt: "2024-01-01T10:00:00.000Z",
-        assignee: { name: "Grace" },
+        assignees: [{ name: "Grace" }],
         labelKeys: ["frontend", "api"],
         comments: [],
       },

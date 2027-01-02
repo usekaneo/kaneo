@@ -26,6 +26,7 @@ import { subscribeToEvent } from "../../../apps/api/src/events";
 const m = vi.hoisted(() => ({
   lookup: vi.fn(),
   members: vi.fn(),
+  credentials: vi.fn(),
   admins: vi.fn(),
   projectAccess: vi.fn(),
   inaccessible: vi.fn(),
@@ -56,9 +57,11 @@ vi.mock("../../../apps/api/src/database", () => ({
         where: () =>
           fields.role && fields.userId !== workspaceUserTable.userId
             ? m.admins()
-            : fields.userId
-              ? m.members()
-              : { limit: m.lookup },
+            : fields.id
+              ? m.credentials()
+              : fields.userId
+                ? m.members()
+                : { limit: m.lookup },
       }),
     }),
   },
@@ -110,6 +113,7 @@ function connect(
   workspaceId = "old",
   userId = "user",
   initiatorId = "window",
+  sessionId: string | null = null,
 ) {
   const ws = { send: vi.fn(), close: vi.fn() };
   tracked.push([
@@ -120,6 +124,8 @@ function connect(
       userId,
       initiatorId,
       workspaceId,
+      undefined,
+      sessionId,
     ),
   ]);
   return ws;
@@ -129,10 +135,15 @@ const update = {
   projectId: "project",
   taskId: "private-task",
 } as const;
+const resync = { type: "PROJECT_UPDATED", projectId: "project", resync: true };
+const messages = (ws: ReturnType<typeof connect>) =>
+  ws.send.mock.calls.map(([payload]) => JSON.parse(payload));
+
 beforeEach(() => {
   m.redis = false;
   m.admins.mockResolvedValue([]);
   m.members.mockResolvedValue([{ userId: "user" }]);
+  m.credentials.mockResolvedValue([]);
   m.projectAccess.mockResolvedValue([{ userId: "user" }]);
   m.inaccessible.mockResolvedValue([]);
   m.lookup.mockResolvedValue([{ workspaceId: "old" }]);
@@ -489,6 +500,14 @@ describe("project access revocation", () => {
     const kept = connect("kept-project");
     const elsewhere = connect("other-project", "other-workspace");
     const colleague = connect("project", "old", "colleague");
+    // The local refresh checks the same three projects in registration order.
+    m.lookup
+      .mockResolvedValueOnce([{ workspaceId: "old" }])
+      .mockResolvedValueOnce([{ workspaceId: "old" }])
+      .mockResolvedValueOnce([{ workspaceId: "other-workspace" }]);
+    const members = [{ userId: "user" }, { userId: "colleague" }];
+    m.members.mockResolvedValue(members);
+    m.projectAccess.mockResolvedValue(members);
     const tab = { send: vi.fn(), close: vi.fn() };
     const colleagueTab = { send: vi.fn(), close: vi.fn() };
     const conn = addUserConnection("user", tab as unknown as WSContext);
@@ -517,6 +536,8 @@ describe("project access revocation", () => {
       expect(kept.close).not.toHaveBeenCalled();
       expect(elsewhere.close).not.toHaveBeenCalled();
       expect(colleague.close).not.toHaveBeenCalled();
+      expect(revoked.send).not.toHaveBeenCalled();
+      expect(messages(colleague)).toEqual([resync]);
       await vi.waitFor(() =>
         expect(tab.send).toHaveBeenCalledWith(
           JSON.stringify({
@@ -613,6 +634,268 @@ function redisReorder(
     }),
   );
 }
+
+function redisStatus(statusChangeId: string, excludeInitiatorId?: string) {
+  for (const type of ["TASK_UPDATED", "TASK_RELATION_UPDATED"])
+    subscriber.emit(
+      "pmessage",
+      "kaneo:ws:*:broadcast",
+      "kaneo:ws:project:broadcast",
+      JSON.stringify({
+        projectId: "project",
+        authorizationBatch: statusChangeId,
+        excludeInitiatorId,
+        message: { ...update, type, statusChangeId },
+      }),
+    );
+}
+
+it.each([false, true])(
+  "advertises recovery only on authorized comment and field deliveries with Redis enabled = %s",
+  async (redis) => {
+    vi.useFakeTimers();
+    m.redis = redis;
+    await initializeWebSocketAdapter();
+    const viewer = connect();
+    const editor = connect("project", "old", "user", "editor");
+    const denied = connect("project", "old", "denied");
+    m.members.mockResolvedValue([{ userId: "user" }, { userId: "denied" }]);
+    const comment = { ...update, type: "COMMENT_UPDATED" } as const;
+    const field = { ...update, type: "TASK_CUSTOM_FIELD_UPDATED" } as const;
+    for (const message of [comment, field, update])
+      broadcastToProject("project", message, "editor");
+    await vi.advanceTimersByTimeAsync(100);
+    if (redis) {
+      expect(
+        m.publish.mock.calls.map(([, raw]) => JSON.parse(raw).message),
+      ).toEqual([comment, field, update]);
+      for (const [channel, raw] of m.publish.mock.calls)
+        subscriber.emit("pmessage", "kaneo:ws:*:broadcast", channel, raw);
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    expect(messages(viewer)).toEqual([
+      { ...comment, projectResync: true },
+      { ...field, projectResync: true },
+      update,
+    ]);
+    expect(editor.send).not.toHaveBeenCalled();
+    expect(denied.send).not.toHaveBeenCalled();
+    expect(denied.close).toHaveBeenCalledWith(1008, "Project access revoked");
+  },
+);
+
+it("refreshes quiet sockets once per Redis recovery and keeps later status pairs scoped", async () => {
+  vi.useFakeTimers();
+  m.redis = true;
+  await initializeWebSocketAdapter();
+  const viewer = connect();
+  const editor = connect("project", "old", "user", "editor");
+  const quiet = connect("other-project");
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(viewer.send).not.toHaveBeenCalled();
+
+  for (const id of ["first", "second"]) {
+    subscriber.emit("ready");
+    await vi.advanceTimersByTimeAsync(0);
+    redisStatus(id, "editor");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages(viewer)).toEqual([
+      resync,
+      { ...update, statusChangeId: id },
+      { ...update, type: "TASK_RELATION_UPDATED", statusChangeId: id },
+    ]);
+    expect(messages(editor)).toEqual([resync]);
+    expect(messages(quiet)).toEqual([
+      { ...resync, projectId: "other-project" },
+    ]);
+    for (const ws of [viewer, editor, quiet]) ws.send.mockClear();
+  }
+  expect(m.publish).not.toHaveBeenCalled();
+});
+
+it("waits for a successful subscription after Redis rejects a recovery", async () => {
+  vi.useFakeTimers();
+  m.redis = true;
+  await initializeWebSocketAdapter();
+  const ws = connect();
+  const subscribe = vi
+    .spyOn(subscriber, "psubscribe")
+    .mockRejectedValueOnce(new Error("offline"));
+  try {
+    subscriber.emit("ready");
+    redisStatus("before");
+    await vi.advanceTimersByTimeAsync(0);
+    redisStatus("during");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ws.send).not.toHaveBeenCalled();
+    expect(m.inaccessible).not.toHaveBeenCalled();
+    subscriber.emit("ready");
+    subscriber.emit("ready");
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(subscribe).toHaveBeenCalledTimes(2);
+    expect(messages(ws)).toEqual([resync]);
+  } finally {
+    subscribe.mockRestore();
+  }
+});
+
+it("retries a failed session check before refreshing any project sockets", async () => {
+  vi.useFakeTimers();
+  m.redis = true;
+  await initializeWebSocketAdapter();
+  const kept = connect("project", "old", "user", "kept", "session-a");
+  const revoked = connect("project", "old", "user", "revoked", "session-b");
+  m.credentials
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValue([{ id: "session-a" }]);
+  subscriber.emit("ready");
+  redisStatus("not-yet-authorized");
+  await vi.advanceTimersByTimeAsync(999);
+  expect(kept.send).not.toHaveBeenCalled();
+  expect(revoked.send).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(m.credentials).toHaveBeenCalledTimes(2);
+  expect(revoked.close).toHaveBeenCalledWith(4001, "Session ended");
+  expect(revoked.send).not.toHaveBeenCalled();
+  expect(messages(kept)).toEqual([resync]);
+});
+
+it("abandons old recovery batches on another gap or shutdown", async () => {
+  vi.useFakeTimers();
+  m.redis = true;
+  await initializeWebSocketAdapter();
+  const viewers = Array.from({ length: 17 }, () => connect());
+  subscriber.emit("ready");
+  await vi.advanceTimersByTimeAsync(50);
+  subscriber.emit("ready");
+  await vi.advanceTimersByTimeAsync(50);
+  expect(messages(viewers[0])).toEqual([resync, resync]);
+  expect(viewers[16].send).not.toHaveBeenCalled();
+  await shutdownWebSocketAdapter();
+  await vi.advanceTimersByTimeAsync(100);
+  expect(viewers[16].send).not.toHaveBeenCalled();
+});
+
+it("reconnects only the project whose recovery access lookup failed", async () => {
+  vi.useFakeTimers();
+  m.redis = true;
+  await initializeWebSocketAdapter();
+  const failed = connect();
+  const healthy = connect("other-project");
+  m.lookup.mockRejectedValueOnce(new Error("offline"));
+  subscriber.emit("ready");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(failed.send).not.toHaveBeenCalled();
+  expect(failed.close).toHaveBeenCalledWith(
+    1011,
+    "Broadcast access check failed",
+  );
+  expect(healthy.close).not.toHaveBeenCalled();
+  expect(messages(healthy)).toEqual([
+    { ...resync, projectId: "other-project" },
+  ]);
+});
+
+it("paces the recovery and skips closed, replacement and revoked sockets", async () => {
+  vi.useFakeTimers();
+  m.redis = true;
+  await initializeWebSocketAdapter();
+  const viewers = Array.from({ length: 34 }, () => connect());
+  const denied = connect("project", "old", "denied");
+  m.members.mockResolvedValue([{ userId: "user" }, { userId: "denied" }]);
+  subscriber.emit("ready");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(viewers.filter((ws) => ws.send.mock.calls.length)).toHaveLength(16);
+  removeConnection("project", tracked[33][1]);
+  const replacement = connect();
+  await vi.advanceTimersByTimeAsync(200);
+  for (const ws of viewers.slice(0, -1)) expect(messages(ws)).toEqual([resync]);
+  expect(viewers[33].send).not.toHaveBeenCalled();
+  expect(replacement.send).not.toHaveBeenCalled();
+  expect(denied.send).not.toHaveBeenCalled();
+  expect(denied.close).toHaveBeenCalledWith(1008, "Project access revoked");
+});
+
+it("holds status delivery through Redis resubscription and access rechecks", async () => {
+  vi.useFakeTimers();
+  m.redis = true;
+  await initializeWebSocketAdapter();
+  const kept = connect();
+  const revoked = connect("project", "old", "revoked");
+  const all = [{ userId: "user" }, { userId: "revoked" }];
+  m.members.mockResolvedValue(all);
+  m.projectAccess.mockResolvedValue(all);
+  const restored = Promise.withResolvers<void>();
+  const access = Promise.withResolvers<string[]>();
+  const subscribe = vi
+    .spyOn(subscriber, "psubscribe")
+    .mockReturnValueOnce(restored.promise);
+  m.inaccessible.mockImplementation(async (id: string) =>
+    id === "revoked" ? access.promise : [],
+  );
+  try {
+    subscriber.emit("ready");
+    redisStatus("queued");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(kept.send).not.toHaveBeenCalled();
+    expect(revoked.send).not.toHaveBeenCalled();
+    expect(m.inaccessible).not.toHaveBeenCalled();
+    restored.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(m.inaccessible).toHaveBeenCalledTimes(2);
+    expect(kept.send).not.toHaveBeenCalled();
+    expect(revoked.send).not.toHaveBeenCalled();
+    subscriber.emit("ready");
+    redisStatus("later");
+    access.resolve(["project"]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(revoked.close).toHaveBeenCalledWith(1008, "Project access revoked");
+    expect(revoked.send).not.toHaveBeenCalled();
+    expect(messages(kept)).toEqual([
+      { ...update, statusChangeId: "queued" },
+      { ...update, type: "TASK_RELATION_UPDATED", statusChangeId: "queued" },
+      { ...update, statusChangeId: "later" },
+      { ...update, type: "TASK_RELATION_UPDATED", statusChangeId: "later" },
+      resync,
+    ]);
+    expect(subscribe).toHaveBeenCalledTimes(2);
+    expect(subscribe).toHaveBeenCalledWith(
+      "kaneo:ws:*:broadcast",
+      "kaneo:ws-user:*:broadcast",
+    );
+  } finally {
+    restored.resolve();
+    access.resolve([]);
+    subscribe.mockRestore();
+  }
+});
+
+it("blocks an older broadcast while the subscriber checks for a missed revocation", async () => {
+  vi.useFakeTimers();
+  m.redis = true;
+  await initializeWebSocketAdapter();
+  const ws = connect();
+  const members = Promise.withResolvers<Array<{ userId: string }>>();
+  const access = Promise.withResolvers<string[]>();
+  m.members.mockReturnValueOnce(members.promise);
+  m.inaccessible.mockReturnValueOnce(access.promise);
+  try {
+    redisStatus("before");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(m.members).toHaveBeenCalledOnce();
+    subscriber.emit("ready");
+    members.resolve([{ userId: "user" }]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ws.send).not.toHaveBeenCalled();
+    access.resolve(["project"]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ws.close).toHaveBeenCalledWith(1008, "Project access revoked");
+    expect(ws.send).not.toHaveBeenCalled();
+  } finally {
+    members.resolve([]);
+    access.resolve([]);
+  }
+});
 
 it.each(["flush", "next-flush"])(
   "keeps Redis reorders in arrival order when a second user joins during %s",
@@ -725,6 +1008,46 @@ it("applies a newer access denial before letting a slow authorized response thro
     await vi.advanceTimersByTimeAsync(0);
   }
   expect(conn.send).not.toHaveBeenCalled();
+});
+
+it("drops a timed-out archive refresh without disconnecting user sockets", async () => {
+  vi.useFakeTimers();
+  m.redis = true;
+  await initializeWebSocketAdapter();
+  const ws = { send: vi.fn(), close: vi.fn() };
+  const conn = addUserConnection("user", ws as unknown as WSContext);
+  const delayed = Promise.withResolvers<Array<{ userId: string }>>();
+  m.members.mockReturnValueOnce(delayed.promise);
+  const refresh = () =>
+    subscriber.emit(
+      "pmessage",
+      "kaneo:ws:*:broadcast",
+      "kaneo:ws:project:broadcast",
+      JSON.stringify({
+        projectId: "project",
+        message: {
+          type: "WORKSPACE_PROJECTS_CHANGED",
+          projectId: "project",
+          workspaceId: "old",
+        },
+      }),
+    );
+  try {
+    refresh();
+    await vi.advanceTimersByTimeAsync(5000);
+    delayed.resolve([{ userId: "user" }]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ws.send).not.toHaveBeenCalled();
+    expect(ws.close).not.toHaveBeenCalled();
+    refresh();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages(ws)).toEqual([
+      { type: "WORKSPACE_PROJECTS_CHANGED", workspaceId: "old" },
+    ]);
+  } finally {
+    delayed.resolve([]);
+    removeUserConnection("user", conn);
+  }
 });
 
 it("reconnects affected sockets when a stuck lookup blocks Redis delivery", async () => {

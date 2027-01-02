@@ -401,16 +401,16 @@ describe("readProject", () => {
       dueDate: "2026-03-04T10:00:00.000Z",
       createdAt: "2026-01-02T08:00:00.000Z",
       labelKeys: ["lb2", "lb1"],
-      assignee: { name: "Sam" },
+      assignees: [{ name: "Sam" }, { name: "ana", email: "ana@example.com" }],
     });
     expect(first?.dueDateTimeZone).toBeUndefined();
     expect(project.tasks[1]).toMatchObject({
       description: "",
       dueDate: "2026-03-08T00:00:00.000Z",
       dueDateTimeZone: "UTC",
-      assignee: { name: "ana", email: "ana@example.com" },
+      assignees: [{ name: "ana", email: "ana@example.com" }],
     });
-    expect(project.tasks[2]?.assignee).toBeUndefined();
+    expect(project.tasks[2]?.assignees).toEqual([]);
   });
 
   it("keeps only used labels with hex colors in label order", async () => {
@@ -468,8 +468,7 @@ describe("readProject", () => {
     ]);
     expect(project.warnings).toEqual([
       "2 attachments were not imported.",
-      "1 card had more than one member. Kaneo keeps one assignee per task, so only the first member was assigned.",
-      "PLANKA hid the assignee email on 1 card. Connect with a PLANKA admin account so assignees can be matched by email.",
+      "PLANKA hid an assignee email on 1 card. Connect with a PLANKA admin account so assignees can be matched by email.",
       "1 checklist item linked to cards on other boards and was not imported.",
     ]);
   });

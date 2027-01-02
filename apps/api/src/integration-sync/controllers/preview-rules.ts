@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gt, or, sql } from "drizzle-orm";
 import db from "../../database";
 import { externalLinkTable, taskTable } from "../../database/schema";
 import type { IntegrationDatabase } from "../../plugins/github/services/integration-task-scope";
+import { mayReceiveIssue } from "../../plugins/sync/issue-repository";
 import { outgoingPredicate } from "../../plugins/sync/task-predicate";
 import { readSyncRules, type SyncRules } from "../../plugins/sync/rules";
 import type { getSyncIntegration } from "./get-integration";
@@ -36,6 +37,7 @@ export async function previewSyncRules(
         url: externalLinkTable.url,
         paused: paused.as("paused"),
         initializing: initializing.as("initializing"),
+        mayReceive: mayReceiveIssue(integration).as("may_receive"),
       })
       .from(taskTable)
       .leftJoin(
@@ -54,13 +56,13 @@ export async function previewSyncRules(
     .select({
       total: sql<number>`count(*)::int`,
       matching: sql<number>`count(*) filter (where ${scope.eligible})::int`,
-      willCreate: sql<number>`count(*) filter (where ${scope.eligible} and (${scope.linkId} is null or (${scope.initializing} and not ${scope.paused})))::int`,
+      willCreate: sql<number>`count(*) filter (where ${scope.eligible} and ((${scope.linkId} is null and ${scope.mayReceive}) or (${scope.initializing} and not ${scope.paused})))::int`,
       willPause: sql<number>`count(*) filter (where ${scope.linkId} is not null and not ${scope.eligible} and not ${scope.paused})::int`,
       needsReview: sql<number>`count(*) filter (where ${scope.linkId} is not null and ${scope.eligible} and (${scope.paused} or not ${scope.current}))::int`,
       paused: sql<number>`count(*) filter (where ${scope.linkId} is not null and (not ${scope.eligible} or ${scope.paused}))::int`,
       // Build the ordered scope revision in PostgreSQL instead of transferring
       // every task/link to the API just to hash it. Page cursors do not affect it.
-      revision: sql<string>`md5(coalesce(string_agg(jsonb_build_array(${scope.id}, ${scope.eligible}, ${scope.current}, ${scope.linkId}, ${scope.url}, ${scope.paused}, ${scope.initializing})::text, ',' order by ${scope.id}), ''))`,
+      revision: sql<string>`md5(coalesce(string_agg(jsonb_build_array(${scope.id}, ${scope.eligible}, ${scope.current}, ${scope.linkId}, ${scope.url}, ${scope.paused}, ${scope.initializing}, ${scope.mayReceive})::text, ',' order by ${scope.id}), ''))`,
     })
     .from(scope);
   const matchingTasks = await database

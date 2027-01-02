@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { UnassignedAvatar } from "@/components/common/unassigned-avatar";
+import { assigneeFilterValues } from "@/lib/task-filters/assignee-filter-values";
 import { UNASSIGNED_ASSIGNEE_FILTER } from "@/lib/task-filters/unassigned-assignee-filter";
 import { getColumnIcon } from "@/lib/column";
 import { getPriorityLabel } from "@/lib/i18n/domain";
@@ -18,7 +19,6 @@ import { DUE_DATE_OPTIONS } from "@/lib/task-filters/due-date-options";
 import { customFieldSubjectId } from "@/lib/task-filters/filter-subject-id";
 import {
   groupLabels,
-  isLabelGroupSelected,
   labelGroupKey,
   toggleLabelGroup,
 } from "@/lib/task-filters/label-groups";
@@ -117,20 +117,19 @@ export function useFilterSubjects({
     });
   };
 
-  const labelGroups = groupLabels(options.labels);
-  const groupIdByLabel = new Map(
-    labelGroups.map((group) => [labelGroupKey(group), group.id]),
+  const { groupsByKey, selectedGroupIds } = groupLabels(
+    options.labels,
+    filters.labels,
   );
+  const labelGroups = [...groupsByKey.values()];
   const counts = {
     status: countValues(tasks, (task) => [task.status]),
-    assignee: countValues(tasks, (task) => [
-      task.userId ?? UNASSIGNED_ASSIGNEE_FILTER,
-    ]),
+    assignee: countValues(tasks, assigneeFilterValues),
     project: countValues(tasks, (task) => [task.projectId]),
     priority: countValues(tasks, (task) => [task.priority]),
     labels: countValues(tasks, (task) =>
-      (task.labels ?? []).map((label) =>
-        groupIdByLabel.get(labelGroupKey(label)),
+      (task.labels ?? []).map(
+        (label) => groupsByKey.get(labelGroupKey(label))?.id,
       ),
     ),
   };
@@ -207,11 +206,7 @@ export function useFilterSubjects({
           icon: <LabelFilterDot color={group.color} />,
           count: counts.labels[group.id],
         })),
-        selected: labelGroups
-          .filter((group) =>
-            isLabelGroupSelected(options.labels, group, filters.labels),
-          )
-          .map((group) => group.id),
+        selected: selectedGroupIds,
         onToggle: (value) => {
           const group = labelGroups.find((item) => item.id === value);
           if (!group) return;

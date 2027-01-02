@@ -3,7 +3,8 @@ import type { ImportedPerson } from "@kaneo/importers";
 export type AssignableMember = { id: string; name: string; email: string };
 
 export type AssigneeMatcher = {
-  match(person: ImportedPerson | undefined): string | null;
+  /** The user IDs of the people on one task who can be assigned. */
+  match(people: readonly ImportedPerson[]): string[];
   warning(): string | null;
 };
 
@@ -60,17 +61,22 @@ export function createAssigneeMatcher(
   }
 
   return {
-    match(person) {
-      if (!person || (!normalize(person.email) && !normalize(person.name))) {
-        return null;
-      }
-      const userId = find(person);
-      if (!userId) {
-        unmatchedTasks++;
+    match(people) {
+      const userIds = new Set<string>();
+      let unmatched = false;
+      for (const person of people) {
+        if (!normalize(person.email) && !normalize(person.name)) continue;
+        const userId = find(person);
+        if (userId) {
+          userIds.add(userId);
+          continue;
+        }
+        unmatched = true;
         const name = displayName(person);
         unmatchedNames.set(name.toLowerCase(), name);
       }
-      return userId;
+      if (unmatched) unmatchedTasks++;
+      return [...userIds];
     },
     warning: () =>
       unmatchedAssigneeWarning(unmatchedTasks, [...unmatchedNames.values()]),

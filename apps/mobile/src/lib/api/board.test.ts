@@ -80,7 +80,8 @@ it("assembles task and related pages while preserving first-seen metadata", asyn
       data: { ...project, plannedTasks: [{ ...planned, labels: [ui] }] },
     });
 
-  await expect(loadFullBoard(project.id)).resolves.toEqual({
+  const { signal } = new AbortController();
+  await expect(loadFullBoard(project.id, signal)).resolves.toEqual({
     ...project,
     columns: [
       {
@@ -97,16 +98,35 @@ it("assembles task and related pages while preserving first-seen metadata", asyn
     plannedTasks: [{ ...planned, labels: [ui] }],
   });
   expect(vi.mocked(api.board).mock.calls).toEqual([
-    [project.id, 1],
-    [project.id, 1, 2],
-    [project.id, 2],
-    [project.id, 2, 2],
+    [project.id, 1, undefined, signal],
+    [project.id, 1, 2, signal],
+    [project.id, 2, undefined, signal],
+    [project.id, 2, 2, signal],
   ]);
 });
 
-it("loads a single page when pagination is absent", async () => {
+it("loads a single page without a signal or pagination", async () => {
   vi.mocked(api.board).mockResolvedValueOnce({ data: project });
 
   await expect(loadFullBoard(project.id)).resolves.toEqual(project);
-  expect(vi.mocked(api.board).mock.calls).toEqual([[project.id, 1]]);
+  expect(api.board).toHaveBeenCalledOnce();
 });
+
+it.each([1, 3])(
+  "stops before the next page when a canceled request resolves with %i related pages",
+  async (relatedTotalPages) => {
+    const controller = new AbortController();
+    vi.mocked(api.board).mockImplementationOnce(async () => {
+      controller.abort();
+      return {
+        data: project,
+        pagination: { totalPages: 2, relatedTotalPages },
+      };
+    });
+
+    await expect(loadFullBoard(project.id, controller.signal)).rejects.toBe(
+      controller.signal.reason,
+    );
+    expect(api.board).toHaveBeenCalledOnce();
+  },
+);

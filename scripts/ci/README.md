@@ -4,7 +4,7 @@
 It checks formatting, translations, OpenAPI, types, unit/integration tests, site links, workflow syntax, real S3 uploads, and all three Dockerfiles.
 The bundled image runs against disposable PostgreSQL and MinIO services for browser, realtime, and upgrade tests.
 Runtime failures retain container logs, a browser screenshot, and a Playwright trace for seven days.
-PRs also run browser smoke tests in two `smoke` shards; **Chromium smoke tests** reports their combined result.
+On PRs, **Chromium smoke tests** runs the full suite with four workers against one disposable instance.
 BrowserStack runs separately for main pushes, manual runs on main, and daily at 05:43 UTC.
 `browserstack-change-classification.mjs` skips Docker/cloud work only for proven runtime-neutral changes since a successful full validation less than 24 hours old.
 Skipped runs do not refresh that clock.
@@ -34,19 +34,34 @@ made each PR wait for a detection job first, and almost no PR qualified.
 Require `ci-result` in branch rules to gate PRs; it replaces the retired `browser-result` check.
 Workflow changes do not configure GitHub branch rules.
 
-Integration tests run in twelve shards, balanced by test file size. Within a shard, four workers run files in
+Integration tests run in six shards, balanced by test file size. Within a shard, four workers run files in
 parallel, each against its own database (`kaneo_w1_test` and so on), so lock
 checks on `pg_stat_activity` must filter on `current_database()`.
+
+`docker-build (runtime)` tests the same image in parallel with and without
+Redis. Each suite has its own Compose project, ports, data and container logs.
+Both finish even if one fails. Rerunning the job repeats both. Upgrades
+still have their own runner. A separate `docker-build (redis)` check
+identifies the older layout, where
 `docker-build` runs its browser, Redis, and upgrade tests on separate runners.
-Web unit tests run in `unit-web`, in four shards. `unit` runs the API, the CLI, and the
+Web unit tests run in `unit-web`, in two shards. `unit` runs the API, the CLI, and the
 remaining packages separately; a new package joins the `packages` suite by default.
-`typecheck` checks the web app beside all other packages, and `build` builds the site beside them.
+`typecheck` runs `pnpm typecheck` once so the web app and other packages share compiled dependencies.
+`build` builds the site separately.
 `release-controls` validates the plugin catalog and tests the repository scripts.
 
 Jobs that need the workspace use `.github/actions/setup-workspace`. It restores
 Node, pnpm, and the pnpm store from one cache. Only `quality` checks the lockfile
 against the supply-chain policies and saves that cache, so keep `primary` there.
+Single-package jobs set `package` to install the root tools and the selected
+package's dependency tree. Jobs that discover packages across the workspace
+keep the full install, so new packages still join those checks automatically.
 The browser tests have their own lockfile and cache, which `smoke-dependencies` saves because it also runs on main.
+
+The UI review bot and slop labeler tests share that job's checkout and Node setup.
+They install with their own lockfiles. Both run after an ordinary test failure.
+A failure in any suite fails `smoke-dependencies` and the final gate.
+Replace external checks for `peekareq-tests` and `slop-labeler-tests` with `smoke-dependencies`.
 
 The three quality checks share one job setup and dependency installation.
 Each check has its own step and runs after ordinary check failures, provided installation succeeded and the job was not cancelled.

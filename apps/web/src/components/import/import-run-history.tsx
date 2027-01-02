@@ -1,3 +1,4 @@
+import { invalidateLabels } from "@/lib/invalidate-labels";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -26,6 +27,7 @@ export function ImportRunHistory({ workspaceId }: ImportRunHistoryProps) {
 
   useEffect(() => {
     if (hadRunning.current && !hasRunning) {
+      invalidateLabels(queryClient, workspaceId);
       queryClient.invalidateQueries({ queryKey: ["projects", workspaceId] });
     }
     hadRunning.current = hasRunning;

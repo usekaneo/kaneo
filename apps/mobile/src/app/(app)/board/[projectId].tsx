@@ -22,7 +22,7 @@ import {
 } from "react-native";
 import { LinearGradientFallback } from "@/features/board/fade";
 
-import { Avatar, AvatarStack, EmptyAvatar } from "@/components/avatar";
+import { AvatarStack, EmptyAvatar } from "@/components/avatar";
 import { StatusIcon } from "@/components/icons";
 import { projectOption } from "@/components/picker-options";
 import { ListGroupHeader } from "@/components/rows";
@@ -37,6 +37,8 @@ import {
 } from "@/components/screen";
 import { OptionSheet } from "@/components/sheet";
 import { Txt } from "@/components/text";
+import { changeTaskAssignee } from "@/lib/change-task-assignee";
+import { taskAssignees } from "@/lib/task-assignees";
 import { IconButton, Touch } from "@/components/ui";
 import {
   emptyFilters,
@@ -60,6 +62,10 @@ import {
   useWorkspaceLabels,
   useWorkspaces,
 } from "@/lib/hooks";
+import {
+  createBoardEventHandlers,
+  refreshProjectQuery,
+} from "@/lib/project-events";
 import { qk, useAction } from "@/lib/query";
 import { useRealtime } from "@/lib/realtime";
 import { useRequiredSession } from "@/lib/session";
@@ -94,11 +100,10 @@ export default function BoardScreen() {
   const [page, setPage] = useState(showPlanned ? 1 : 0);
   const pager = useRef<FlatList<Lane>>(null);
   const tabs = useRef<ScrollViewInstance>(null);
-  const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const board = useQuery({
     queryKey: qk.board(projectId),
-    queryFn: () => loadFullBoard(projectId),
+    queryFn: ({ signal }) => loadFullBoard(projectId, signal),
   });
   const members = useMembers(workspaceId, projectId);
   const labels = useWorkspaceLabels(workspaceId);
@@ -108,14 +113,18 @@ export default function BoardScreen() {
     workspaces.data?.find((w) => w.id === workspaceId)?.name ??
     t("mobile:board.projects");
 
-  // Collapse bursts of realtime hints (a reorder touches many tasks) into one reload.
-  useRealtime(`api/ws/${projectId}`, () => {
-    if (reloadTimer.current) clearTimeout(reloadTimer.current);
-    reloadTimer.current = setTimeout(
-      () => void client.invalidateQueries({ queryKey: qk.board(projectId) }),
-      400,
-    );
-  });
+  const boardEvents = useMemo(
+    () =>
+      createBoardEventHandlers(
+        () => void refreshProjectQuery(client, qk.board(projectId)),
+      ),
+    [client, projectId],
+  );
+  useRealtime(
+    `api/ws/${projectId}`,
+    boardEvents.onEvent,
+    boardEvents.reconnect,
+  );
 
   const lanes = useMemo(
     () =>
@@ -481,6 +490,7 @@ export default function BoardScreen() {
                 }
               />
               {lane.tasks.map((t) => {
+                const assignees = taskAssignees(t);
                 const dueDate = displayDueDate(t);
                 const reference = today(t.dueDateTimeZone);
                 const overdue = !lane.isFinal && isOverdue(dueDate, reference);
@@ -514,12 +524,8 @@ export default function BoardScreen() {
                         {formatDueShort(dueDate, reference)}
                       </Txt>
                     ) : null}
-                    {t.assigneeName ? (
-                      <Avatar
-                        name={t.assigneeName}
-                        image={t.assigneeImage}
-                        size={22}
-                      />
+                    {assignees.length ? (
+                      <AvatarStack people={assignees} size={26} />
                     ) : (
                       <EmptyAvatar />
                     )}
@@ -692,7 +698,7 @@ export default function BoardScreen() {
           );
         }}
         onAssign={(userId) => {
-          if (quick) void run(() => api.updateAssignee(quick.task.id, userId));
+          if (quick) void run(() => changeTaskAssignee(quick.task, userId));
         }}
         onPriority={(priority) => {
           if (quick)

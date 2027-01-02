@@ -218,7 +218,9 @@
 				"opening": "Đang mở {{provider}}…",
 				"stuck": "Trang không chuyển tiếp?",
 				"continue": "Tiếp tục đến {{provider}}"
-			}
+			},
+			"useCode": "Email me a code instead",
+			"usePassword": "Use a password instead"
 		},
 		"providers": {
 			"google": "Google",
@@ -1125,7 +1127,12 @@
 			"rowActions": "Thao tác cho {{name}}",
 			"sectionDescription": "Đổi tên hoặc màu của nhãn sẽ cập nhật mọi công việc đang dùng nhãn đó.",
 			"sectionTitle": "Nhãn không gian làm việc",
-			"subtitleWithWorkspace": "Nhãn được dùng chung cho mọi dự án trong {{workspaceName}}."
+			"subtitleWithWorkspace": "Nhãn được dùng chung cho mọi dự án trong {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"projectGeneral": {
 			"pageTitle": "Cài đặt dự án",
@@ -1181,7 +1188,15 @@
 			"moveDialogTitle": "Chuyển sang không gian làm việc khác?",
 			"moveTargetLabel": "Không gian làm việc",
 			"moving": "Đang chuyển...",
-			"tasksTitle": "Công việc"
+			"tasksTitle": "Công việc",
+			"archiveModalConfirm": "Lưu trữ dự án",
+			"archiveModalDescription": "“{{name}}” — Dự án sẽ biến mất khỏi danh sách dự án. Bạn có thể khôi phục sau.",
+			"archiveModalTitle": "Lưu trữ dự án?",
+			"archiveProject": "Lưu trữ dự án",
+			"archiveProjectDescription": "“{{name}}” — Dự án sẽ biến mất khỏi danh sách dự án. Bạn có thể khôi phục sau.",
+			"archiving": "Đang lưu trữ…",
+			"toastArchived": "Đã lưu trữ dự án",
+			"toastArchiveError": "Không thể lưu trữ dự án"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Tích hợp",
@@ -1450,6 +1465,8 @@
 			"threadIdPlaceholder": "Dành cho chủ đề diễn đàn",
 			"chatLabelLabel": "Tên cuộc trò chuyện",
 			"chatLabelPlaceholder": "Cập nhật kỹ thuật",
+			"disableLinkPreviewLabel": "Ẩn bản xem trước liên kết",
+			"disableLinkPreviewHint": "Thông báo Telegram sẽ không hiển thị bản xem trước của trang Kaneo.",
 			"connect": "Kết nối Telegram",
 			"botTokenSavedPlaceholder": "Đã lưu. Dán token mới để thay thế.",
 			"loadError": "Không thể tải cài đặt Telegram."
@@ -1710,7 +1727,7 @@
 				"createdForSso": "User created for single sign-on.",
 				"createdLinkFailed": "User created. Password email failed; retry “Send password reset link”.",
 				"createdLinkSent": "User created. Password link sent to {{email}}.",
-				"createdNoSmtp": "User created. Set SMTP_HOST to send a password link.",
+				"createdNoSmtp": "User created. Set up email to send a password link.",
 				"createError": "Failed to create user",
 				"emailError": "The email could not be sent",
 				"emailVerified": "Email marked as verified",
@@ -1724,7 +1741,7 @@
 				"submit": "Create user",
 				"title": "Create user",
 				"nameRequired": "Enter a name",
-				"hintNoEmail": "Set SMTP_HOST to send password links."
+				"hintNoEmail": "Set up email to send password links."
 			},
 			"details": {
 				"emailStatus": "Email",
@@ -2497,6 +2514,7 @@
 			"webhookUrlLabel": "URL webhook"
 		},
 		"codeHosting": {
+			"addRepository": "Thêm kho lưu trữ",
 			"browse": "Duyệt",
 			"changeToken": "Đổi token",
 			"checking": "Đang kiểm tra quyền truy cập…",
@@ -2504,6 +2522,10 @@
 			"chooseRepositoryTitle": "Chọn một kho lưu trữ",
 			"connectProject": "Kết nối dự án",
 			"connectRepository": "Kết nối kho lưu trữ",
+			"createIssuesDisabled": "Công việc mới không còn tạo issue trong kho lưu trữ này.",
+			"createIssuesEnabled": "Công việc mới giờ sẽ tạo issue trong kho lưu trữ này.",
+			"createIssuesHint": "Công việc mới sẽ mở một issue tại đây. Các issue đã liên kết vẫn được đồng bộ trong mọi trường hợp.",
+			"createIssuesTitle": "Tạo issue cho công việc mới",
 			"copied": "Đã sao chép",
 			"copyFailed": "Không thể sao chép vào bộ nhớ tạm.",
 			"copySecret": "Sao chép khóa bí mật",
@@ -2581,7 +2603,10 @@
 				"webhookCreated": "Created webhook",
 				"webhookDeleted": "Deleted webhook",
 				"webhookSecretRotated": "Rotated webhook secret",
-				"webhookUpdated": "Updated webhook"
+				"webhookUpdated": "Updated webhook",
+				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
+				"instanceEmailRemoved": "Removed email settings",
+				"instanceEmailUpdated": "Updated email settings"
 			},
 			"categories": {
 				"all": "All actions",
@@ -2660,7 +2685,7 @@
 			"checkedAt": "Checked {{time}}",
 			"email": {
 				"down": "Can't connect to the mail server ({{code}})",
-				"notConfigured": "Set SMTP_HOST and SMTP_FROM to turn on email.",
+				"notConfigured": "Set up a mail server in Settings to turn on email.",
 				"ok": "Connected to the mail server",
 				"send": "Send test email",
 				"sending": "Sending…",
@@ -2769,8 +2794,8 @@
 			"warnings": {
 				"noSecondAdmin": "Only one administrator has access. Assign a second admin in User management.",
 				"redisUnreachable": "Redis is unavailable. Check the connection.",
-				"registrationWithoutEmail": "Registration is open without email. Configure SMTP or set DISABLE_REGISTRATION=true.",
-				"smtpNotConfigured": "Email is not configured. Set SMTP_HOST and SMTP_FROM.",
+				"registrationWithoutEmail": "Registration is open without email. Set up a mail server or close registration in Settings.",
+				"smtpNotConfigured": "Email is not set up. Add a mail server in Settings.",
 				"smtpUnreachable": "Email is unavailable. Check SMTP settings.",
 				"storageIncomplete": "Storage setup is incomplete. Check S3 settings.",
 				"storageUnreachable": "Storage needs attention. Check S3 access."
@@ -2931,6 +2956,36 @@
 			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
 			"webhookUrl": "Webhook URL",
 			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
+		"adminEmail": {
+			"codeSignIn": "Sign in with email codes",
+			"codeSignInDescription": "Sends a code by email. People with a password can still use it.",
+			"codeSignInNeedsTest": "Send a test email first",
+			"confirmAction": "It arrived, turn on",
+			"confirmDescription": "People will be asked for a code from their inbox. Anyone without a password can only sign in while email works.",
+			"confirmTitle": "Did the test email arrive?",
+			"edit": "Edit",
+			"fields": {
+				"from": "Sender address",
+				"host": "Host",
+				"password": "Password",
+				"port": "Port",
+				"security": "Security",
+				"username": "Username"
+			},
+			"loadError": "Couldn't load email settings.",
+			"verificationLock": "Tắt yêu cầu xác minh email trước khi thay đổi máy chủ thư.",
+			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
+			"notTested": "Not tested with these settings",
+			"passwordKept": "Saved. Leave empty to keep it",
+			"remove": "Remove",
+			"removeDescription": "Kaneo stops sending email and deletes the saved password. People who never set a password can't sign in until email works again.",
+			"removeTitle": "Remove the mail server?",
+			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
+			"server": "Mail server",
+			"setUp": "Set up",
+			"tested": "Last accepted {{date}}",
+			"title": "Email"
 		}
 	},
 	"navigation": {
@@ -3219,6 +3274,7 @@
 	"activity": {
 		"assignedToSelf": "đã tự giao công việc này cho mình",
 		"unassigned": "đã hủy giao công việc",
+		"unassignedPerson": "đã hủy phân công {{name}}",
 		"assignedTo": "đã giao công việc cho {{name}}",
 		"changedStatus": "đã thay đổi trạng thái từ {{from}} sang {{to}}",
 		"changedPriority": "đã thay đổi mức ưu tiên từ {{from}} sang {{to}}",
@@ -3501,7 +3557,8 @@
 				"saved": "Saved",
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
-				"retrySave": "Retry"
+				"retrySave": "Retry",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Thu gọn",
@@ -3557,7 +3614,12 @@
 			"searchError": "Không thể tải tác vụ",
 			"searchPlaceholder": "Tìm tác vụ...",
 			"searchPrompt": "Nhập để tìm tác vụ",
-			"parentIndicator": "Tác vụ phụ của {{title}}"
+			"parentIndicator": "Tác vụ phụ của {{title}}",
+			"nestedCount_other": "{{count}} công việc con",
+			"moveTitle": "Chuyển cả các công việc con?",
+			"moveDescription": "Các công việc con này có thể chuyển sang {{status}} cùng với công việc cha.",
+			"moveKeep": "Giữ nguyên công việc con",
+			"moveConfirm": "Chuyển công việc con"
 		},
 		"properties": {
 			"title": "Thuộc tính",
@@ -3685,7 +3747,9 @@
 			"fields": {
 				"position": "Thủ công (vị trí)",
 				"createdAt": "Ngày tạo",
+				"updatedAt": "Cập nhật lần cuối",
 				"priority": "Mức ưu tiên",
+				"startDate": "Ngày bắt đầu",
 				"dueDate": "Ngày đến hạn",
 				"title": "Tiêu đề",
 				"number": "Số công việc"
@@ -3932,6 +3996,20 @@
 			"includeSubtasks": "Bao gồm nhiệm vụ phụ",
 			"useProjectDefault": "Dùng thiết lập mặc định của dự án"
 		},
+		"savedViews": {
+			"title": "Chế độ xem đã lưu",
+			"empty": "Lưu bộ lọc, cách sắp xếp và bố cục hiện tại để mở lại sau.",
+			"saveCurrent": "Lưu chế độ xem hiện tại",
+			"name": "Tên chế độ xem",
+			"save": "Lưu",
+			"actions": "Thao tác cho {{name}}",
+			"rename": "Đổi tên",
+			"update": "Cập nhật theo chế độ xem hiện tại",
+			"updated": "Đã cập nhật chế độ xem",
+			"deleteTitle": "Xóa “{{name}}”?",
+			"deleteDescription": "Chỉ chế độ xem đã lưu bị xóa. Các công việc của bạn vẫn giữ nguyên.",
+			"loadError": "Không thể tải các chế độ xem đã lưu."
+		},
 		"filterBar": {
 			"label": "Bộ lọc đang áp dụng",
 			"removeFilter": "Xóa bộ lọc {{name}}",
@@ -4056,7 +4134,13 @@
 				"noAccessTitle": "You don't have access to this project",
 				"notFoundDescription": "This project doesn't exist or has been deleted.",
 				"notFoundTitle": "Project not found"
-			}
+			},
+			"active": "Đang hoạt động",
+			"archived": "Đã lưu trữ",
+			"noArchived": "Không có dự án đã lưu trữ",
+			"retry": "Thử lại",
+			"restore": "Khôi phục dự án",
+			"restored": "Đã khôi phục dự án"
 		},
 		"search": {
 			"pageTitle": "Tìm kiếm",

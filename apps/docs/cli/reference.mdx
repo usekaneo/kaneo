@@ -265,7 +265,7 @@ Applies one change to many tasks. Pass one change per call. If any task is unkno
 | `-s`, `--status` | Move every task to this column, or `planned` for the backlog |
 | `--priority` | Set this priority on every task |
 | `-a`, `--assignee` | Assign every task to `me`, or a member by email, name or ID |
-| `--unassign` | Remove the assignee from every task |
+| `--unassign` | Remove everyone assigned from every task |
 | `--due` | Set the due date, or `none` to clear it |
 | `--add-label` | Add this workspace label to every task |
 | `--remove-label` | Remove this label from every task |
@@ -282,7 +282,7 @@ kaneo task bulk KAN-12 KAN-13 KAN-14 --status done
 kaneo task assign <task> [<user>] [--unassign]
 ```
 
-Assigns a task to `me`, an email address, a name or a user ID. `--unassign` removes the assignee.
+Assigns a task to `me`, an email address, a name or a user ID, replacing its assignees. `--unassign` removes everyone.
 
 ### `kaneo task field`
 

@@ -14,34 +14,48 @@ const members = [
 describe("createAssigneeMatcher", () => {
   it("prefers a normalized email over a conflicting name", () => {
     const matcher = createAssigneeMatcher(members);
-    expect(matcher.match({ email: " ana@example.COM ", name: "Bo" })).toBe(
-      "u-ana",
+    expect(matcher.match([{ email: " ana@example.COM ", name: "Bo" }])).toEqual(
+      ["u-ana"],
     );
     expect(matcher.warning()).toBeNull();
     expect(
-      matcher.match({ email: "ana@elsewhere.com", name: "Ana Lima" }),
-    ).toBe(null);
+      matcher.match([{ email: "ana@elsewhere.com", name: "Ana Lima" }]),
+    ).toEqual([]);
   });
 
   it("falls back to a unique, exact name when the source hides emails", () => {
     const matcher = createAssigneeMatcher(members);
-    expect(matcher.match({ name: "  ana lima " })).toBe("u-ana");
-    expect(matcher.match({ name: "Ana" })).toBeNull();
-    expect(matcher.match({ name: "Sam" })).toBeNull();
+    expect(matcher.match([{ name: "  ana lima " }])).toEqual(["u-ana"]);
+    expect(matcher.match([{ name: "Ana" }])).toEqual([]);
+    expect(matcher.match([{ name: "Sam" }])).toEqual([]);
   });
 
   it("ignores tasks without an assignee", () => {
     const matcher = createAssigneeMatcher(members);
-    expect(matcher.match(undefined)).toBeNull();
-    expect(matcher.match({ name: " " })).toBeNull();
+    expect(matcher.match([])).toEqual([]);
+    expect(matcher.match([{ name: " " }])).toEqual([]);
     expect(matcher.warning()).toBeNull();
+  });
+
+  it("keeps everyone it can match and counts a task once", () => {
+    const matcher = createAssigneeMatcher(members);
+    expect(
+      matcher.match([
+        { name: "Cy" },
+        { name: "Bo" },
+        { name: "Dee" },
+        { name: "Ana Lima" },
+        { email: "bo@example.com" },
+      ]),
+    ).toEqual(["u-bo", "u-ana"]);
+    expect(matcher.warning()).toContain("1 task was assigned");
   });
 
   it("summarises the people it could not match", () => {
     const matcher = createAssigneeMatcher(members);
-    matcher.match({ name: "Cy", email: "cy@example.com" });
-    matcher.match({ name: "Cy", email: "cy@example.com" });
-    matcher.match({ email: "dee@example.com" });
+    matcher.match([{ name: "Cy", email: "cy@example.com" }]);
+    matcher.match([{ name: "Cy", email: "cy@example.com" }]);
+    matcher.match([{ email: "dee@example.com" }]);
 
     expect(matcher.warning()).toBe(
       "3 tasks were assigned to people who are not members of this workspace (Cy, dee@example.com). Invite them, then assign the tasks.",

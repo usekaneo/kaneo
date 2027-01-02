@@ -8,12 +8,14 @@ export type UpdateGithubIntegrationRequest = InferRequestType<
 
 async function updateGithubIntegration(
   projectId: string,
+  integrationId: string,
   json: UpdateGithubIntegrationRequest,
 ) {
   const response = await client["github-integration"].project[
     ":projectId"
   ].$patch({
     param: { projectId },
+    query: { integrationId },
     json,
   });
 

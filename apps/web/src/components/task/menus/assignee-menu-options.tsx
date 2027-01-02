@@ -12,7 +12,8 @@ type AssignableMember = {
 
 export function assigneeMenuOptions(
   members: AssignableMember[],
-  current: string | null | undefined,
+  selectedIds: string[],
+  unassigned: boolean,
   unassignedLabel: string,
 ): OptionMenuItem[] {
   return [
@@ -20,7 +21,7 @@ export function assigneeMenuOptions(
       value: "",
       label: unassignedLabel,
       icon: <UnassignedAvatar className="size-4 text-[8px]" />,
-      selected: current !== undefined && !current,
+      selected: unassigned,
     },
     ...members.map((member) => ({
       value: member.id,
@@ -33,7 +34,7 @@ export function assigneeMenuOptions(
           </AvatarFallback>
         </Avatar>
       ),
-      selected: member.id === current,
+      selected: selectedIds.includes(member.id),
     })),
   ];
 }

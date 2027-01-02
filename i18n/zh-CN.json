@@ -218,7 +218,9 @@
 				"opening": "正在打开 {{provider}}…",
 				"stuck": "页面没有跳转？",
 				"continue": "前往 {{provider}}"
-			}
+			},
+			"useCode": "改用邮箱验证码登录",
+			"usePassword": "改用密码登录"
 		},
 		"providers": {
 			"google": "Google",
@@ -1125,7 +1127,12 @@
 			"rowActions": "{{name}} 的操作",
 			"sectionDescription": "重命名标签或更改颜色，会同步更新所有使用该标签的任务。",
 			"sectionTitle": "工作区标签",
-			"subtitleWithWorkspace": "标签由 {{workspaceName}} 中的所有项目共享。"
+			"subtitleWithWorkspace": "标签由 {{workspaceName}} 中的所有项目共享。",
+			"colorInvalid": "请输入十六进制颜色，例如 #1d4ed8",
+			"customColor": "自定义十六进制颜色",
+			"customColorPlaceholder": "自定义，例如 #1d4ed8",
+			"pickColor": "选择自定义颜色",
+			"useColor": "使用此颜色"
 		},
 		"projectGeneral": {
 			"pageTitle": "项目设置",
@@ -1181,7 +1188,15 @@
 			"moveDialogTitle": "移动到其他工作区？",
 			"moveTargetLabel": "工作区",
 			"moving": "正在移动...",
-			"tasksTitle": "任务"
+			"tasksTitle": "任务",
+			"archiveModalConfirm": "归档项目",
+			"archiveModalDescription": "“{{name}}” — 项目将从列表中隐藏，你可以稍后恢复。",
+			"archiveModalTitle": "归档项目？",
+			"archiveProject": "归档项目",
+			"archiveProjectDescription": "“{{name}}” — 项目将从列表中隐藏，你可以稍后恢复。",
+			"archiving": "正在归档…",
+			"toastArchived": "项目已归档",
+			"toastArchiveError": "无法归档项目"
 		},
 		"projectIntegrations": {
 			"pageTitle": "集成",
@@ -1468,6 +1483,8 @@
 			"threadIdPlaceholder": "用于论坛话题",
 			"chatLabelLabel": "聊天名称",
 			"chatLabelPlaceholder": "工程更新",
+			"disableLinkPreviewLabel": "隐藏链接预览",
+			"disableLinkPreviewHint": "Telegram 通知将不显示 Kaneo 页面的预览。",
 			"connect": "连接 Telegram",
 			"botTokenSavedPlaceholder": "已保存。粘贴新的令牌即可替换。",
 			"loadError": "无法加载 Telegram 设置。"
@@ -1710,7 +1727,7 @@
 				"createdForSso": "已为单点登录创建用户。",
 				"createdLinkFailed": "用户已创建。密码邮件发送失败；请重试“发送密码重置链接”。",
 				"createdLinkSent": "用户已创建。密码链接已发送至 {{email}}。",
-				"createdNoSmtp": "用户已创建。请设置 SMTP_HOST 以发送密码链接。",
+				"createdNoSmtp": "用户已创建。请配置邮件以发送密码链接。",
 				"createError": "创建用户失败",
 				"emailError": "邮件无法发送",
 				"emailVerified": "邮箱已标记为已验证",
@@ -1724,7 +1741,7 @@
 				"submit": "创建用户",
 				"title": "创建用户",
 				"nameRequired": "请输入名称",
-				"hintNoEmail": "设置 SMTP_HOST 以发送密码链接。"
+				"hintNoEmail": "配置邮件以发送密码链接。"
 			},
 			"details": {
 				"emailStatus": "邮箱",
@@ -2497,6 +2514,7 @@
 			"webhookUrlLabel": "Webhook 地址"
 		},
 		"codeHosting": {
+			"addRepository": "添加仓库",
 			"browse": "浏览",
 			"changeToken": "更换令牌",
 			"checking": "正在检查访问权限…",
@@ -2504,6 +2522,10 @@
 			"chooseRepositoryTitle": "选择仓库",
 			"connectProject": "连接项目",
 			"connectRepository": "连接仓库",
+			"createIssuesDisabled": "新任务不再在此仓库中创建 Issue。",
+			"createIssuesEnabled": "新任务现在会在此仓库中创建 Issue。",
+			"createIssuesHint": "新任务会在此处创建 Issue。无论是否开启，已关联的 Issue 都会保持同步。",
+			"createIssuesTitle": "为新任务创建 Issue",
 			"copied": "已复制",
 			"copyFailed": "无法复制到剪贴板。",
 			"copySecret": "复制密钥",
@@ -2581,7 +2603,10 @@
 				"webhookCreated": "创建了 Webhook",
 				"webhookDeleted": "删除了 Webhook",
 				"webhookSecretRotated": "轮换了 Webhook 密钥",
-				"webhookUpdated": "更新了 Webhook"
+				"webhookUpdated": "更新了 Webhook",
+				"instanceEmailCodeSignInUpdated": "更改了邮箱验证码登录",
+				"instanceEmailRemoved": "移除了邮件设置",
+				"instanceEmailUpdated": "更新了邮件设置"
 			},
 			"categories": {
 				"all": "所有操作",
@@ -2660,7 +2685,7 @@
 			"checkedAt": "检查于 {{time}}",
 			"email": {
 				"down": "无法连接邮件服务器（{{code}}）",
-				"notConfigured": "设置 SMTP_HOST 和 SMTP_FROM 以启用电子邮件。",
+				"notConfigured": "在设置中配置邮件服务器以启用电子邮件。",
 				"ok": "已连接到邮件服务器",
 				"send": "发送测试邮件",
 				"sending": "发送中…",
@@ -2769,8 +2794,8 @@
 			"warnings": {
 				"noSecondAdmin": "仅有一位管理员可访问。请在用户管理中指定第二位管理员。",
 				"redisUnreachable": "Redis 不可用。请检查连接。",
-				"registrationWithoutEmail": "注册已开放但未配置邮件。请配置 SMTP 或设置 DISABLE_REGISTRATION=true。",
-				"smtpNotConfigured": "邮件未配置。请设置 SMTP_HOST 和 SMTP_FROM。",
+				"registrationWithoutEmail": "注册已开放但未配置邮件。请在设置中配置邮件服务器或关闭注册。",
+				"smtpNotConfigured": "邮件未配置。请在设置中添加邮件服务器。",
 				"smtpUnreachable": "邮件服务不可用。请检查 SMTP 设置。",
 				"storageIncomplete": "存储设置不完整。请检查 S3 设置。",
 				"storageUnreachable": "存储需要处理。请检查 S3 访问权限。"
@@ -2931,6 +2956,36 @@
 			"secretHint": "留空则保留当前密钥。Tangled 中需填写相同的密钥。",
 			"webhookUrl": "Webhook 地址",
 			"repositoryDidHint": "如需更改仓库 DID，请断开并重新连接 Tangled。"
+		},
+		"adminEmail": {
+			"codeSignIn": "使用邮箱验证码登录",
+			"codeSignInDescription": "通过邮件发送验证码。已设置密码的用户仍可使用密码登录。",
+			"codeSignInNeedsTest": "请先发送测试邮件",
+			"confirmAction": "已收到，开启",
+			"confirmDescription": "用户将被要求输入收件箱中的验证码。未设置密码的用户只能在邮件功能正常时登录。",
+			"confirmTitle": "测试邮件是否已收到？",
+			"edit": "编辑",
+			"fields": {
+				"from": "发件人地址",
+				"host": "主机",
+				"password": "密码",
+				"port": "端口",
+				"security": "安全",
+				"username": "用户名"
+			},
+			"loadError": "无法加载邮件设置。",
+			"verificationLock": "更改邮件服务器前，请先关闭强制邮箱验证。",
+			"notSetUp": "尚未设置。密码重置、邀请和通知不会通过邮件发送。",
+			"notTested": "尚未使用这些设置进行测试",
+			"passwordKept": "已保存。留空则保持不变",
+			"remove": "移除",
+			"removeDescription": "Kaneo 将停止发送邮件并删除已保存的密码。从未设置密码的用户在邮件功能恢复前将无法登录。",
+			"removeTitle": "移除邮件服务器？",
+			"saveTurnsOffCodes": "保存后将关闭邮箱验证码登录，直到你再次发送测试邮件。",
+			"server": "邮件服务器",
+			"setUp": "设置",
+			"tested": "上次通过测试：{{date}}",
+			"title": "邮件"
 		}
 	},
 	"navigation": {
@@ -2966,7 +3021,7 @@
 			"inbox": "收件箱",
 			"invitePeople": "邀请成员",
 			"myTasks": "我的任务",
-			"tasks": "Tasks"
+			"tasks": "任务"
 		},
 		"projectList": {
 			"viewProject": "查看项目",
@@ -3125,7 +3180,7 @@
 				"editorCodeBlock": "代码块",
 				"editorUndo": "撤销",
 				"editorRedo": "重做",
-				"goToWorkspaceTasks": "Go to workspace tasks"
+				"goToWorkspaceTasks": "前往工作区任务"
 			},
 			"title": "键盘快捷键",
 			"searchPlaceholder": "按操作或按键搜索",
@@ -3219,6 +3274,7 @@
 	"activity": {
 		"assignedToSelf": "将任务指派给了自己",
 		"unassigned": "取消了任务指派",
+		"unassignedPerson": "取消了对 {{name}} 的分配",
 		"assignedTo": "将任务指派给 {{name}}",
 		"changedStatus": "将状态从 {{from}} 改为 {{to}}",
 		"changedPriority": "将优先级从 {{from}} 改为 {{to}}",
@@ -3501,7 +3557,8 @@
 				"saved": "已保存",
 				"saving": "正在保存…",
 				"saveFailed": "更改保存失败",
-				"retrySave": "重试"
+				"retrySave": "重试",
+				"videoNotSupported": "你的浏览器无法播放此视频。请下载后观看。"
 			},
 			"description": {
 				"collapse": "收起",
@@ -3557,7 +3614,12 @@
 			"searchError": "无法加载任务",
 			"searchPlaceholder": "搜索任务...",
 			"searchPrompt": "输入内容以搜索任务",
-			"parentIndicator": "{{title}} 的子任务"
+			"parentIndicator": "{{title}} 的子任务",
+			"nestedCount_other": "{{count}} 个子任务",
+			"moveTitle": "同时移动子任务吗？",
+			"moveDescription": "这些子任务可以随父任务一起移动到 {{status}}。",
+			"moveKeep": "保留子任务",
+			"moveConfirm": "移动子任务"
 		},
 		"properties": {
 			"title": "属性",
@@ -3685,7 +3747,9 @@
 			"fields": {
 				"position": "手动（位置）",
 				"createdAt": "创建日期",
+				"updatedAt": "最近更新",
 				"priority": "优先级",
+				"startDate": "开始日期",
 				"dueDate": "截止日期",
 				"title": "标题",
 				"number": "任务编号"
@@ -3699,7 +3763,7 @@
 				"assignee": "负责人",
 				"dueDate": "截止日期",
 				"labels": "标签",
-				"project": "Project"
+				"project": "项目"
 			},
 			"operators": {
 				"isAnyOf": "为以下任一",
@@ -3713,9 +3777,10 @@
 			"allCustomFieldValues": "所有值",
 			"noCustomFieldValues": "没有自定义字段的值",
 			"noValuesUsedYet": "还没有使用过任何值",
-			"moreMembers_other": "{{count}} more people",
-			"quickFilterLabel": "Filter by assignee",
-			"unassigned": "Unassigned"
+			"moreMembers_other": "还有 {{count}} 人",
+			"quickFilterLabel": "按负责人筛选",
+			"unassigned": "未分配",
+			"moreMembers_one": "还有 {{count}} 人"
 		},
 		"calendar": {
 			"wrapTaskTitles": "任务标题换行显示",
@@ -3931,6 +3996,20 @@
 			"includeSubtasks": "包含子任务",
 			"useProjectDefault": "使用项目默认设置"
 		},
+		"savedViews": {
+			"title": "已保存的视图",
+			"empty": "保存当前的筛选、排序和布局，以便稍后再次打开。",
+			"saveCurrent": "保存当前视图",
+			"name": "视图名称",
+			"save": "保存",
+			"actions": "{{name}} 的操作",
+			"rename": "重命名",
+			"update": "更新为当前视图",
+			"updated": "视图已更新",
+			"deleteTitle": "删除“{{name}}”？",
+			"deleteDescription": "仅删除已保存的视图，您的任务不会改变。",
+			"loadError": "无法加载已保存的视图。"
+		},
 		"filterBar": {
 			"label": "已应用的筛选",
 			"removeFilter": "移除“{{name}}”筛选",
@@ -4055,7 +4134,13 @@
 				"noAccessTitle": "你没有访问此项目的权限",
 				"notFoundDescription": "此项目不存在或已被删除。",
 				"notFoundTitle": "没有找到项目"
-			}
+			},
+			"active": "进行中",
+			"archived": "已归档",
+			"noArchived": "没有已归档的项目",
+			"retry": "重试",
+			"restore": "恢复项目",
+			"restored": "项目已恢复"
 		},
 		"search": {
 			"pageTitle": "搜索",
@@ -4153,17 +4238,17 @@
 			"title": "工作区已归档"
 		},
 		"tasks": {
-			"empty": "No open tasks",
-			"emptyDescription": "Tasks from every project you can see in this workspace show up here.",
-			"emptyFiltered": "No tasks match the current filters.",
-			"loadError": "Tasks couldn't be loaded.",
-			"moveFailed": "The task could not be moved.",
-			"moveNotAvailable": "{{project}} has no \"{{column}}\" column. Open the task to change its status.",
-			"pageTitle": "Tasks",
-			"retry": "Retry",
-			"showCompleted": "Show completed tasks",
-			"allWorkspaces": "All workspaces",
-			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+			"empty": "暂无未完成任务",
+			"emptyDescription": "此工作区中你可查看的所有项目里的任务都会显示在这里。",
+			"emptyFiltered": "没有符合当前筛选条件的任务。",
+			"loadError": "无法加载任务。",
+			"moveFailed": "无法移动该任务。",
+			"moveNotAvailable": "{{project}} 没有“{{column}}”列。请打开该任务以更改其状态。",
+			"pageTitle": "任务",
+			"retry": "重试",
+			"showCompleted": "显示已完成任务",
+			"allWorkspaces": "所有工作区",
+			"truncated": "已显示 {{total}} 个任务中的 {{shown}} 个。请缩小筛选范围以查看其余任务。"
 		}
 	},
 	"team": {

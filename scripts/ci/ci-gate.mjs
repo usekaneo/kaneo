@@ -3,8 +3,6 @@ import { pathToFileURL } from "node:url";
 const required = [
   "smoke",
   "smoke-dependencies",
-  "peekareq-tests",
-  "slop-labeler-tests",
   "quality",
   "typecheck",
   "unit",

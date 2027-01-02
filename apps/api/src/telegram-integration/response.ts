@@ -19,6 +19,10 @@ export const telegramIntegrationSchema = z
     chatLabel: z.string().nullable().openapi({
       description: "A human-readable name for the chat, shown in the UI.",
     }),
+    disableLinkPreview: z.boolean().openapi({
+      description:
+        "When true, Telegram notifications do not show a link preview.",
+    }),
     botTokenConfigured: z.boolean(),
     maskedBotToken: z.string(),
     events: integrationEventsSchema,

@@ -4,7 +4,6 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
-  type HeadObjectCommandOutput,
   PutObjectCommand,
   S3Client,
   type S3ClientConfig,
@@ -18,7 +17,14 @@ import {
   headUploadedObject,
   isMissingObjectError,
 } from "./head-uploaded-object";
+import { getObjectStore } from "./object-store";
 import { withPresignedUrlOrigin } from "./presigned-url-origin";
+import { proxiedBackend } from "./proxied-backend";
+import type {
+  AssetObject,
+  ObjectInfo,
+  StorageBackend,
+} from "./storage-backend";
 
 config();
 
@@ -51,10 +57,7 @@ type StorageConfig = {
   secretAccessKey: string;
   publicBaseUrl?: string;
   presignedUrlOrigin?: string;
-  keyPrefix: string;
   forcePathStyle: boolean;
-  maxImageUploadBytes: number;
-  presignTtlSeconds: number;
 };
 
 type TaskImageUploadContext = {
@@ -66,32 +69,11 @@ type TaskImageUploadContext = {
   contentType: string;
 };
 
-type TaskImageUploadUrl = {
-  key: string;
-  uploadUrl: string;
-  headers: Record<string, string>;
-};
-
 type ProjectBackgroundUploadContext = {
   workspaceId: string;
   projectId: string;
   contentType: string;
   size: number;
-};
-
-type ProjectBackgroundUploadUrl = {
-  key: string;
-  uploadUrl: string;
-  version: string;
-  headers: Record<string, string>;
-};
-
-type AssetObject = {
-  body: unknown;
-  contentType: string | undefined;
-  contentLength: number | undefined;
-  etag: string | undefined;
-  lastModified: Date | undefined;
 };
 
 let clientCache:
@@ -157,6 +139,13 @@ function storageSecret(name: string) {
   }
 }
 
+function getPresignTtlSeconds() {
+  return parsePositiveInt(
+    process.env.S3_PRESIGN_TTL_SECONDS,
+    DEFAULT_PRESIGN_TTL_SECONDS,
+  );
+}
+
 export function getStorageConfig(): StorageConfig {
   const endpoint = env("S3_ENDPOINT");
   const bucket = env("S3_BUCKET");
@@ -181,16 +170,7 @@ export function getStorageConfig(): StorageConfig {
     secretAccessKey,
     publicBaseUrl: env("S3_PUBLIC_BASE_URL") || undefined,
     presignedUrlOrigin: env("S3_PRESIGNED_URL_ORIGIN") || undefined,
-    keyPrefix: env("S3_KEY_PREFIX"),
     forcePathStyle: parseBoolean(process.env.S3_FORCE_PATH_STYLE, true),
-    maxImageUploadBytes: parsePositiveInt(
-      process.env.S3_MAX_IMAGE_UPLOAD_BYTES,
-      DEFAULT_MAX_IMAGE_UPLOAD_BYTES,
-    ),
-    presignTtlSeconds: parsePositiveInt(
-      process.env.S3_PRESIGN_TTL_SECONDS,
-      DEFAULT_PRESIGN_TTL_SECONDS,
-    ),
   };
 }
 
@@ -239,6 +219,83 @@ function getClient(config: StorageConfig) {
   const client = new S3Client(clientConfig);
   clientCache = { cacheKey, client };
   return client;
+}
+
+function s3Backend(config: StorageConfig): StorageBackend {
+  const client = getClient(config);
+  const Bucket = config.bucket;
+
+  return {
+    async createUpload({ key, contentType, size }) {
+      const command = new PutObjectCommand({
+        Bucket,
+        Key: key,
+        ContentType: contentType,
+        ContentLength: size,
+      });
+      const uploadUrl = await getSignedUrl(client, command, {
+        expiresIn: getPresignTtlSeconds(),
+        signableHeaders: new Set(["content-length", "content-type"]),
+      });
+      return {
+        uploadUrl: withPresignedUrlOrigin(uploadUrl, config.presignedUrlOrigin),
+        // The browser supplies Content-Length from the File body. It is signed,
+        // but must not be set by JS because it is a forbidden request header.
+        headers: { "Content-Type": contentType },
+      };
+    },
+    async head(key, abortSignal) {
+      const object = await headUploadedObject(client, Bucket, key, abortSignal);
+      return {
+        size: object.ContentLength,
+        // S3 always stores a type, so a missing one must fail verification.
+        contentType: object.ContentType ?? "",
+      };
+    },
+    async read(key, range) {
+      const response = await client.send(
+        new GetObjectCommand({ Bucket, Key: key, Range: range }),
+      );
+      if (!response.Body) throw new Error("Storage object body is missing.");
+      return {
+        body:
+          "transformToWebStream" in response.Body
+            ? response.Body.transformToWebStream()
+            : Readable.toWeb(response.Body as Readable),
+        contentType: response.ContentType,
+        contentLength: response.ContentLength,
+        contentRange: response.ContentRange,
+        etag: response.ETag,
+        lastModified: response.LastModified,
+      };
+    },
+    async copy(sourceKey, destinationKey) {
+      await client.send(
+        new CopyObjectCommand({
+          Bucket,
+          CopySource: [Bucket, ...sourceKey.split("/")]
+            .map(encodeURIComponent)
+            .join("/"),
+          Key: destinationKey,
+        }),
+      );
+    },
+    async remove(key, abortSignal) {
+      await client.send(new DeleteObjectCommand({ Bucket, Key: key }), {
+        abortSignal,
+      });
+    },
+    async probe(abortSignal) {
+      await client.send(new HeadBucketCommand({ Bucket }), { abortSignal });
+    },
+  };
+}
+
+function getBackend(): StorageBackend {
+  const store = getObjectStore();
+  return store
+    ? proxiedBackend(store, getPresignTtlSeconds())
+    : s3Backend(getStorageConfig());
 }
 
 function sanitizePathSegment(value: string) {
@@ -320,7 +377,10 @@ function buildProjectBackgroundObjectKeyPrefix(
   ].join("/");
 }
 
-function applyKeyPrefix(prefix: string, key: string) {
+/** Throws when storage is not configured. */
+function applyKeyPrefix(key: string) {
+  getBackend();
+  const prefix = env("S3_KEY_PREFIX");
   if (!prefix) return key;
   const trimmed = prefix.replace(/\/+$/, "");
   return `${trimmed}/${key}`;
@@ -376,64 +436,22 @@ export function validateProjectBackgroundUploadInput(
 
 export async function createTaskImageUploadUrl(
   context: TaskImageUploadContext & { size: number },
-): Promise<TaskImageUploadUrl> {
+) {
   validateTaskAssetUploadInput(context.contentType, context.size);
-  const config = getStorageConfig();
-  const client = getClient(config);
-  const rawKey = buildObjectKey(context);
-  const key = applyKeyPrefix(config.keyPrefix, rawKey);
-
-  const command = new PutObjectCommand({
-    Bucket: config.bucket,
-    Key: key,
-    ContentType: context.contentType,
-    ContentLength: context.size,
-  });
-
-  const uploadUrl = await getSignedUrl(client, command, {
-    expiresIn: config.presignTtlSeconds,
-    signableHeaders: new Set(["content-length", "content-type"]),
-  });
-
-  return {
-    key,
-    uploadUrl: withPresignedUrlOrigin(uploadUrl, config.presignedUrlOrigin),
-    headers: {
-      // The browser supplies Content-Length from the File body. It is signed,
-      // but must not be set by JS because it is a forbidden request header.
-      "Content-Type": context.contentType,
-    },
-  };
+  const key = applyKeyPrefix(buildObjectKey(context));
+  return { key, ...(await getBackend().createUpload({ ...context, key })) };
 }
 
 export async function createProjectBackgroundUploadUrl(
   context: ProjectBackgroundUploadContext,
-): Promise<ProjectBackgroundUploadUrl> {
+) {
   validateProjectBackgroundUploadInput(context.contentType, context.size);
-  const config = getStorageConfig();
-  const client = getClient(config);
   const { rawKey, version } = buildProjectBackgroundObjectKey(context);
-  const key = applyKeyPrefix(config.keyPrefix, rawKey);
-
-  const command = new PutObjectCommand({
-    Bucket: config.bucket,
-    Key: key,
-    ContentType: context.contentType,
-    ContentLength: context.size,
-  });
-
-  const uploadUrl = await getSignedUrl(client, command, {
-    expiresIn: config.presignTtlSeconds,
-    signableHeaders: new Set(["content-length", "content-type"]),
-  });
-
+  const key = applyKeyPrefix(rawKey);
   return {
     key,
-    uploadUrl: withPresignedUrlOrigin(uploadUrl, config.presignedUrlOrigin),
     version,
-    headers: {
-      "Content-Type": context.contentType,
-    },
+    ...(await getBackend().createUpload({ ...context, key })),
   };
 }
 
@@ -444,12 +462,11 @@ export async function verifyTaskAssetUpload(
   key: string,
   expected: { size: number; contentType: string },
 ) {
-  const config = getStorageConfig();
-  const client = getClient(config);
+  const backend = getBackend();
   const abortSignal = AbortSignal.timeout(10_000);
-  let object: HeadObjectCommandOutput;
+  let object: ObjectInfo;
   try {
-    object = await headUploadedObject(client, config.bucket, key, abortSignal);
+    object = await backend.head(key, abortSignal);
   } catch (error) {
     if (isMissingObjectError(error)) {
       throw new InvalidUploadedAssetError("Uploaded object was not found.");
@@ -462,15 +479,12 @@ export async function verifyTaskAssetUpload(
     throw new Error("Unable to verify uploaded object.");
   }
 
-  const size = object.ContentLength;
-  if (typeof size === "number" && size > config.maxImageUploadBytes) {
+  const { size, contentType = expected.contentType } = object;
+  if (typeof size === "number" && size > getMaxImageUploadBytes()) {
     // Also remove oversized objects made with a still-valid older upload URL.
     // Invalid client size claims never cause deletion of an in-limit object.
     try {
-      await client.send(
-        new DeleteObjectCommand({ Bucket: config.bucket, Key: key }),
-        { abortSignal },
-      );
+      await backend.remove(key, abortSignal);
     } catch (error) {
       console.error(
         "Unable to remove oversized uploaded object:",
@@ -486,43 +500,35 @@ export async function verifyTaskAssetUpload(
     !Number.isSafeInteger(size) ||
     !size ||
     size !== expected.size ||
-    !object.ContentType ||
-    object.ContentType.toLowerCase() !== expected.contentType.toLowerCase()
+    contentType.toLowerCase() !== expected.contentType.toLowerCase()
   ) {
     throw new InvalidUploadedAssetError(
       "Uploaded object does not match the declared size and content type.",
     );
   }
-  return { size, contentType: object.ContentType };
+  return { size, contentType };
 }
 
 export function isStorageConfigured() {
   try {
-    getStorageConfig();
+    getBackend();
     return true;
   } catch {
     return false;
   }
 }
 
-/** Check that the bucket answers with the configured credentials. */
+/** Check that storage answers with the configured credentials. */
 export async function headStorageBucket(abortSignal: AbortSignal) {
-  const config = getStorageConfig();
-  await getClient(config).send(
-    new HeadBucketCommand({ Bucket: config.bucket }),
-    {
-      abortSignal,
-    },
-  );
+  await getBackend().probe(abortSignal);
 }
 
 export function assertTaskImageKeyMatchesContext(
   key: string,
   context: Omit<TaskImageUploadContext, "filename" | "contentType">,
 ) {
-  const config = getStorageConfig();
   const objectPrefix = buildObjectKeyPrefix(context);
-  const fullPrefix = `${applyKeyPrefix(config.keyPrefix, objectPrefix)}/`;
+  const fullPrefix = `${applyKeyPrefix(objectPrefix)}/`;
 
   if (!key.startsWith(fullPrefix)) {
     return false;
@@ -540,9 +546,8 @@ export function assertProjectBackgroundKeyMatchesContext(
     version: string;
   },
 ) {
-  const config = getStorageConfig();
   const objectPrefix = buildProjectBackgroundObjectKeyPrefix(context);
-  const fullPrefix = `${applyKeyPrefix(config.keyPrefix, objectPrefix)}/`;
+  const fullPrefix = `${applyKeyPrefix(objectPrefix)}/`;
 
   if (!key.startsWith(fullPrefix)) {
     return false;
@@ -557,32 +562,11 @@ export function assertProjectBackgroundKeyMatchesContext(
   return suffix === `background-${context.version}`;
 }
 
-export async function getPrivateObject(key: string): Promise<AssetObject> {
-  const config = getStorageConfig();
-  const client = getClient(config);
-  const response = await client.send(
-    new GetObjectCommand({
-      Bucket: config.bucket,
-      Key: key,
-    }),
-  );
-
-  if (!response.Body) {
-    throw new Error("Storage object body is missing.");
-  }
-
-  const body =
-    "transformToWebStream" in response.Body
-      ? response.Body.transformToWebStream()
-      : Readable.toWeb(response.Body as Readable);
-
-  return {
-    body,
-    contentType: response.ContentType,
-    contentLength: response.ContentLength,
-    etag: response.ETag,
-    lastModified: response.LastModified,
-  };
+export async function getPrivateObject(
+  key: string,
+  range?: string,
+): Promise<AssetObject> {
+  return getBackend().read(key, range);
 }
 
 export async function copyTaskAssetObject({
@@ -592,30 +576,11 @@ export async function copyTaskAssetObject({
   sourceKey: string;
   destination: TaskImageUploadContext;
 }): Promise<string> {
-  const config = getStorageConfig();
-  const client = getClient(config);
-  const key = applyKeyPrefix(config.keyPrefix, buildObjectKey(destination));
-
-  await client.send(
-    new CopyObjectCommand({
-      Bucket: config.bucket,
-      CopySource: [config.bucket, ...sourceKey.split("/")]
-        .map(encodeURIComponent)
-        .join("/"),
-      Key: key,
-    }),
-  );
-
+  const key = applyKeyPrefix(buildObjectKey(destination));
+  await getBackend().copy(sourceKey, key);
   return key;
 }
 
 export async function deleteS3Object(key: string): Promise<void> {
-  const config = getStorageConfig();
-  const client = getClient(config);
-  await client.send(
-    new DeleteObjectCommand({
-      Bucket: config.bucket,
-      Key: key,
-    }),
-  );
+  await getBackend().remove(key);
 }

@@ -4,7 +4,8 @@ export default defineConfig({
   run: {
     tasks: {
       "check:types": {
-        command: "tsc --noEmit -p tsconfig.json",
+        command:
+          "tsc --noEmit --incremental --checkers 2 --tsBuildInfoFile .cache/typecheck.tsbuildinfo -p tsconfig.json",
         dependsOn: [
           { task: "compile", from: ["dependencies", "devDependencies"] },
         ],

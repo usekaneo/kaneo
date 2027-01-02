@@ -17,6 +17,7 @@ import { createExternalLink } from "../../apps/api/src/plugins/github/services/l
 import { withIntegrationLink } from "../../apps/api/src/plugins/github/services/with-integration-link";
 import type { TaskCreatedEvent } from "../../apps/api/src/plugins/types";
 import { withTaskSyncCreation } from "../../apps/api/src/plugins/sync/create-task-issue";
+import * as leases from "../../apps/api/src/plugins/sync/lease";
 import { outgoingPredicate } from "../../apps/api/src/plugins/sync/task-predicate";
 import {
   canSyncTask,
@@ -652,17 +653,17 @@ describe("reviewed sync resume", () => {
     const f = await paused();
     await expect(
       db.transaction(async (tx) => {
-        const load = tx.query.integrationTable.findFirst.bind(
+        const load = tx.query.integrationTable.findMany.bind(
           tx.query.integrationTable,
         );
-        vi.spyOn(tx.query.integrationTable, "findFirst").mockImplementationOnce(
+        vi.spyOn(tx.query.integrationTable, "findMany").mockImplementationOnce(
           (config) =>
             interceptQuery(load(config), async (execute) => {
-              const integration = await execute();
+              const integrations = await execute();
               await db
                 .delete(schema.integrationTable)
                 .where(eq(schema.integrationTable.id, f.integration.id));
-              return integration;
+              return integrations;
             }),
         );
         await lockResumeScope(
@@ -688,15 +689,25 @@ describe("reviewed sync resume", () => {
       owner: "crashed-test-instance",
       expiresAt: new Date(Date.now() + 15 * 60_000),
     });
-    const response = await f.request(`/links/${f.link.id}/resume`, "POST", {
-      source: "kaneo",
-      token: "a".repeat(64),
-    });
-    expect(response.status).toBe(409);
-    expect(await readErrorBody(response)).toMatchObject({
-      message: "Synchronization is busy; retry shortly",
-      code: "CONFLICT",
-    });
+    const acquire = leases.withSyncLease;
+    const lease = vi
+      .spyOn(leases, "withSyncLease")
+      .mockImplementationOnce((key, run) =>
+        acquire(key, run, { maxWaitMs: 120 }),
+      );
+    try {
+      const response = await f.request(`/links/${f.link.id}/resume`, "POST", {
+        source: "kaneo",
+        token: "a".repeat(64),
+      });
+      expect(response.status).toBe(409);
+      expect(await readErrorBody(response)).toMatchObject({
+        message: "Synchronization is busy; retry shortly",
+        code: "CONFLICT",
+      });
+    } finally {
+      lease.mockRestore();
+    }
     expect(provider.read).not.toHaveBeenCalled();
     expect(provider.write).not.toHaveBeenCalled();
     expect((await db.query.jobLeaseTable.findFirst())?.owner).toBe(
@@ -1019,9 +1030,9 @@ describe("reviewed sync resume", () => {
         f.workspace.id,
       );
       const query = getDatabase().query.integrationTable;
-      const findFirst = query.findFirst.bind(query);
-      vi.spyOn(query, "findFirst").mockImplementationOnce((...args) =>
-        interceptQuery(findFirst(...args), async (execute) => {
+      const findMany = query.findMany.bind(query);
+      vi.spyOn(query, "findMany").mockImplementationOnce((...args) =>
+        interceptQuery(findMany(...args), async (execute) => {
           await moveProject(
             f.project.id,
             f.workspace.id,

@@ -44,7 +44,7 @@ const FILTER_KEYS: Array<Exclude<keyof BoardFilters, "multiselectVersion">> = [
   "negated",
 ];
 
-function normalizeFilters(raw: unknown): BoardFilters {
+export function normalizeFilters(raw: unknown): BoardFilters {
   if (!raw || typeof raw !== "object") {
     return DEFAULT_FILTERS;
   }

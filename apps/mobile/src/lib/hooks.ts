@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { api } from "./api/endpoints";
 import type { Column, CustomFieldDefinition, Workspace } from "./api/types";
+import { loadWorkspaceLabels } from "./api/workspace-labels";
 import { inPositionOrder } from "./in-position-order";
 import { qk } from "./query";
 import { sessionStore, usePrefs, useSession } from "./session";
@@ -86,20 +87,7 @@ export function useMembers(workspaceId?: string | null, projectId?: string) {
 export function useWorkspaceLabels(workspaceId?: string | null) {
   return useQuery({
     queryKey: qk.labels(workspaceId ?? ""),
-    queryFn: async () => {
-      const list = await api.workspaceLabels(workspaceId!);
-      const seen = new Set<string>();
-      return list
-        .filter((label) => {
-          if (label.taskId || label.deletionStartedAt || seen.has(label.name))
-            return false;
-          seen.add(label.name);
-          return true;
-        })
-        .sort((a, b) =>
-          a.name.toLowerCase().localeCompare(b.name.toLowerCase()),
-        );
-    },
+    queryFn: () => loadWorkspaceLabels(workspaceId!),
     enabled: !!workspaceId,
   });
 }

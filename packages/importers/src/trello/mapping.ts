@@ -103,7 +103,6 @@ function mapCard(card: TrelloCard, context: CardContext): ImportedTask {
   const archived = Boolean(card.closed) || !listIsOpen;
   const startDate = toIsoDate(card.start);
   const createdAt = cardCreatedAt(card.id);
-  const assignee = mapAssignee(card.idMembers ?? [], context);
 
   return {
     key: card.id,
@@ -116,7 +115,7 @@ function mapCard(card: TrelloCard, context: CardContext): ImportedTask {
     ...(startDate ? { startDate } : {}),
     ...mapDueDate(card.due),
     ...(createdAt ? { createdAt } : {}),
-    ...(assignee ? { assignee } : {}),
+    assignees: mapAssignees(card.idMembers ?? [], context),
     labelKeys: [...new Set(card.idLabels ?? [])].filter((id) =>
       context.labels.has(id),
     ),
@@ -144,18 +143,16 @@ function cardDescription(
   ]);
 }
 
-function mapAssignee(
+function mapAssignees(
   memberIds: string[],
   context: CardContext,
-): ImportedPerson | undefined {
-  for (const id of memberIds) {
+): ImportedPerson[] {
+  return memberIds.flatMap((id) => {
     const member =
       context.members.get(id) ??
       (id === context.owner.id ? context.owner : undefined);
-    const person = trelloPerson(member, context.owner);
-    if (person) return person;
-  }
-  return undefined;
+    return trelloPerson(member, context.owner) ?? [];
+  });
 }
 
 function mapUsedLabels(
@@ -169,16 +166,9 @@ function mapUsedLabels(
 function boardWarnings(cards: TrelloCard[], tasks: ImportedTask[]): string[] {
   const warnings: string[] = [];
 
-  const sharedCards = cards.filter(
-    (card) => (card.idMembers?.length ?? 0) > 1,
-  ).length;
-  if (sharedCards > 0) {
-    warnings.push(
-      `${cardCount(sharedCards)} had more than one member. Kaneo keeps one assignee per task, so only the first member was kept.`,
-    );
-  }
-
-  if (tasks.some((task) => task.assignee && !task.assignee.email)) {
+  if (
+    tasks.some((task) => task.assignees.some((assignee) => !assignee.email))
+  ) {
     warnings.push(
       "Trello does not share members' email addresses, so assignees are matched to Kaneo members by full name.",
     );

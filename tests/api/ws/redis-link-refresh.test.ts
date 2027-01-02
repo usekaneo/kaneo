@@ -16,6 +16,25 @@ vi.mock("../../../apps/api/src/redis", () => ({
 
 it.each([
   {
+    type: "TASK_UPDATED",
+    projectId: "project",
+    taskId: "task",
+    statusChangeId: "change",
+  },
+  {
+    type: "TASK_RELATION_UPDATED",
+    projectId: "project",
+    taskId: "",
+    statusTaskId: "task",
+    statusChangeId: "change",
+  },
+  { type: "COMMENT_UPDATED", projectId: "project", taskId: "task" },
+  {
+    type: "WORKSPACE_PROJECTS_CHANGED",
+    projectId: "project",
+    workspaceId: "workspace",
+  },
+  {
     type: "PROJECT_UPDATED",
     projectId: "project",
     linksChanged: true,
@@ -38,7 +57,10 @@ it.each([
     handle(
       "kaneo:ws:*:broadcast",
       "kaneo:ws:project:broadcast",
-      JSON.stringify(broadcast),
+      JSON.stringify({
+        ...broadcast,
+        message: { ...message, projectResync: true },
+      }),
     );
     expect(receive).toHaveBeenCalledExactlyOnceWith(broadcast);
   } finally {
@@ -78,6 +100,7 @@ it("delivers only task and project IDs on the matching Redis channel for a custo
     send("project", { ...message, taskId: "" });
     send("project", {
       ...message,
+      projectResync: true,
       fieldName: "Private",
       newValue: "Secret",
       sourceTaskId: "other",

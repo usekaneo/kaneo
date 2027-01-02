@@ -3,11 +3,51 @@ title: "Files and uploads"
 description: "Choose where task images and attachments are stored."
 ---
 
-File storage is optional. Kaneo works without it, but people cannot upload files into task descriptions or comments until you configure an S3-compatible backend.
+File storage is optional. Kaneo works without it, but people cannot upload files into task descriptions or comments until you configure storage.
 
-Use [Silo](/core/installation/silo) to host storage yourself. If you already use a managed service, follow [AWS S3 or Cloudflare R2](/core/installation/storage-backends).
+- **One server:** use a [local folder](#local-folder). It needs no extra service.
+- **Azure:** use [Azure Blob Storage](#azure-blob-storage).
+- **S3:** host it yourself with [Silo](/core/installation/silo), or use [AWS S3 or Cloudflare R2](/core/installation/storage-backends).
 
-## How an upload works
+Changing the storage later does not move existing files.
+
+## Local folder
+
+Set `LOCAL_STORAGE_PATH=/app/apps/api/data` in `.env`, add this volume to `compose.yml`, and recreate the container:
+
+```yaml
+services:
+  kaneo:
+    volumes:
+      - kaneo_uploads:/app/apps/api/data
+
+volumes:
+  kaneo_uploads:
+```
+
+If you run several API instances, they must all share this folder. In Kubernetes, replicas on different nodes need a `ReadWriteMany` volume. See the [Helm chart example](https://github.com/usekaneo/kaneo/tree/main/charts/kaneo#storing-uploads-on-a-persistent-volume).
+
+<Warning>
+  `LOCAL_STORAGE_PATH` takes priority over the `S3_*` settings. If you set it on an instance that already uses S3, files stored in S3 stop loading. Kaneo does not copy them.
+</Warning>
+
+## Azure Blob Storage
+
+Create a private container and set its URL:
+
+```env
+AZURE_STORAGE_CONTAINER_URL=https://youraccount.blob.core.windows.net/kaneo
+```
+
+Kaneo signs in with [DefaultAzureCredential](https://learn.microsoft.com/azure/developer/javascript/sdk/authentication/credential-chains#defaultazurecredential-overview), which supports workload identity and managed identity. Give that identity the **Storage Blob Data Contributor** role on the container. You do not need an account key or CORS rules.
+
+When Kaneo deletes a file, it also deletes the blob's snapshots. To be able to recover deleted files, turn on [soft delete for blobs](https://learn.microsoft.com/azure/storage/blobs/soft-delete-blob-overview).
+
+## Upload size behind a proxy
+
+With a local folder or Azure, uploads pass through Kaneo. The bundled image accepts requests up to 25 MB, and your own proxy may have a lower limit.
+
+## How an S3 upload works
 
 ```mermaid
 sequenceDiagram
@@ -26,9 +66,9 @@ The browser and the Kaneo API must both reach `S3_ENDPOINT`. Use a hostname such
 
 The exception is [`S3_PRESIGNED_URL_ORIGIN`](/core/installation/environment-variables#object-storage): it points browser uploads at a same-origin reverse proxy that forwards them to `S3_ENDPOINT` with the signed `Host`. The browser then never reaches the storage endpoint, and only the Kaneo API needs to.
 
-The storage bucket stays private. Kaneo checks access and serves files through its own API. Images appear inline; PDFs, ZIPs, and other files appear as attachments.
+The storage bucket stays private. Kaneo checks access and serves files through its own API. Images appear inline, and MP4 and WebM videos play in the task when the browser supports their codec. PDFs, ZIPs, and other files appear as attachments.
 
-## Required configuration
+## Required S3 configuration
 
 ```env
 S3_ENDPOINT=https://files.example.com

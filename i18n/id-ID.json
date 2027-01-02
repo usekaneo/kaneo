@@ -218,7 +218,9 @@
 				"opening": "Membuka {{provider}}…",
 				"stuck": "Tidak ada yang terjadi?",
 				"continue": "Lanjutkan ke {{provider}}"
-			}
+			},
+			"useCode": "Email me a code instead",
+			"usePassword": "Use a password instead"
 		},
 		"providers": {
 			"google": "Google",
@@ -926,7 +928,15 @@
 			"moveDialogTitle": "Pindahkan ke ruang kerja lain?",
 			"moveTargetLabel": "Ruang kerja",
 			"moving": "Memindahkan...",
-			"tasksTitle": "Tugas"
+			"tasksTitle": "Tugas",
+			"archiveModalConfirm": "Arsipkan proyek",
+			"archiveModalDescription": "“{{name}}” — Proyek akan hilang dari daftar proyek. Anda bisa memulihkannya nanti.",
+			"archiveModalTitle": "Arsipkan proyek?",
+			"archiveProject": "Arsipkan proyek",
+			"archiveProjectDescription": "“{{name}}” — Proyek akan hilang dari daftar proyek. Anda bisa memulihkannya nanti.",
+			"archiving": "Mengarsipkan…",
+			"toastArchived": "Proyek diarsipkan",
+			"toastArchiveError": "Gagal mengarsipkan proyek"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Integrasi",
@@ -1195,6 +1205,8 @@
 			"threadIdPlaceholder": "Untuk topik forum",
 			"chatLabelLabel": "Nama chat",
 			"chatLabelPlaceholder": "Engineering Updates",
+			"disableLinkPreviewLabel": "Sembunyikan pratinjau tautan",
+			"disableLinkPreviewHint": "Notifikasi Telegram tidak akan menampilkan pratinjau halaman Kaneo.",
 			"connect": "Hubungkan Telegram",
 			"botTokenSavedPlaceholder": "Tersimpan. Tempel token baru untuk menggantinya.",
 			"loadError": "Tidak dapat memuat pengaturan Telegram."
@@ -1517,7 +1529,12 @@
 			"rowActions": "Tindakan untuk {{name}}",
 			"sectionDescription": "Mengganti nama atau warna label akan memperbarui semua tugas yang menggunakannya.",
 			"sectionTitle": "Label ruang kerja",
-			"subtitleWithWorkspace": "Label digunakan bersama oleh semua proyek di {{workspaceName}}."
+			"subtitleWithWorkspace": "Label digunakan bersama oleh semua proyek di {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"mattermostIntegration": {
 			"connect": "Connect Mattermost",
@@ -1700,7 +1717,7 @@
 				"createdForSso": "User created for single sign-on.",
 				"createdLinkFailed": "User created. Password email failed; retry “Send password reset link”.",
 				"createdLinkSent": "User created. Password link sent to {{email}}.",
-				"createdNoSmtp": "User created. Set SMTP_HOST to send a password link.",
+				"createdNoSmtp": "User created. Set up email to send a password link.",
 				"createError": "Failed to create user",
 				"emailError": "The email could not be sent",
 				"emailVerified": "Email marked as verified",
@@ -1714,7 +1731,7 @@
 				"submit": "Create user",
 				"title": "Create user",
 				"nameRequired": "Enter a name",
-				"hintNoEmail": "Set SMTP_HOST to send password links."
+				"hintNoEmail": "Set up email to send password links."
 			},
 			"details": {
 				"emailStatus": "Email",
@@ -2455,6 +2472,7 @@
 			"webhookUrlLabel": "URL webhook"
 		},
 		"codeHosting": {
+			"addRepository": "Tambah repositori",
 			"browse": "Jelajahi",
 			"changeToken": "Ganti token",
 			"checking": "Memeriksa akses…",
@@ -2462,6 +2480,10 @@
 			"chooseRepositoryTitle": "Pilih repositori",
 			"connectProject": "Hubungkan proyek",
 			"connectRepository": "Hubungkan repositori",
+			"createIssuesDisabled": "Tugas baru tidak lagi membuat issue di repositori ini.",
+			"createIssuesEnabled": "Tugas baru sekarang membuat issue di repositori ini.",
+			"createIssuesHint": "Tugas baru membuka issue di sini. Issue yang tertaut tetap tersinkron dalam kedua kondisi.",
+			"createIssuesTitle": "Buat issue untuk tugas baru",
 			"copied": "Disalin",
 			"copyFailed": "Tidak dapat menyalin ke papan klip.",
 			"copySecret": "Salin rahasia",
@@ -2539,7 +2561,10 @@
 				"webhookCreated": "Created webhook",
 				"webhookDeleted": "Deleted webhook",
 				"webhookSecretRotated": "Rotated webhook secret",
-				"webhookUpdated": "Updated webhook"
+				"webhookUpdated": "Updated webhook",
+				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
+				"instanceEmailRemoved": "Removed email settings",
+				"instanceEmailUpdated": "Updated email settings"
 			},
 			"categories": {
 				"all": "All actions",
@@ -2617,7 +2642,7 @@
 			"checkedAt": "Checked {{time}}",
 			"email": {
 				"down": "Can't connect to the mail server ({{code}})",
-				"notConfigured": "Set SMTP_HOST and SMTP_FROM to turn on email.",
+				"notConfigured": "Set up a mail server in Settings to turn on email.",
 				"ok": "Connected to the mail server",
 				"send": "Send test email",
 				"sending": "Sending…",
@@ -2723,8 +2748,8 @@
 			"warnings": {
 				"noSecondAdmin": "Only one administrator has access. Assign a second admin in User management.",
 				"redisUnreachable": "Redis is unavailable. Check the connection.",
-				"registrationWithoutEmail": "Registration is open without email. Configure SMTP or set DISABLE_REGISTRATION=true.",
-				"smtpNotConfigured": "Email is not configured. Set SMTP_HOST and SMTP_FROM.",
+				"registrationWithoutEmail": "Registration is open without email. Set up a mail server or close registration in Settings.",
+				"smtpNotConfigured": "Email is not set up. Add a mail server in Settings.",
 				"smtpUnreachable": "Email is unavailable. Check SMTP settings.",
 				"storageIncomplete": "Storage setup is incomplete. Check S3 settings.",
 				"storageUnreachable": "Storage needs attention. Check S3 access."
@@ -2882,6 +2907,36 @@
 			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
 			"webhookUrl": "Webhook URL",
 			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
+		"adminEmail": {
+			"codeSignIn": "Sign in with email codes",
+			"codeSignInDescription": "Sends a code by email. People with a password can still use it.",
+			"codeSignInNeedsTest": "Send a test email first",
+			"confirmAction": "It arrived, turn on",
+			"confirmDescription": "People will be asked for a code from their inbox. Anyone without a password can only sign in while email works.",
+			"confirmTitle": "Did the test email arrive?",
+			"edit": "Edit",
+			"fields": {
+				"from": "Sender address",
+				"host": "Host",
+				"password": "Password",
+				"port": "Port",
+				"security": "Security",
+				"username": "Username"
+			},
+			"loadError": "Couldn't load email settings.",
+			"verificationLock": "Nonaktifkan kewajiban verifikasi email sebelum mengubah server email.",
+			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
+			"notTested": "Not tested with these settings",
+			"passwordKept": "Saved. Leave empty to keep it",
+			"remove": "Remove",
+			"removeDescription": "Kaneo stops sending email and deletes the saved password. People who never set a password can't sign in until email works again.",
+			"removeTitle": "Remove the mail server?",
+			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
+			"server": "Mail server",
+			"setUp": "Set up",
+			"tested": "Last accepted {{date}}",
+			"title": "Email"
 		}
 	},
 	"navigation": {
@@ -3165,6 +3220,7 @@
 	"activity": {
 		"assignedToSelf": "menugaskan tugas kepada dirinya sendiri",
 		"unassigned": "menghapus penugasan tugas",
+		"unassignedPerson": "membatalkan penugasan {{name}}",
 		"assignedTo": "menugaskan tugas kepada {{name}}",
 		"changedStatus": "mengubah status dari {{from}} menjadi {{to}}",
 		"changedPriority": "mengubah prioritas dari {{from}} menjadi {{to}}",
@@ -3447,7 +3503,8 @@
 				"saved": "Saved",
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
-				"retrySave": "Retry"
+				"retrySave": "Retry",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Ciutkan",
@@ -3503,7 +3560,12 @@
 			"searchError": "Gagal memuat tugas",
 			"searchPlaceholder": "Cari tugas...",
 			"searchPrompt": "Ketik untuk mencari tugas",
-			"parentIndicator": "Subtugas dari {{title}}"
+			"parentIndicator": "Subtugas dari {{title}}",
+			"nestedCount_other": "{{count}} subtugas",
+			"moveTitle": "Pindahkan subtugas juga?",
+			"moveDescription": "Subtugas ini dapat dipindahkan ke {{status}} bersama tugas induknya.",
+			"moveKeep": "Biarkan subtugas",
+			"moveConfirm": "Pindahkan subtugas"
 		},
 		"properties": {
 			"title": "Properti",
@@ -3627,7 +3689,9 @@
 			"fields": {
 				"position": "Manual (posisi)",
 				"createdAt": "Tanggal dibuat",
+				"updatedAt": "Terakhir diperbarui",
 				"priority": "Prioritas",
+				"startDate": "Tanggal mulai",
 				"dueDate": "Tenggat",
 				"title": "Judul",
 				"number": "Nomor tugas"
@@ -3862,6 +3926,20 @@
 			"includeSubtasks": "Sertakan subtugas",
 			"useProjectDefault": "Gunakan pengaturan bawaan proyek"
 		},
+		"savedViews": {
+			"title": "Tampilan tersimpan",
+			"empty": "Simpan filter, urutan, dan tata letak saat ini untuk dibuka lagi nanti.",
+			"saveCurrent": "Simpan tampilan saat ini",
+			"name": "Nama tampilan",
+			"save": "Simpan",
+			"actions": "Tindakan untuk {{name}}",
+			"rename": "Ganti nama",
+			"update": "Perbarui ke tampilan saat ini",
+			"updated": "Tampilan diperbarui",
+			"deleteTitle": "Hapus “{{name}}”?",
+			"deleteDescription": "Hanya tampilan tersimpan yang dihapus. Tugas Anda tetap seperti semula.",
+			"loadError": "Tidak dapat memuat tampilan tersimpan."
+		},
 		"filterBar": {
 			"label": "Filter aktif",
 			"removeFilter": "Hapus filter {{name}}",
@@ -3983,7 +4061,13 @@
 				"noAccessTitle": "You don't have access to this project",
 				"notFoundDescription": "This project doesn't exist or has been deleted.",
 				"notFoundTitle": "Project not found"
-			}
+			},
+			"active": "Aktif",
+			"archived": "Diarsipkan",
+			"noArchived": "Tidak ada proyek yang diarsipkan",
+			"retry": "Coba lagi",
+			"restore": "Pulihkan proyek",
+			"restored": "Proyek dipulihkan"
 		},
 		"search": {
 			"pageTitle": "Cari",

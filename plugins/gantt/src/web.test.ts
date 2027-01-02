@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { PLUGIN_HOST_GLOBAL } from "@kaneo/plugin-sdk";
 import type { PluginTask } from "@kaneo/plugin-sdk/web";
 import { cleanup, render } from "@testing-library/react";
@@ -16,8 +17,7 @@ function task(overrides: Partial<PluginTask>): PluginTask {
     description: null,
     status: "to-do",
     priority: null,
-    assigneeId: null,
-    assigneeName: null,
+    assignees: [],
     startDate: null,
     dueDate: null,
     ...overrides,

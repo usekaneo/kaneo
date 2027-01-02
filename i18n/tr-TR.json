@@ -218,7 +218,9 @@
 				"opening": "{{provider}} açılıyor…",
 				"stuck": "İlerlemiyor mu?",
 				"continue": "{{provider}} sayfasına git"
-			}
+			},
+			"useCode": "Email me a code instead",
+			"usePassword": "Use a password instead"
 		},
 		"providers": {
 			"google": "Google",
@@ -934,7 +936,15 @@
 			"moveDialogTitle": "Başka bir çalışma alanına taşınsın mı?",
 			"moveTargetLabel": "Çalışma alanı",
 			"moving": "Taşınıyor...",
-			"tasksTitle": "Talepler"
+			"tasksTitle": "Talepler",
+			"archiveModalConfirm": "Projeyi arşivle",
+			"archiveModalDescription": "“{{name}}” — Proje listesinden kaybolur. Daha sonra geri yükleyebilirsiniz.",
+			"archiveModalTitle": "Proje arşivlensin mi?",
+			"archiveProject": "Projeyi arşivle",
+			"archiveProjectDescription": "“{{name}}” — Proje listesinden kaybolur. Daha sonra geri yükleyebilirsiniz.",
+			"archiving": "Arşivleniyor…",
+			"toastArchived": "Proje arşivlendi",
+			"toastArchiveError": "Proje arşivlenemedi"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Entegrasyonlar",
@@ -1203,6 +1213,8 @@
 			"threadIdPlaceholder": "Forum konuları için",
 			"chatLabelLabel": "Sohbet adı",
 			"chatLabelPlaceholder": "Mühendislik Güncellemeleri",
+			"disableLinkPreviewLabel": "Bağlantı önizlemesini gizle",
+			"disableLinkPreviewHint": "Telegram bildirimleri Kaneo sayfasının önizlemesini göstermeyecek.",
 			"connect": "Telegram bağla",
 			"botTokenSavedPlaceholder": "Kaydedildi. Değiştirmek için yeni bir belirteç yapıştırın.",
 			"loadError": "Telegram ayarları yüklenemedi."
@@ -1526,7 +1538,12 @@
 			"rowActions": "{{name}} için işlemler",
 			"sectionDescription": "Bir etiketi yeniden adlandırmak veya rengini değiştirmek, onu kullanan tüm talepleri günceller.",
 			"sectionTitle": "Çalışma alanı etiketleri",
-			"subtitleWithWorkspace": "Etiketler {{workspaceName}} içindeki tüm projelerde ortaktır."
+			"subtitleWithWorkspace": "Etiketler {{workspaceName}} içindeki tüm projelerde ortaktır.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"mattermostIntegration": {
 			"connect": "Mattermost bağla",
@@ -1710,7 +1727,7 @@
 				"createdForSso": "Kullanıcı tek oturum açma (SSO) için oluşturuldu.",
 				"createdLinkFailed": "Kullanıcı oluşturuldu. Şifre e-postası gönderilemedi; \"Şifre sıfırlama bağlantısı gönder\" seçeneğini tekrar deneyin.",
 				"createdLinkSent": "Kullanıcı oluşturuldu. Şifre bağlantısı {{email}} adresine gönderildi.",
-				"createdNoSmtp": "Kullanıcı oluşturuldu. Şifre bağlantısı göndermek için SMTP_HOST ayarlayın.",
+				"createdNoSmtp": "Kullanıcı oluşturuldu. Şifre bağlantısı göndermek için e-postayı yapılandırın.",
 				"createError": "Kullanıcı oluşturulamadı",
 				"emailError": "E-posta gönderilemedi",
 				"emailVerified": "E-posta doğrulanmış olarak işaretlendi",
@@ -1724,7 +1741,7 @@
 				"submit": "Kullanıcı oluştur",
 				"title": "Kullanıcı oluştur",
 				"nameRequired": "Bir ad girin",
-				"hintNoEmail": "Şifre bağlantısı göndermek için SMTP_HOST ayarlayın."
+				"hintNoEmail": "Şifre bağlantısı göndermek için e-postayı yapılandırın."
 			},
 			"details": {
 				"emailStatus": "E-posta",
@@ -2497,6 +2514,7 @@
 			"webhookUrlLabel": "Webhook URL'si"
 		},
 		"codeHosting": {
+			"addRepository": "Depo ekle",
 			"browse": "Göz at",
 			"changeToken": "Belirteci değiştir",
 			"checking": "Erişim kontrol ediliyor…",
@@ -2504,6 +2522,10 @@
 			"chooseRepositoryTitle": "Bir depo seçin",
 			"connectProject": "Projeyi bağla",
 			"connectRepository": "Depoyu bağla",
+			"createIssuesDisabled": "Yeni talepler artık bu depoda sorun oluşturmuyor.",
+			"createIssuesEnabled": "Yeni talepler artık bu depoda sorun oluşturuyor.",
+			"createIssuesHint": "Yeni talepler burada bir sorun açar. Bağlı sorunlar her durumda senkronize kalır.",
+			"createIssuesTitle": "Yeni talepler için sorun oluştur",
 			"copied": "Kopyalandı",
 			"copyFailed": "Panoya kopyalanamadı.",
 			"copySecret": "Gizli anahtarı kopyala",
@@ -2581,7 +2603,10 @@
 				"webhookCreated": "Webhook oluşturuldu",
 				"webhookDeleted": "Webhook silindi",
 				"webhookSecretRotated": "Webhook gizli anahtarı yenilendi",
-				"webhookUpdated": "Webhook güncellendi"
+				"webhookUpdated": "Webhook güncellendi",
+				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
+				"instanceEmailRemoved": "Removed email settings",
+				"instanceEmailUpdated": "Updated email settings"
 			},
 			"categories": {
 				"all": "Tüm işlemler",
@@ -2660,7 +2685,7 @@
 			"checkedAt": "{{time}} kontrol edildi",
 			"email": {
 				"down": "Posta sunucusuna bağlanılamıyor ({{code}})",
-				"notConfigured": "E-postayı etkinleştirmek için SMTP_HOST ve SMTP_FROM ayarlayın.",
+				"notConfigured": "E-postayı etkinleştirmek için Ayarlar'da bir posta sunucusu yapılandırın.",
 				"ok": "Posta sunucusuna bağlandı",
 				"send": "Test e-postası gönder",
 				"sending": "Gönderiliyor…",
@@ -2769,8 +2794,8 @@
 			"warnings": {
 				"noSecondAdmin": "Yalnızca bir yöneticinin erişimi var. Kullanıcı yönetiminden ikinci bir yönetici atayın.",
 				"redisUnreachable": "Redis kullanılamıyor. Bağlantıyı kontrol edin.",
-				"registrationWithoutEmail": "Kayıt e-posta olmadan açık. SMTP yapılandırın veya DISABLE_REGISTRATION=true ayarlayın.",
-				"smtpNotConfigured": "E-posta yapılandırılmamış. SMTP_HOST ve SMTP_FROM ayarlayın.",
+				"registrationWithoutEmail": "Kayıt e-posta olmadan açık. Ayarlar'da bir posta sunucusu yapılandırın veya kaydı kapatın.",
+				"smtpNotConfigured": "E-posta yapılandırılmamış. Ayarlar'da bir posta sunucusu ekleyin.",
 				"smtpUnreachable": "E-posta kullanılamıyor. SMTP ayarlarını kontrol edin.",
 				"storageIncomplete": "Depolama kurulumu eksik. S3 ayarlarını kontrol edin.",
 				"storageUnreachable": "Depolama dikkat gerektiriyor. S3 erişimini kontrol edin."
@@ -2931,6 +2956,36 @@
 			"secretHint": "Mevcut gizli anahtarı korumak için boş bırakın. Tangled'da aynı gizli anahtarı kullanın.",
 			"webhookUrl": "Webhook URL'si",
 			"repositoryDidHint": "Depo DID değerini değiştirmek için Tangled bağlantısını kesip yeniden bağlayın."
+		},
+		"adminEmail": {
+			"codeSignIn": "Sign in with email codes",
+			"codeSignInDescription": "Sends a code by email. People with a password can still use it.",
+			"codeSignInNeedsTest": "Send a test email first",
+			"confirmAction": "It arrived, turn on",
+			"confirmDescription": "People will be asked for a code from their inbox. Anyone without a password can only sign in while email works.",
+			"confirmTitle": "Did the test email arrive?",
+			"edit": "Edit",
+			"fields": {
+				"from": "Sender address",
+				"host": "Host",
+				"password": "Password",
+				"port": "Port",
+				"security": "Security",
+				"username": "Username"
+			},
+			"loadError": "Couldn't load email settings.",
+			"verificationLock": "Posta sunucusunu değiştirmeden önce zorunlu e-posta doğrulamasını kapatın.",
+			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
+			"notTested": "Not tested with these settings",
+			"passwordKept": "Saved. Leave empty to keep it",
+			"remove": "Remove",
+			"removeDescription": "Kaneo stops sending email and deletes the saved password. People who never set a password can't sign in until email works again.",
+			"removeTitle": "Remove the mail server?",
+			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
+			"server": "Mail server",
+			"setUp": "Set up",
+			"tested": "Last accepted {{date}}",
+			"title": "Email"
 		}
 	},
 	"navigation": {
@@ -3219,6 +3274,7 @@
 	"activity": {
 		"assignedToSelf": "talebi kendisine atadı",
 		"unassigned": "talebin atamasını kaldırdı",
+		"unassignedPerson": "{{name}} atamasını kaldırdı",
 		"assignedTo": "talebi {{name}} kişisine atadı",
 		"changedStatus": "durumu {{from}} yerine {{to}} olarak değiştirdi",
 		"changedPriority": "önceliği {{from}} yerine {{to}} olarak değiştirdi",
@@ -3501,7 +3557,8 @@
 				"saved": "Kaydedildi",
 				"saving": "Kaydediliyor…",
 				"saveFailed": "Değişiklikler kaydedilemedi",
-				"retrySave": "Tekrar dene"
+				"retrySave": "Tekrar dene",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Daralt",
@@ -3557,7 +3614,13 @@
 			"searchError": "Görevler yüklenemedi",
 			"searchPlaceholder": "Görevlerde ara...",
 			"searchPrompt": "Görev aramak için yazın",
-			"parentIndicator": "{{title}} görevinin alt görevi"
+			"parentIndicator": "{{title}} görevinin alt görevi",
+			"nestedCount_one": "{{count}} alt görev",
+			"nestedCount_other": "{{count}} alt görev",
+			"moveTitle": "Alt görevler de taşınsın mı?",
+			"moveDescription": "Bu alt görevler üst görevleriyle birlikte {{status}} durumuna taşınabilir.",
+			"moveKeep": "Alt görevleri bırak",
+			"moveConfirm": "Alt görevleri taşı"
 		},
 		"properties": {
 			"title": "Özellikler",
@@ -3685,7 +3748,9 @@
 			"fields": {
 				"position": "Manuel (konum)",
 				"createdAt": "Oluşturma tarihi",
+				"updatedAt": "Son güncelleme",
 				"priority": "Öncelik",
+				"startDate": "Başlangıç tarihi",
 				"dueDate": "Bitiş tarihi",
 				"title": "Başlık",
 				"number": "Talep numarası"
@@ -3932,6 +3997,20 @@
 			"includeSubtasks": "Alt görevleri dahil et",
 			"useProjectDefault": "Proje varsayılanını kullan"
 		},
+		"savedViews": {
+			"title": "Kayıtlı görünümler",
+			"empty": "Geçerli filtreleri, sıralamayı ve düzeni daha sonra yeniden açmak için kaydedin.",
+			"saveCurrent": "Geçerli görünümü kaydet",
+			"name": "Görünüm adı",
+			"save": "Kaydet",
+			"actions": "{{name}} için işlemler",
+			"rename": "Yeniden adlandır",
+			"update": "Geçerli görünüme güncelle",
+			"updated": "Görünüm güncellendi",
+			"deleteTitle": "“{{name}}” silinsin mi?",
+			"deleteDescription": "Yalnızca kayıtlı görünüm silinir. Görevleriniz olduğu gibi kalır.",
+			"loadError": "Kayıtlı görünümler yüklenemedi."
+		},
 		"filterBar": {
 			"label": "Etkin filtreler",
 			"removeFilter": "{{name}} filtresini kaldır",
@@ -4056,7 +4135,13 @@
 				"noAccessTitle": "Bu projeye erişiminiz yok",
 				"notFoundDescription": "Bu proje mevcut değil veya silinmiş.",
 				"notFoundTitle": "Proje bulunamadı"
-			}
+			},
+			"active": "Aktif",
+			"archived": "Arşivlenmiş",
+			"noArchived": "Arşivlenmiş proje yok",
+			"retry": "Yeniden dene",
+			"restore": "Projeyi geri yükle",
+			"restored": "Proje geri yüklendi"
 		},
 		"search": {
 			"pageTitle": "Ara",

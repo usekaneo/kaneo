@@ -6,22 +6,27 @@ import { isLabel } from "./is-label";
 
 type GetLabelsByWorkspaceRequest = InferRequestType<
   (typeof client)["label"]["workspace"][":workspaceId"]["$get"]
->["param"];
+>;
 
 async function getLabelsByWorkspace({
   workspaceId,
-}: GetLabelsByWorkspaceRequest) {
+  definitionsOnly,
+}: GetLabelsByWorkspaceRequest["param"] &
+  GetLabelsByWorkspaceRequest["query"]) {
   const response = await client.label.workspace[":workspaceId"].$get({
-    param: {
-      workspaceId,
-    },
+    param: { workspaceId },
+    query: { definitionsOnly },
   });
 
   if (!response.ok) {
     throw await HttpError.fromResponse(response);
   }
 
-  return requireRecordList(await response.json(), isLabel);
+  const labels = requireRecordList(await response.json(), isLabel);
+  // Older servers ignore the query parameter. Filter before caching and sorting.
+  return definitionsOnly === "true"
+    ? labels.filter((label) => !label.taskId)
+    : labels;
 }
 
 export default getLabelsByWorkspace;

@@ -76,8 +76,11 @@ import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { cn } from "@/lib/cn";
 import { uploadDraftAsset } from "@/lib/upload-draft-asset";
 import { formatDateMedium } from "@/lib/format";
+import { AssigneeAvatars } from "@/components/task/properties/assignee-avatars";
+import { formatAssigneeNames } from "@/lib/format-assignee-names";
 import { getInitials } from "@/lib/get-initials";
 import { isComposing } from "@/lib/is-composing";
+import { LabelCustomColorForm } from "@/components/settings/labels/label-custom-color-form";
 import { resolveLabelColor } from "@/lib/label-color";
 import { getPriorityIcon } from "@/lib/priority";
 import { toast } from "@/lib/toast";
@@ -245,7 +248,7 @@ function CreateTaskModalContent({
   // the full form on every keystroke interrupts composition on Android.
   const descriptionRef = useRef("");
   const [priority, setPriority] = useState<Priority>("no-priority");
-  const [assigneeId, setAssigneeId] = useState("");
+  const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
   const [dueDate, setDueDate] = useState<Date | undefined>(undefined);
   const [recurrence, setRecurrence] = useState<TaskRecurrence | null>(null);
@@ -263,7 +266,7 @@ function CreateTaskModalContent({
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [labelsStep, setLabelsStep] = useState<PopoverStep>("select");
   const [searchValue, setSearchValue] = useState("");
-  const [selectedColor, setSelectedColor] = useState<LabelColor>("gray");
+  const [selectedColor, setSelectedColor] = useState<string>("gray");
   const [newLabelName, setNewLabelName] = useState("");
 
   const routeProjectId =
@@ -293,7 +296,7 @@ function CreateTaskModalContent({
   );
   const projectMembersPending =
     Boolean(resolvedProjectId) && projectMembers === undefined;
-  const assigneeUnconfirmed = Boolean(assigneeId) && projectMembersPending;
+  const assigneeUnconfirmed = assigneeIds.length > 0 && projectMembersPending;
   const assigneeOptions = useMemo(
     () =>
       resolvedProjectId
@@ -305,11 +308,12 @@ function CreateTaskModalContent({
         : workspaceAssigneeOptions,
     [resolvedProjectId, projectMembers, workspaceAssigneeOptions],
   );
-  const selectedUser =
-    assigneeOptions.find((option) => option.id === assigneeId) ??
-    (projectMembersPending
-      ? workspaceAssigneeOptions.find((option) => option.id === assigneeId)
-      : undefined);
+  const selectableAssignees = projectMembersPending
+    ? workspaceAssigneeOptions
+    : assigneeOptions;
+  const selectedAssignees = assigneeIds.flatMap(
+    (id) => selectableAssignees.find((option) => option.id === id) ?? [],
+  );
   const {
     data: projectColumns,
     isError: columnsError,
@@ -448,7 +452,7 @@ function CreateTaskModalContent({
       title.trim() ||
       descriptionRef.current.trim() ||
       priority !== "no-priority" ||
-      assigneeId ||
+      assigneeIds.length > 0 ||
       startDate ||
       dueDate ||
       recurrence ||
@@ -555,7 +559,7 @@ function CreateTaskModalContent({
       const taskInput = {
         title: title.trim(),
         description,
-        userId: selectedUser?.id ?? "",
+        assigneeIds: selectedAssignees.map((assignee) => assignee.id),
         priority,
         projectId: resolvedProjectId,
         parentTaskId,
@@ -602,7 +606,7 @@ function CreateTaskModalContent({
       if (activeRef.current) {
         queryClient.setQueryData<ProjectWithTasks>(
           ["tasks", savedTask.projectId],
-          (board) => addCreatedTask(board, savedTask, selectedUser),
+          (board) => addCreatedTask(board, savedTask, selectedAssignees),
         );
       }
 
@@ -634,7 +638,7 @@ function CreateTaskModalContent({
         setTitle("");
         descriptionRef.current = "";
         setPriority("no-priority");
-        setAssigneeId("");
+        setAssigneeIds([]);
         setStartDate(undefined);
         setDueDate(undefined);
         setRecurrence(null);
@@ -747,7 +751,7 @@ function CreateTaskModalContent({
     setLabelsStep("color");
   };
 
-  const handleColorSelect = async (color: LabelColor) => {
+  const handleColorSelect = async (color: string) => {
     setSelectedColor(color);
 
     if (!newLabelName.trim() || !workspace?.id) return;
@@ -1046,23 +1050,20 @@ function CreateTaskModalContent({
                     type="button"
                     className={cn(
                       "flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors border border-border hover:bg-accent/50",
-                      selectedUser
+                      selectedAssignees.length > 0
                         ? "bg-accent/30 text-foreground"
                         : "text-muted-foreground",
                     )}
                   >
-                    {selectedUser ? (
+                    {selectedAssignees.length > 0 ? (
                       <>
-                        <Avatar className="h-4 w-4">
-                          <AvatarImage
-                            src={selectedUser.image ?? ""}
-                            alt={selectedUser.name}
-                          />
-                          <AvatarFallback className="text-[10px] font-medium border border-border/30">
-                            {getInitials(selectedUser.name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <span>{selectedUser.name}</span>
+                        <AssigneeAvatars
+                          assignees={selectedAssignees}
+                          className="size-4"
+                        />
+                        <span className="max-w-40 truncate">
+                          {formatAssigneeNames(selectedAssignees)}
+                        </span>
                       </>
                     ) : (
                       <>
@@ -1078,7 +1079,7 @@ function CreateTaskModalContent({
                       type="button"
                       className="w-full flex items-center gap-2 px-2 py-1.5 text-sm hover:bg-accent/50 text-left transition-colors h-8"
                       onClick={() => {
-                        setAssigneeId("");
+                        setAssigneeIds([]);
                         setAssigneeOpen(false);
                       }}
                     >
@@ -1095,17 +1096,23 @@ function CreateTaskModalContent({
                       <span className="text-sm">
                         {t("common:modals.createTask.assignUnassigned")}
                       </span>
-                      {!selectedUser && <Check className="ml-auto h-4 w-4" />}
+                      {selectedAssignees.length === 0 && (
+                        <Check className="ml-auto h-4 w-4" />
+                      )}
                     </button>
                     {assigneeOptions.map((member) => (
                       <button
                         key={member.id}
                         type="button"
                         className="w-full flex items-center gap-2 px-2 py-1.5 text-sm hover:bg-accent/50 text-left transition-colors h-8"
-                        onClick={() => {
-                          setAssigneeId(member.id);
-                          setAssigneeOpen(false);
-                        }}
+                        aria-pressed={assigneeIds.includes(member.id)}
+                        onClick={() =>
+                          setAssigneeIds((current) =>
+                            current.includes(member.id)
+                              ? current.filter((id) => id !== member.id)
+                              : [...current, member.id],
+                          )
+                        }
                       >
                         <Avatar className="h-6 w-6">
                           <AvatarImage
@@ -1117,7 +1124,7 @@ function CreateTaskModalContent({
                           </AvatarFallback>
                         </Avatar>
                         <span className="text-sm">{member.name}</span>
-                        {selectedUser?.id === member.id && (
+                        {assigneeIds.includes(member.id) && (
                           <Check className="ml-auto h-4 w-4" />
                         )}
                       </button>
@@ -1248,9 +1255,7 @@ function CreateTaskModalContent({
                               className="w-2 h-2 rounded-full flex-shrink-0"
                               style={{
                                 backgroundColor:
-                                  labelColors.find(
-                                    (c) => c.value === selectedColor,
-                                  )?.color || "var(--color-neutral-400)",
+                                  resolveLabelColor(selectedColor),
                               }}
                             />
                             <span className="truncate">
@@ -1278,7 +1283,7 @@ function CreateTaskModalContent({
                         </button>
                       </div>
 
-                      <div className="py-1">
+                      <div className="max-h-40 overflow-y-auto py-1">
                         {labelColors.map((color) => (
                           <button
                             key={color.value}
@@ -1302,6 +1307,7 @@ function CreateTaskModalContent({
                           </button>
                         ))}
                       </div>
+                      <LabelCustomColorForm onSelect={handleColorSelect} />
                     </div>
                   )}
                 </PopoverContent>

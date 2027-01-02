@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { addDays, parseISO } from "date-fns";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -30,8 +31,7 @@ function scheduledTask(start: string, end: string): ScheduledTask {
     priority: null,
     startDate: start,
     dueDate: end,
-    assigneeId: null,
-    assigneeName: null,
+    assignees: [],
     scheduleStart: parseISO(start),
     scheduleEnd: parseISO(end),
   };

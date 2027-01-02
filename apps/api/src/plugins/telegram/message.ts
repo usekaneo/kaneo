@@ -54,7 +54,7 @@ export async function sendTelegramMessage(
         chat_id: config.chatId,
         text: lines.join("\n"),
         parse_mode: "HTML",
-        disable_web_page_preview: false,
+        disable_web_page_preview: config.disableLinkPreview === true,
         message_thread_id: config.threadId,
       },
       config.serverUrl,

@@ -21,9 +21,13 @@ import { Button } from "@/components/ui/button";
 
 type GitlabSetupPanelProps = {
   projectId: string;
+  onConnected?: () => void;
 };
 
-export function GitlabSetupPanel({ projectId }: GitlabSetupPanelProps) {
+export function GitlabSetupPanel({
+  projectId,
+  onConnected,
+}: GitlabSetupPanelProps) {
   const { t } = useTranslation();
   const [baseUrl, setBaseUrl] = useState(GITLAB_CLOUD_URL);
   const [token, setToken] = useState("");
@@ -110,8 +114,8 @@ export function GitlabSetupPanel({ projectId }: GitlabSetupPanelProps) {
             type="button"
             loading={saving}
             disabled={!access || blocked}
-            onClick={() => {
-              if (access) void save(access, verified);
+            onClick={async () => {
+              if (access && (await save(access, verified))) onConnected?.();
             }}
           >
             {t("settings:codeHosting.connectProject")}

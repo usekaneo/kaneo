@@ -8,9 +8,9 @@ import {
 } from "./ws";
 import { apiKey } from "@better-auth/api-key";
 import {
-  isSmtpConfigured,
   OTP_EXPIRY_SECONDS,
   setBrandNameResolver,
+  setSavedSmtpResolver,
   sendMagicLinkEmail,
   sendOtpEmail,
   sendPasswordResetEmail,
@@ -60,6 +60,13 @@ import {
   emailVerificationContext,
   signUpNeedsVerification,
 } from "./instance-settings/email-verification-gate";
+import {
+  assertEmailSignInAvailable,
+  isEmailSignInRequest,
+} from "./instance-email/assert-email-sign-in-available";
+import { getEmailStatus } from "./instance-email/get-email-status";
+import { isEmailConfigured } from "./instance-email/is-email-configured";
+import { resolveSavedDelivery } from "./instance-email/resolve-saved-delivery";
 import { getInstanceSettings } from "./instance-settings/get-instance-settings";
 import { readStoredSettings } from "./instance-settings/read-stored-settings";
 import { lockedSessionRevocation } from "./utils/locked-session-revocation";
@@ -109,9 +116,13 @@ import { checkWorkspaceName } from "./utils/check-workspace-name";
 import { checkWorkspaceRoleName } from "./utils/check-workspace-role-name";
 import {
   assertCustomOAuthEnv,
+  parseEmailVerifiedClaim,
   parseManagedProfileFields,
 } from "./utils/custom-oauth-env";
-import { mapCustomOAuthProfileToUser } from "./utils/custom-oauth-profile";
+import {
+  isCustomOAuthEmailVerified,
+  mapCustomOAuthProfileToUser,
+} from "./utils/custom-oauth-profile";
 import {
   isCustomOAuthCallback,
   rememberCustomOAuthProfile,
@@ -148,6 +159,7 @@ import { authCaptchaPaths, verifyTurnstile } from "./utils/verify-turnstile";
 config();
 
 setBrandNameResolver(async () => (await getInstanceSettings()).instanceName);
+setSavedSmtpResolver(resolveSavedDelivery);
 
 const githubSso = getGithubSsoOAuthCredentials();
 
@@ -211,10 +223,10 @@ async function getUserLocale(email: string) {
   return matches.length === 1 ? (matches[0]?.locale ?? null) : null;
 }
 
-function isEmailCodeSignInAvailable() {
-  return (
-    isSmtpConfigured() && !isEmailOtpSignInDisabled && !isLoginFormDisabled
-  );
+async function isEmailCodeSignInAvailable() {
+  if (isEmailOtpSignInDisabled || isLoginFormDisabled) return false;
+  const { configured, codeSignIn } = await getEmailStatus();
+  return configured && codeSignIn;
 }
 
 // Reads settings at call time (not module scope) so tests can change them.
@@ -684,10 +696,21 @@ export const auth = betterAuth({
           pkce: process.env.CUSTOM_AUTH_PKCE !== "false",
           mapProfileToUser: (profile) => {
             rememberCustomOAuthProfile(profile);
-            return mapCustomOAuthProfileToUser(
-              profile,
-              parseManagedProfileFields(),
-            );
+            const verifiedClaim = parseEmailVerifiedClaim();
+            return {
+              ...mapCustomOAuthProfileToUser(
+                profile,
+                parseManagedProfileFields(),
+              ),
+              ...(verifiedClaim
+                ? {
+                    emailVerified: isCustomOAuthEmailVerified(
+                      profile,
+                      verifiedClaim,
+                    ),
+                  }
+                : {}),
+            };
           },
         },
       ],
@@ -982,7 +1005,10 @@ export const auth = betterAuth({
           });
         }
 
-        if (ctx.path === "/request-password-reset" && !isSmtpConfigured()) {
+        if (
+          ctx.path === "/request-password-reset" &&
+          !(await isEmailConfigured())
+        ) {
           throw new APIError("FORBIDDEN", {
             code: "EMAIL_DELIVERY_NOT_CONFIGURED",
             message: "Password reset requires email delivery to be configured.",
@@ -1016,6 +1042,9 @@ export const auth = betterAuth({
             });
         }
 
+        if (isEmailSignInRequest(ctx.path, ctx.body?.type)) {
+          await assertEmailSignInAvailable();
+        }
         if (
           (ctx.path === "/email-otp/send-verification-otp" &&
             ctx.body?.type === "sign-in") ||
@@ -1080,7 +1109,7 @@ export const auth = betterAuth({
           if (
             isCloud() &&
             !isInstanceAdminSetup &&
-            isEmailCodeSignInAvailable()
+            (await isEmailCodeSignInAvailable())
           ) {
             throw new APIError("FORBIDDEN", {
               code: "EMAIL_CODE_REGISTRATION_REQUIRED",

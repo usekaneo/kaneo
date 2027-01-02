@@ -145,6 +145,45 @@ describe("bounded task pages", () => {
     expect(ids.sort()).toEqual(tasks.map((task) => task.id).sort());
   });
 
+  it.each([
+    ["position", "asc", ["d", "a", "b", "c", "e"]],
+    ["position", "desc", ["c", "e", "a", "b", "d"]],
+    ["priority", "asc", ["d", "e", "a", "b", "c"]],
+    ["priority", "desc", ["c", "a", "b", "e", "d"]],
+  ])(
+    "breaks %s ties by ascending ID across %s pages",
+    async (sortBy, sortOrder, expected) => {
+      const { app, project, member } = await fixture(1);
+      await db.insert(schema.taskTable).values(
+        [
+          { id: "e", position: null, priority: "medium" },
+          { id: "b", position: 2, priority: "high" },
+          { id: "d", position: 1, priority: "low" },
+          { id: "c", position: null, priority: "urgent" },
+          { id: "a", position: 2, priority: "high" },
+        ].map((task, index) => ({
+          ...task,
+          projectId: project.id,
+          userId: member.user.id,
+          title: task.id,
+          number: index + 2,
+        })),
+      );
+
+      const ids: string[] = [];
+      for (const page of [1, 2, 3]) {
+        const response = await app.request(
+          `/api/task/tasks/${project.id}?assigneeId=${member.user.id}&sortBy=${sortBy}&sortOrder=${sortOrder}&limit=2&page=${page}`,
+        );
+        expect(response.status).toBe(200);
+        const { data, pagination } = await response.json();
+        expect(pagination.total).toBe(5);
+        ids.push(...allTasks(data).map((task) => task.id));
+      }
+      expect(ids).toEqual(expected);
+    },
+  );
+
   it("keeps the selected sort order within regular, archived, and planned buckets", async () => {
     const { project, app } = await fixture(8);
     const response = await app.request(

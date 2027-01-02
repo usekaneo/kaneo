@@ -1,3 +1,4 @@
+import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const m = vi.hoisted(() => ({
@@ -17,20 +18,15 @@ vi.mock("../../../apps/api/src/database", () => ({
       accountTable: { findFirst: m.account },
       projectTable: { findFirst: async () => ({ id: "project" }) },
       integrationTable: {
-        findFirst: async () => null,
         findMany: m.integrations,
       },
     },
-    insert: () => ({
-      values: (data: unknown) => {
-        m.insert(data);
-        return {
-          returning: async () => [{ id: "integration", projectId: "project" }],
-        };
-      },
-    }),
   },
 }));
+vi.mock(
+  "../../../apps/api/src/integrations/repositories/add-repository-integration",
+  () => ({ addRepositoryIntegration: m.insert }),
+);
 vi.mock("../../../apps/api/src/plugins/github/utils/github-app", () => ({
   getGithubApp: () => ({
     octokit: {
@@ -67,6 +63,12 @@ const binding = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  m.insert.mockResolvedValue({
+    id: "integration",
+    projectId: "project",
+    config: "{}",
+  });
+  m.integrations.mockResolvedValue([]);
   m.account.mockResolvedValue({ accountId: "30" });
   m.installation.mockResolvedValue({ data: { id: 10 } });
   m.user.mockResolvedValue({ data: { id: 30, login: "verified-login" } });
@@ -116,10 +118,13 @@ describe("GitHub repository linking", () => {
       repo: "private",
       username: "verified-login",
     });
-    expect(m.integrations).not.toHaveBeenCalled();
-    expect(JSON.parse(m.insert.mock.calls[0]?.[0].config)).toMatchObject(
-      binding,
-    );
+    expect(m.integrations).toHaveBeenCalledTimes(1);
+    const where = m.integrations.mock.calls[0]?.[0]?.where;
+    expect(new PgDialect().sqlToQuery(where).params).toEqual([
+      "project",
+      "github",
+    ]);
+    expect(m.insert.mock.calls[0]?.[0].config).toMatchObject(binding);
   });
   it("rejects an unexpected identity response", async () => {
     m.user.mockResolvedValueOnce({ data: { id: 31, login: "somebody-else" } });

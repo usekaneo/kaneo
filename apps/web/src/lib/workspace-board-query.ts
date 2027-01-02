@@ -2,11 +2,7 @@ import { addWeeks, endOfWeek, startOfWeek } from "date-fns";
 import type { WorkspaceBoardQuery } from "@/fetchers/task/get-workspace-board";
 import type { BoardFilters } from "@/lib/task-filters/board-filters";
 import { DUE_DATE_FILTER_VALUES } from "@/lib/task-filters/due-date-filter-values";
-import {
-  type FilterLabel,
-  groupLabels,
-  isLabelGroupSelected,
-} from "@/lib/task-filters/label-groups";
+import { type FilterLabel, groupLabels } from "@/lib/task-filters/label-groups";
 
 type WeekStartsOn = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -37,12 +33,8 @@ export function toWorkspaceBoardQuery(
   const dueDate = positive("dueDate") ?? [];
   const selectedLabels = positive("labels");
   const labelIds =
-    selectedLabels && options.labels
-      ? groupLabels(options.labels)
-          .filter((group) =>
-            isLabelGroupSelected(options.labels ?? [], group, selectedLabels),
-          )
-          .map((group) => group.id)
+    selectedLabels?.length && options.labels
+      ? groupLabels(options.labels, selectedLabels).selectedGroupIds
       : selectedLabels;
 
   const ranges: Array<{ from: Date; to: Date }> = [];

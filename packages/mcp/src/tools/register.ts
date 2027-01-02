@@ -59,6 +59,12 @@ const optionalIsoDateTimeSchema = isoDateTimeSchema.optional();
 const nullableOptionalIsoDateTimeSchema = isoDateTimeSchema
   .nullable()
   .optional();
+const customFieldValueSchema = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+  z.array(z.string()),
+]);
 const hexColorSchema = z
   .string()
   .regex(
@@ -791,6 +797,144 @@ export function registerTools(
   );
 
   registerTool(
+    "create_project_custom_field",
+    {
+      description:
+        "Create a custom field on a project. Dropdown fields need at least one option and multiselect fields at least two. A required field needs a defaultValue. Existing tasks without a value get the default. Returns the field with its ID.",
+      inputSchema: z.object({
+        projectId: nonEmptyString,
+        name: nonEmptyString,
+        type: z.enum([
+          "text",
+          "number",
+          "date",
+          "dropdown",
+          "boolean",
+          "multiselect",
+        ]),
+        required: z.boolean().optional().describe("Defaults to false"),
+        options: z
+          .array(nonEmptyString)
+          .optional()
+          .describe("Choices for dropdown and multiselect, in display order"),
+        defaultValue: customFieldValueSchema
+          .optional()
+          .describe(
+            "Value new tasks start with, in the format set_task_custom_field_value takes",
+          ),
+      }),
+    },
+    async (args) =>
+      run(() =>
+        client.json("/api/custom-field", {
+          method: "POST",
+          body: JSON.stringify({
+            projectId: args.projectId,
+            name: args.name,
+            type: args.type,
+            required: args.required,
+            options: args.options,
+            defaultValue:
+              args.defaultValue === undefined
+                ? undefined
+                : encodeCustomFieldValue(args.defaultValue),
+          }),
+        }),
+      ),
+  );
+
+  registerTool(
+    "update_project_custom_field",
+    {
+      description:
+        "Update a custom field. Only provided settings change. Get fieldId and the current options from list_project_custom_fields. Options that tasks still use can't be removed or renamed, only hidden. The type can't be changed here.",
+      inputSchema: z.object({
+        fieldId: nonEmptyString,
+        name: optionalNonEmptyString,
+        required: z
+          .boolean()
+          .optional()
+          .describe(
+            "Turning this on needs a default, which fills tasks without a value",
+          ),
+        options: z
+          .array(nonEmptyString)
+          .optional()
+          .describe(
+            "The full list of options in display order, replacing the current one",
+          ),
+        hiddenOptions: z
+          .array(nonEmptyString)
+          .optional()
+          .describe(
+            "The full list of options to hide: tasks keep them, but they can't be picked anymore",
+          ),
+        defaultValue: customFieldValueSchema
+          .nullable()
+          .optional()
+          .describe("New default, or null to clear it"),
+      }),
+    },
+    async (args) => {
+      const { fieldId, defaultValue, ...changes } = args;
+      return run(() =>
+        client.json(`/api/custom-field/${encodeURIComponent(fieldId)}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            ...changes,
+            defaultValue:
+              defaultValue === undefined
+                ? undefined
+                : encodeCustomFieldValue(defaultValue),
+          }),
+        }),
+      );
+    },
+  );
+
+  registerTool(
+    "reorder_project_custom_fields",
+    {
+      description:
+        "Set the display order of a project's custom fields. Returns the fields in their new order.",
+      inputSchema: z.object({
+        projectId: nonEmptyString,
+        fieldIds: z
+          .array(nonEmptyString)
+          .min(1)
+          .describe("The ID of every field in the project, in the new order"),
+      }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(
+          `/api/custom-field/reorder/${encodeURIComponent(args.projectId)}`,
+          {
+            method: "PUT",
+            body: JSON.stringify({
+              fields: args.fieldIds.map((id, position) => ({ id, position })),
+            }),
+          },
+        ),
+      ),
+  );
+
+  registerTool(
+    "delete_project_custom_field",
+    {
+      description:
+        "Delete a custom field and its value on every task. This can't be undone.",
+      inputSchema: z.object({ fieldId: nonEmptyString }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(`/api/custom-field/${encodeURIComponent(args.fieldId)}`, {
+          method: "DELETE",
+        }),
+      ),
+  );
+
+  registerTool(
     "get_task_custom_field_values",
     {
       ...readOnly,
@@ -814,8 +958,7 @@ export function registerTools(
       inputSchema: z.object({
         taskId: nonEmptyString,
         fieldId: nonEmptyString,
-        value: z
-          .union([z.string(), z.number(), z.boolean(), z.array(z.string())])
+        value: customFieldValueSchema
           .nullable()
           .describe("New value, or null to clear it"),
       }),
@@ -851,7 +994,7 @@ export function registerTools(
     "update_task_assignee",
     {
       description:
-        "Assign a task to a workspace member, or pass a null userId to unassign it.",
+        "Replace a task's assignees with one workspace member, or pass a null userId to unassign everyone. Passing the first assignee changes nothing. Use add_task_assignee or remove_task_assignee to keep the other assignees.",
       inputSchema: z.object({
         taskId: nonEmptyString,
         userId: nonEmptyString
@@ -867,6 +1010,37 @@ export function registerTools(
         }),
       ),
   );
+
+  for (const [name, method, description] of [
+    [
+      "add_task_assignee",
+      "PUT",
+      "Assign one more workspace member to a task and keep the others.",
+    ],
+    [
+      "remove_task_assignee",
+      "DELETE",
+      "Unassign one person from a task and keep the others.",
+    ],
+  ] as const) {
+    registerTool(
+      name,
+      {
+        description,
+        inputSchema: z.object({
+          taskId: nonEmptyString,
+          userId: nonEmptyString.describe("Member user ID"),
+        }),
+      },
+      async (args) =>
+        run(() =>
+          client.json(
+            `/api/task/${encodeURIComponent(args.taskId)}/assignees/${encodeURIComponent(args.userId)}`,
+            { method },
+          ),
+        ),
+    );
+  }
 
   registerTool(
     "update_task_due_date",

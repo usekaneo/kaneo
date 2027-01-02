@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { ButtonProps } from "@kaneo/plugin-sdk/ui";
 import type { PluginTask } from "@kaneo/plugin-sdk/web";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -59,8 +60,7 @@ function task(
     priority: null,
     startDate,
     dueDate,
-    assigneeId: null,
-    assigneeName: null,
+    assignees: [],
   };
 }
 
@@ -68,7 +68,10 @@ const current = {
   ...task("current-task", "2026-08-28", "2026-09-02"),
   title: "Ongoing work",
   number: 7,
-  assigneeName: "Ada",
+  assignees: [
+    { id: "ada", name: "Ada" },
+    { id: "ben", name: "Ben" },
+  ],
 };
 
 function showTasks(tasks: PluginTask[], allTasks = tasks) {
@@ -227,7 +230,9 @@ describe("Gantt project tasks", () => {
     expect(screen.getByText("Doing")).toBeTruthy();
     expect(screen.getByText("status.planned")).toBeTruthy();
     expect(screen.getByText("Waiting On Review")).toBeTruthy();
-    expect(screen.getByText("Aug 28, 2026 - Sep 2, 2026 • Ada")).toBeTruthy();
+    expect(
+      screen.getByText("Aug 28, 2026 - Sep 2, 2026 • Ada, Ben"),
+    ).toBeTruthy();
     fireEvent.click(screen.getByText("RM-7"));
     expect(sdk.openTask).toHaveBeenCalledWith("current-task");
 

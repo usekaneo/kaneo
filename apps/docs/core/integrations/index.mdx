@@ -24,6 +24,15 @@ Connect the tools your team already uses. Repository connections and shared noti
 
 GitHub, Gitea, GitLab, and Tangled have connection forms under **Settings → Projects → your project → Integrations**. Follow the provider guide to connect a repository and configure its webhook.
 
+### Connect several repositories
+
+A project can use several repositories, from one provider or from several. Open the provider under **Integrations**, select **Add repository**, and connect the next one. Each repository has its own row with its own settings and **Disconnect** action. Gitea, GitLab, and Tangled repositories also each need their own webhook URL and secret.
+
+- New tasks open an issue in the first repository of a provider. For the others, **Create issues for new tasks** starts off, so a task does not open an issue everywhere. You can change this for each GitHub, Gitea, or GitLab repository.
+- A task keeps one issue per provider. Issues from every connected repository become tasks, and edits go only to the repository that holds the linked issue.
+- A task can have branches and pull requests in several repositories. Issue numbers are always read within their own repository, so `#12` in one never matches `#12` in another.
+- Workflow automations belong to the provider. They apply to all of its repositories in the project.
+
 ## Limit repository sync by label
 
 Enable **Advanced settings** in **Account → Preferences** or **Workspace → General**, then open a connected GitHub, Gitea, or GitLab integration. Workspace settings managers can edit its **Sync scope**. The saved rules apply to everyone in the project; turning advanced mode off only hides the editor.

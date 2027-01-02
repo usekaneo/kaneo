@@ -11,6 +11,7 @@ type TaskParentLinkProps = {
     number: number | null;
     title: string;
   };
+  projectId: string;
   workspaceId: string;
   canEdit: boolean;
   unlinkPending: boolean;
@@ -19,6 +20,7 @@ type TaskParentLinkProps = {
 
 export function TaskParentLink({
   parent,
+  projectId,
   workspaceId,
   canEdit,
   unlinkPending,
@@ -57,6 +59,9 @@ export function TaskParentLink({
         <span className="truncate font-medium text-foreground/80">
           {parent.title}
         </span>
+        {project?.name && parent.projectId !== projectId && (
+          <span className="max-w-2/5 shrink-0 truncate">{project.name}</span>
+        )}
       </button>
       {canEdit && (
         <Button

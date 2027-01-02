@@ -219,7 +219,7 @@
           },
           "descriptionDeferred": {
             "type": "boolean",
-            "description": "True when the list omits a large description; load the task detail or description pages to read it. Do not replace stored text with this null summary."
+            "description": "True when the board omits nonempty text. Read the task detail or description pages for the full text. Do not replace stored text with this null summary."
           },
           "status": {
             "type": "string"
@@ -269,6 +269,11 @@
             "type": "string",
             "format": "date-time"
           },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last change to the task's own fields. Reordering does not count. Omitted from public boards."
+          },
           "userId": {
             "type": [
               "string",
@@ -292,6 +297,13 @@
               "string",
               "null"
             ]
+          },
+          "assignees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskAssignee"
+            },
+            "description": "Everyone assigned to the task, in the order they were assigned. The first one is also in the singular assignee fields."
           },
           "projectId": {
             "type": "string"
@@ -369,6 +381,7 @@
           "assigneeName",
           "assigneeId",
           "assigneeImage",
+          "assignees",
           "projectId",
           "subtaskCounts",
           "labels",
@@ -415,6 +428,28 @@
           "timeZone"
         ],
         "description": "When a task with this rule moves into a final column, the next task is created with its dates moved forward by one interval from the completed task's due date."
+      },
+      "TaskAssignee": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "image": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "image"
+        ]
       },
       "TaskLabel": {
         "type": "object",
@@ -659,6 +694,10 @@
           "disableEmailOtpSignIn": {
             "type": "boolean"
           },
+          "hasPasswordFallback": {
+            "type": "boolean",
+            "description": "Whether to offer password sign-in next to email codes, so a mail server problem can't lock everyone out."
+          },
           "disableWorkspaceCreation": {
             "type": "boolean"
           },
@@ -742,6 +781,7 @@
           "disableRegistration",
           "disablePasswordRegistration",
           "disableEmailOtpSignIn",
+          "hasPasswordFallback",
           "disableWorkspaceCreation",
           "disabledIntegrations",
           "isDemoMode",
@@ -1549,6 +1589,43 @@
           "url"
         ]
       },
+      "SubtaskMoves": {
+        "type": "object",
+        "properties": {
+          "subtasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "projectId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "projectId",
+                "title",
+                "number"
+              ]
+            }
+          }
+        },
+        "required": [
+          "subtasks"
+        ]
+      },
       "Task": {
         "type": "object",
         "properties": {
@@ -1577,7 +1654,14 @@
               "string",
               "null"
             ],
-            "description": "The assignee, if any."
+            "description": "The first assignee, if any."
+          },
+          "assignees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskAssignee"
+            },
+            "description": "Everyone assigned to the task, in the order they were assigned. The first one is also in the singular assignee fields."
           },
           "title": {
             "type": "string"
@@ -1770,6 +1854,10 @@
                   ]
                 }
               },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
               "assigneeName": {
                 "type": [
                   "string",
@@ -1784,6 +1872,7 @@
               }
             },
             "required": [
+              "assignees",
               "columnId",
               "assigneeName",
               "assigneeId"
@@ -1897,6 +1986,12 @@
               "null"
             ]
           },
+          "assigneeIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "labels": {
             "type": "array",
             "items": {
@@ -1913,6 +2008,7 @@
           "dueDate",
           "startDate",
           "userId",
+          "assigneeIds",
           "labels"
         ]
       },
@@ -2694,6 +2790,258 @@
           "updatedAt"
         ]
       },
+      "SavedView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "config": {
+            "$ref": "#/components/schemas/SavedViewConfig"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "name",
+          "config",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "SavedViewConfig": {
+        "type": "object",
+        "properties": {
+          "layout": {
+            "type": "string",
+            "enum": [
+              "board",
+              "list"
+            ]
+          },
+          "sort": {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "enum": [
+                  "position",
+                  "createdAt",
+                  "updatedAt",
+                  "priority",
+                  "startDate",
+                  "dueDate",
+                  "title",
+                  "number"
+                ]
+              },
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "asc",
+                  "desc"
+                ]
+              }
+            },
+            "required": [
+              "field",
+              "direction"
+            ]
+          },
+          "filters": {
+            "$ref": "#/components/schemas/SavedViewFilters"
+          },
+          "includeSubtasks": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Null follows the project default."
+          },
+          "display": {
+            "type": "object",
+            "properties": {
+              "showTaskNumbers": {
+                "type": "boolean"
+              },
+              "showAssignees": {
+                "type": "boolean"
+              },
+              "showDueDates": {
+                "type": "boolean"
+              },
+              "showLabels": {
+                "type": "boolean"
+              },
+              "showPriority": {
+                "type": "boolean"
+              },
+              "showTaskItemCounts": {
+                "type": "boolean"
+              },
+              "hiddenCardFieldIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "maxItems": 500,
+                "description": "Custom fields hidden on cards and rows."
+              }
+            },
+            "required": [
+              "showTaskNumbers",
+              "showAssignees",
+              "showDueDates",
+              "showLabels",
+              "showPriority",
+              "showTaskItemCounts",
+              "hiddenCardFieldIds"
+            ]
+          }
+        },
+        "required": [
+          "layout",
+          "sort",
+          "filters",
+          "includeSubtasks",
+          "display"
+        ],
+        "description": "IDs are stored as given. They can name labels, members, columns or fields that were deleted later, so ignore the ones you cannot find."
+      },
+      "SavedViewFilters": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "maxItems": 500,
+            "description": "Column slugs."
+          },
+          "priority": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "maxItems": 500
+          },
+          "assignee": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "maxItems": 500,
+            "description": "User IDs, or \"unassigned\". A task matches when any value matches."
+          },
+          "dueDate": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "maxItems": 500
+          },
+          "startDate": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "maxItems": 500
+          },
+          "labels": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "maxItems": 500,
+            "description": "Label IDs."
+          },
+          "customFields": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 500
+            },
+            "description": "Selected values by custom field ID."
+          },
+          "negated": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "maxItems": 500,
+            "description": "Filters that exclude matches instead: a filter name such as \"status\", or \"customField:{fieldId}\"."
+          }
+        },
+        "required": [
+          "status",
+          "priority",
+          "assignee",
+          "dueDate",
+          "startDate",
+          "labels",
+          "customFields",
+          "negated"
+        ]
+      },
       "SearchResponse": {
         "type": "object",
         "properties": {
@@ -3433,6 +3781,10 @@
             "type": "boolean",
             "description": "When on, Kaneo comments a link back to the task on the linked GitHub issue."
           },
+          "createIssues": {
+            "type": "boolean",
+            "description": "When on, Kaneo creates an issue in this repository for each new task. Off by default for every repository after the first. Linked issues stay in sync either way."
+          },
           "isActive": {
             "type": [
               "boolean",
@@ -3455,6 +3807,7 @@
           "repositoryName",
           "installationId",
           "requiresVerification",
+          "createIssues",
           "isActive",
           "createdAt",
           "updatedAt"
@@ -3524,6 +3877,10 @@
             "type": "boolean",
             "description": "When on, Kaneo comments a link back to the task on the linked GitHub issue."
           },
+          "createIssues": {
+            "type": "boolean",
+            "description": "When on, Kaneo creates an issue in this repository for each new task. Off by default for every repository after the first. Linked issues stay in sync either way."
+          },
           "isActive": {
             "type": [
               "boolean",
@@ -3543,7 +3900,8 @@
           "repositoryOwner",
           "repositoryName",
           "installationId",
-          "requiresVerification"
+          "requiresVerification",
+          "createIssues"
         ]
       },
       "GitHubDeleteResult": {
@@ -3709,6 +4067,10 @@
             "type": "boolean",
             "description": "When on, Kaneo comments a link back to the task on the linked Gitea issue."
           },
+          "createIssues": {
+            "type": "boolean",
+            "description": "When on, Kaneo creates an issue in this repository for each new task. Off by default for every repository after the first. Linked issues stay in sync either way."
+          },
           "isActive": {
             "type": [
               "boolean",
@@ -3731,6 +4093,7 @@
           "repositoryOwner",
           "repositoryName",
           "maskedAccessToken",
+          "createIssues",
           "isActive",
           "createdAt",
           "updatedAt"
@@ -3921,6 +4284,10 @@
             "type": "boolean",
             "description": "When on, Kaneo comments a link back to the task on each issue opened in GitLab. Issues Kaneo creates from tasks are not commented on."
           },
+          "createIssues": {
+            "type": "boolean",
+            "description": "When on, Kaneo creates an issue in this repository for each new task. Off by default for every repository after the first. Linked issues stay in sync either way."
+          },
           "isActive": {
             "type": [
               "boolean",
@@ -3943,6 +4310,7 @@
           "projectPath",
           "tokenType",
           "maskedAccessToken",
+          "createIssues",
           "isActive",
           "createdAt",
           "updatedAt"
@@ -4327,6 +4695,10 @@
             ],
             "description": "A human-readable name for the chat, shown in the UI."
           },
+          "disableLinkPreview": {
+            "type": "boolean",
+            "description": "When true, Telegram notifications do not show a link preview."
+          },
           "botTokenConfigured": {
             "type": "boolean"
           },
@@ -4358,6 +4730,7 @@
           "chatId",
           "threadId",
           "chatLabel",
+          "disableLinkPreview",
           "botTokenConfigured",
           "maskedBotToken",
           "events",
@@ -4462,6 +4835,13 @@
               "string",
               "null"
             ]
+          },
+          "assignees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskAssignee"
+            },
+            "description": "Everyone assigned to the task, in the order they were assigned. The first one is also in the singular assignee fields."
           }
         },
         "required": [
@@ -4473,7 +4853,8 @@
           "number",
           "projectId",
           "userId",
-          "assigneeName"
+          "assigneeName",
+          "assignees"
         ]
       },
       "CreatedExternalLink": {
@@ -7044,6 +7425,10 @@
           "emailDeliveryConfigured": {
             "type": "boolean"
           },
+          "canRequireEmailVerification": {
+            "type": "boolean",
+            "description": "True for environment SMTP or a saved server that accepted a test email from an administrator."
+          },
           "roles": {
             "type": "array",
             "items": {
@@ -7081,8 +7466,77 @@
           "disabledIntegrations",
           "lockedByEnv",
           "emailDeliveryConfigured",
+          "canRequireEmailVerification",
           "roles",
           "integrationProviders"
+        ]
+      },
+      "InstanceEmailSettings": {
+        "type": "object",
+        "properties": {
+          "lockedByEnv": {
+            "type": "boolean",
+            "description": "True when `SMTP_HOST` and `SMTP_FROM` are set. They win over saved settings."
+          },
+          "codeSignInLockedByEnv": {
+            "type": "boolean",
+            "description": "True when `DISABLE_EMAIL_OTP_SIGN_IN` or `DISABLE_LOGIN_FORM` turns email codes off."
+          },
+          "saved": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "host": {
+                "type": "string"
+              },
+              "port": {
+                "type": "number"
+              },
+              "secure": {
+                "type": "boolean"
+              },
+              "username": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "passwordConfigured": {
+                "type": "boolean"
+              },
+              "from": {
+                "type": "string"
+              },
+              "testedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "When the mail server last accepted a test email with these settings."
+              },
+              "codeSignInEnabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "host",
+              "port",
+              "secure",
+              "username",
+              "passwordConfigured",
+              "from",
+              "testedAt",
+              "codeSignInEnabled"
+            ],
+            "description": "Saved settings, or null when none are saved."
+          }
+        },
+        "required": [
+          "lockedByEnv",
+          "codeSignInLockedByEnv",
+          "saved"
         ]
       },
       "InstanceWebhookList": {
@@ -8297,7 +8751,7 @@
           "Assets"
         ],
         "summary": "Download asset",
-        "description": "Download an uploaded asset. Readable without signing in only when it belongs to a public project; image types are served inline, everything else as an attachment.",
+        "description": "Download an uploaded asset. Readable without signing in only when it belongs to a public project; image types are served inline, everything else as an attachment. MP4 and WebM videos keep their content type and accept a single byte range.",
         "security": [],
         "parameters": [
           {
@@ -8312,6 +8766,17 @@
         "responses": {
           "200": {
             "description": "The requested asset binary stream",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "The requested byte range of a video",
             "content": {
               "*/*": {
                 "schema": {
@@ -8336,6 +8801,16 @@
           },
           "404": {
             "description": "Asset not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "The byte range is outside the video",
             "content": {
               "application/json": {
                 "schema": {
@@ -13281,7 +13756,7 @@
           "Tasks"
         ],
         "summary": "List tasks",
-        "description": "Get a project's board: its columns, each with the tasks in it, plus the archived and planned buckets. Responses always contain at most 100 tasks (50 by default). Continue through pagination.totalPages for the whole board, and for each task page follow relatedPage through pagination.relatedTotalPages for all labels, links and column metadata. Filters and sorting apply before pagination. Descriptions larger than 64 KiB are omitted with descriptionDeferred=true; read the task detail or description pages for full text.",
+        "description": "Get a project's board: its columns, each with the tasks in it, plus the archived and planned buckets. Responses always contain at most 100 tasks (50 by default). Continue through pagination.totalPages for the whole board, and for each task page follow relatedPage through pagination.relatedTotalPages for all labels, links and column metadata. Filters and sorting apply before pagination. Task descriptions larger than 64 KiB are always omitted. Set includeDescriptions=false to omit smaller ones too. When descriptionDeferred=true, read the task detail or description pages for the full text.",
         "parameters": [
           {
             "schema": {
@@ -13399,6 +13874,21 @@
             "description": "IANA viewer time zone. When set, filters and sorting compare calendar due dates at midnight in this zone. Timestamps without a recorded zone keep their exact instant.",
             "name": "dueDateFilterTimeZone",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "default": "true",
+              "description": "Set to false to return null for all task descriptions and mark nonempty ones with descriptionDeferred=true. The project description is unchanged."
+            },
+            "required": false,
+            "description": "Set to false to return null for all task descriptions and mark nonempty ones with descriptionDeferred=true. The project description is unchanged.",
+            "name": "includeDescriptions",
+            "in": "query"
           }
         ],
         "responses": {
@@ -13408,6 +13898,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BoardResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid pagination, filters, or description option",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -13491,6 +13991,8 @@
                       "updateStatus",
                       "updatePriority",
                       "updateAssignee",
+                      "addAssignee",
+                      "removeAssignee",
                       "delete",
                       "addLabel",
                       "removeLabel",
@@ -13502,7 +14004,7 @@
                       "string",
                       "null"
                     ],
-                    "description": "The new value for the chosen operation. Unused by `delete`; null clears an assignee or due date."
+                    "description": "The new value for the chosen operation. Unused by `delete`; null clears the assignees or due date. addAssignee and removeAssignee take one user ID and leave the other assignees in place. updateAssignee replaces all of them, unless the value is already the first assignee."
                   },
                   "expectedColumn": {
                     "type": "object",
@@ -13535,6 +14037,10 @@
                       "columnId"
                     ],
                     "description": "For updateStatus, require planned tasks and the first open column with a unique status slug, or archive tasks from the confirmed final column. Return 409 on a stale selection or workflow. Repeated IDs count once."
+                  },
+                  "moveSubtasks": {
+                    "type": "boolean",
+                    "description": "Also move subtasks in the same project, in the same transaction. A move takes the subtasks that share their parent's column; a move to a final column takes every unfinished subtask. Archived subtasks never move. Defaults to false, which leaves subtasks where they are."
                   }
                 },
                 "required": [
@@ -13880,6 +14386,10 @@
                   "projectId": {
                     "type": "string"
                   },
+                  "moveSubtasks": {
+                    "type": "boolean",
+                    "description": "Also move subtasks in the same project, in the same transaction. A move takes the subtasks that share their parent's column; a move to a final column takes every unfinished subtask. Archived subtasks never move. Defaults to false, which leaves subtasks where they are."
+                  },
                   "expectedTasks": {
                     "anyOf": [
                       {
@@ -14074,6 +14584,99 @@
         }
       }
     },
+    "/task/subtask-moves": {
+      "post": {
+        "operationId": "previewSubtaskMoves",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Preview subtask moves",
+        "description": "List the subtasks that would move too if these tasks moved to a status with `moveSubtasks`. Changes nothing.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "taskIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1
+                  },
+                  "status": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The status the tasks are about to move to."
+                  }
+                },
+                "required": [
+                  "taskIds",
+                  "status"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Subtasks that would move",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubtaskMoves"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body, or the tasks span more than one workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the project, or missing task:read or task:update permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No tasks found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
     "/task/{projectId}": {
       "post": {
         "operationId": "createTask",
@@ -14135,7 +14738,16 @@
                   },
                   "userId": {
                     "type": "string",
-                    "description": "Assignee, if any."
+                    "description": "A single assignee. Ignored when assigneeIds is set."
+                  },
+                  "assigneeIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "maxItems": 50,
+                    "description": "Everyone to assign, in order."
                   },
                   "recurrence": {
                     "allOf": [
@@ -14489,7 +15101,7 @@
           "Tasks"
         ],
         "summary": "Get task",
-        "description": "Get a single task by ID, with its assignee name. The board view omits descriptions above 64 KiB and includes task and same-project parent subtask progress.",
+        "description": "Get a single task by ID, with its assignees. The board view omits descriptions above 64 KiB and includes task and same-project parent subtask progress.",
         "parameters": [
           {
             "schema": {
@@ -14625,7 +15237,8 @@
                     "maximum": 2147483646
                   },
                   "userId": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "The first assignee. Repeating it keeps the other assignees. Another value replaces all of them, and omitting it clears them."
                   }
                 },
                 "required": [
@@ -14711,7 +15324,7 @@
           "Tasks"
         ],
         "summary": "Update selected task fields",
-        "description": "Apply all supplied fields together. Omitted fields retain their values. Send null to clear an assignee, description, or date. When only dates change, the response omits descriptions larger than 64 KiB and sets descriptionDeferred to true. Use the task detail or description pages for the full text.",
+        "description": "Apply all supplied fields together. Omitted fields retain their values. Send null to clear a description or date, and an empty assigneeIds list to unassign everyone. When only dates change, the response omits descriptions larger than 64 KiB and sets descriptionDeferred to true. Use the task detail or description pages for the full text.",
         "parameters": [
           {
             "schema": {
@@ -14772,7 +15385,17 @@
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "description": "A single assignee, or null for none. Repeating the first assignee keeps the others; another value replaces all of them. Ignored when assigneeIds is set."
+                  },
+                  "assigneeIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "maxItems": 50,
+                    "description": "Everyone who should be assigned, in order."
                   }
                 }
               }
@@ -15159,7 +15782,16 @@
                             "string",
                             "null"
                           ],
-                          "description": "Assignable user's ID or email address. Emails match case-insensitively. Null, empty, or omitted leaves the task unassigned."
+                          "description": "Assignable user's ID or email address. Emails match case-insensitively. Null, empty, or omitted leaves the task unassigned. Ignored when assigneeIds is set."
+                        },
+                        "assigneeIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "maxItems": 50,
+                          "description": "IDs or email addresses of everyone to assign, in order."
                         }
                       },
                       "required": [
@@ -15443,7 +16075,7 @@
           "Tasks"
         ],
         "summary": "Update task assignee",
-        "description": "Assign a task to a workspace member, or send null to unassign it.",
+        "description": "Assign a task to one workspace member, or send null to unassign everyone. Use the add and remove routes to change one of several assignees.",
         "parameters": [
           {
             "schema": {
@@ -15466,7 +16098,7 @@
                       "string",
                       "null"
                     ],
-                    "description": "Null unassigns."
+                    "description": "Null unassigns everyone. Repeating the first assignee keeps the others; another value replaces all of them."
                   }
                 },
                 "required": [
@@ -15519,6 +16151,160 @@
           },
           "404": {
             "description": "Task not found, or assignee is not a member of the workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/task/{id}/assignees/{userId}": {
+      "put": {
+        "operationId": "addTaskAssignee",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Add a task assignee",
+        "description": "Assign one more workspace member to a task and keep the others. Adding someone who is already assigned changes nothing.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The updated task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The task already has the maximum of 50 assignees",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing task:assign permission, or the person cannot be assigned to this task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeTaskAssignee",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Remove a task assignee",
+        "description": "Unassign one person from a task and keep the others. Removing someone who is not assigned changes nothing.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The updated task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing task:assign permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -17879,7 +18665,7 @@
           "Labels"
         ],
         "summary": "Get workspace labels",
-        "description": "Get all labels for a specific workspace",
+        "description": "List workspace label definitions and visible task assignments.",
         "parameters": [
           {
             "schema": {
@@ -17888,6 +18674,20 @@
             "required": true,
             "name": "workspaceId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Return only workspace label definitions, including those pending deletion. By default, visible task assignments are also included."
+            },
+            "required": false,
+            "description": "Return only workspace label definitions, including those pending deletion. By default, visible task assignments are also included.",
+            "name": "definitionsOnly",
+            "in": "query"
           }
         ],
         "responses": {
@@ -17900,6 +18700,16 @@
                   "items": {
                     "$ref": "#/components/schemas/Label"
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -19279,6 +20089,355 @@
         }
       }
     },
+    "/saved-view/project/{projectId}": {
+      "get": {
+        "operationId": "getSavedViews",
+        "tags": [
+          "Saved Views"
+        ],
+        "summary": "Get saved views",
+        "description": "Get the current user's saved views of a project, oldest first.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved views",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SavedView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the project, or missing read permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSavedView",
+        "tags": [
+          "Saved Views"
+        ],
+        "summary": "Create saved view",
+        "description": "Save filters, sorting, display options and layout under a name. Only the current user can see the view.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "config": {
+                    "$ref": "#/components/schemas/SavedViewConfig"
+                  }
+                },
+                "required": [
+                  "name",
+                  "config"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The saved view",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the project, or missing read permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The user has too many saved views in this project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/saved-view/project/{projectId}/{id}": {
+      "patch": {
+        "operationId": "updateSavedView",
+        "tags": [
+          "Saved Views"
+        ],
+        "summary": "Update saved view",
+        "description": "Rename one of the current user's saved views or replace its config. Omitted fields are left unchanged.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "config": {
+                    "$ref": "#/components/schemas/SavedViewConfig"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated view",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the project, or missing read permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project or saved view not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteSavedView",
+        "tags": [
+          "Saved Views"
+        ],
+        "summary": "Delete saved view",
+        "description": "Delete one of the current user's saved views.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The deleted view",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the project, or missing read permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project or saved view not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
     "/search": {
       "get": {
         "operationId": "globalSearch",
@@ -19286,7 +20445,7 @@
           "Search"
         ],
         "summary": "Global search",
-        "description": "Search across tasks, projects, workspaces, comments, and activities in one workspace. Results are ranked by relevance and returned as a single flat list, each entry tagged with its `type`.",
+        "description": "Search across tasks, projects, workspaces, comments, and activities in one workspace. Results are ranked by relevance and returned as a single flat list, each entry tagged with its `type`. A query that is only a number also matches task numbers.",
         "parameters": [
           {
             "schema": {
@@ -19441,6 +20600,18 @@
           },
           {
             "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "string"
             },
             "required": false,
@@ -19500,7 +20671,7 @@
             }
           },
           "409": {
-            "description": "Configuration, impact or comparison changed; review again",
+            "description": "Configuration, impact or comparison changed; review again. Also returned when several repositories are connected and integrationId is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -19543,6 +20714,18 @@
             "required": true,
             "name": "provider",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "requestBody": {
@@ -19731,7 +20914,7 @@
             }
           },
           "409": {
-            "description": "Configuration, impact or comparison changed; review again",
+            "description": "Configuration, impact or comparison changed; review again. Also returned when several repositories are connected and integrationId is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -19776,6 +20959,18 @@
             "required": true,
             "name": "provider",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "requestBody": {
@@ -19958,7 +21153,7 @@
             }
           },
           "409": {
-            "description": "Configuration, impact or comparison changed; review again",
+            "description": "Configuration, impact or comparison changed; review again. Also returned when several repositories are connected and integrationId is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -20065,7 +21260,7 @@
             }
           },
           "409": {
-            "description": "Configuration, impact or comparison changed; review again",
+            "description": "Configuration, impact or comparison changed; review again. Also returned when several repositories are connected and integrationId is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -20478,7 +21673,7 @@
           "GitHub"
         ],
         "summary": "Get GitHub integration",
-        "description": "Get the GitHub integration for a project, or null when none is configured.",
+        "description": "Get the GitHub integration for a project, or null when none is configured. Returns the first connected repository unless integrationId is set.",
         "parameters": [
           {
             "schema": {
@@ -20487,6 +21682,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "responses": {
@@ -20541,7 +21748,7 @@
           "GitHub"
         ],
         "summary": "Create GitHub integration",
-        "description": "Link a project to a GitHub repository. Disconnect first to switch repositories; existing issue and pull request links cannot be reused for another repository.",
+        "description": "Connect a GitHub repository to a project. A repository that is already connected is verified again and keeps its settings and links; any other repository is added next to the existing ones.",
         "parameters": [
           {
             "schema": {
@@ -20630,7 +21837,7 @@
             }
           },
           "409": {
-            "description": "Integration changed or another repository is already linked",
+            "description": "Integration changed, or an unreadable connection must be removed first",
             "content": {
               "application/json": {
                 "schema": {
@@ -20659,6 +21866,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "requestBody": {
@@ -20672,6 +21891,9 @@
                     "type": "boolean"
                   },
                   "commentTaskLinkOnGitHubIssue": {
+                    "type": "boolean"
+                  },
+                  "createIssues": {
                     "type": "boolean"
                   }
                 }
@@ -20731,7 +21953,7 @@
             }
           },
           "409": {
-            "description": "Integration changed or another repository is already linked",
+            "description": "Integration changed, or several repositories are connected and integrationId is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -20751,7 +21973,7 @@
           "GitHub"
         ],
         "summary": "Delete GitHub integration",
-        "description": "Unlink a project from its GitHub repository.",
+        "description": "Disconnect one GitHub repository.",
         "parameters": [
           {
             "schema": {
@@ -20760,6 +21982,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "responses": {
@@ -20803,6 +22037,84 @@
               }
             }
           },
+          "409": {
+            "description": "Several repositories are connected and integrationId is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/github-integration/project/{projectId}/integrations": {
+      "get": {
+        "operationId": "listGitHubIntegrations",
+        "tags": [
+          "GitHub"
+        ],
+        "summary": "List connected GitHub repositories",
+        "description": "List every GitHub repository connected to a project, oldest connection first.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connected GitHub repositories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GitHubIntegration"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the project, or missing project:read permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
@@ -20833,6 +22145,12 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 128
+                  },
+                  "integrationId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Which connected repository to use. Required once the project has several repositories from this provider."
                   }
                 },
                 "required": [
@@ -20904,7 +22222,7 @@
             }
           },
           "409": {
-            "description": "Integration or import changed, or an imported label is being deleted; retry after resolving the conflict",
+            "description": "Integration or import changed, several repositories are connected and integrationId is missing, or an imported label is being deleted; retry after resolving the conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -21056,7 +22374,7 @@
                   "accessToken": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Omit to verify with this project's saved token. The base URL must match the saved integration."
+                    "description": "Omit to verify with this project's saved token. The base URL must match a saved integration."
                   },
                   "repositoryOwner": {
                     "type": "string",
@@ -21151,7 +22469,7 @@
           "Gitea"
         ],
         "summary": "Get Gitea integration",
-        "description": "Get the Gitea integration for a project, or null when none is configured. The webhook secret is included only for callers with workspace:manage_settings.",
+        "description": "Get the Gitea integration for a project, or null when none is configured. Returns the first connected repository unless integrationId is set. The webhook secret is included only for callers with workspace:manage_settings.",
         "parameters": [
           {
             "schema": {
@@ -21160,6 +22478,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "responses": {
@@ -21214,7 +22544,7 @@
           "Gitea"
         ],
         "summary": "Create Gitea integration",
-        "description": "Link a project to a Gitea repository, creating the webhook Gitea will post events to. Use the verify route first to confirm the token really reaches the repository.",
+        "description": "Connect a Gitea repository to a project. A repository that is already connected is updated and keeps its settings and links; any other repository is added next to the existing ones. Kaneo generates the secret Gitea must send with each webhook. Use the verify route first to confirm the token really reaches the repository.",
         "parameters": [
           {
             "schema": {
@@ -21238,7 +22568,7 @@
                   },
                   "accessToken": {
                     "type": "string",
-                    "description": "Omit to keep the token already stored for this project."
+                    "description": "Omit to reuse a token already stored for this project and the same Gitea base URL."
                   },
                   "repositoryOwner": {
                     "type": "string",
@@ -21329,6 +22659,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "requestBody": {
@@ -21342,6 +22684,9 @@
                     "type": "boolean"
                   },
                   "commentTaskLinkOnGiteaIssue": {
+                    "type": "boolean"
+                  },
+                  "createIssues": {
                     "type": "boolean"
                   }
                 }
@@ -21401,7 +22746,7 @@
             }
           },
           "409": {
-            "description": "Integration changed; refresh before updating settings",
+            "description": "Integration changed, or several repositories are connected and integrationId is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -21421,7 +22766,7 @@
           "Gitea"
         ],
         "summary": "Delete Gitea integration",
-        "description": "Unlink a project from its Gitea repository.",
+        "description": "Disconnect one Gitea repository.",
         "parameters": [
           {
             "schema": {
@@ -21430,6 +22775,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "responses": {
@@ -21473,6 +22830,84 @@
               }
             }
           },
+          "409": {
+            "description": "Several repositories are connected and integrationId is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/gitea-integration/project/{projectId}/integrations": {
+      "get": {
+        "operationId": "listGiteaIntegrations",
+        "tags": [
+          "Gitea"
+        ],
+        "summary": "List connected Gitea repositories",
+        "description": "List every Gitea repository connected to a project, oldest connection first. The webhook secret is included only for callers with workspace:manage_settings.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connected Gitea repositories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GiteaIntegration"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the project, or missing project:read permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
@@ -21496,6 +22931,12 @@
                 "properties": {
                   "projectId": {
                     "type": "string"
+                  },
+                  "integrationId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Which connected repository to use. Required once the project has several repositories from this provider."
                   }
                 },
                 "required": [
@@ -21556,6 +22997,16 @@
               }
             }
           },
+          "409": {
+            "description": "Several repositories are connected and integrationId is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
@@ -21577,6 +23028,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "responses": {
@@ -21673,6 +23136,125 @@
               }
             }
           },
+          "409": {
+            "description": "Several repositories are connected and integrationId is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/tangled-integration/project/{projectId}/integrations": {
+      "get": {
+        "operationId": "listTangledProjectIntegrations",
+        "tags": [
+          "Tangled"
+        ],
+        "summary": "List connected Tangled repositories",
+        "description": "List every Tangled repository connected to a project, oldest connection first.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connected Tangled repositories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "integrationId": {
+                        "type": "string"
+                      },
+                      "webhookUrl": {
+                        "type": "string",
+                        "description": "Public URL for signed Tangled webhook deliveries"
+                      },
+                      "baseUrl": {
+                        "type": "string"
+                      },
+                      "repositoryId": {
+                        "type": "string"
+                      },
+                      "repositoryDid": {
+                        "type": "string"
+                      },
+                      "repositoryUrl": {
+                        "type": "string"
+                      },
+                      "branchPattern": {
+                        "type": "string"
+                      },
+                      "isActive": {
+                        "type": "boolean"
+                      },
+                      "hasSecret": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "integrationId",
+                      "webhookUrl",
+                      "baseUrl",
+                      "repositoryId",
+                      "repositoryDid",
+                      "repositoryUrl",
+                      "branchPattern",
+                      "isActive",
+                      "hasSecret"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Project access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
@@ -21686,6 +23268,7 @@
           "Tangled"
         ],
         "summary": "Get Tangled project connection",
+        "description": "Returns the first connected repository unless integrationId is set.",
         "parameters": [
           {
             "schema": {
@@ -21694,6 +23277,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "responses": {
@@ -21946,7 +23541,7 @@
             }
           },
           "409": {
-            "description": "Tangled connection already exists",
+            "description": "That repository is already connected",
             "content": {
               "application/json": {
                 "schema": {
@@ -21984,6 +23579,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "requestBody": {
@@ -22121,7 +23728,7 @@
             }
           },
           "409": {
-            "description": "Connection changed, or a different repository DID requires disconnecting and reconnecting",
+            "description": "Connection changed, several repositories are connected and integrationId is missing, or a different repository DID requires disconnecting and reconnecting",
             "content": {
               "application/json": {
                 "schema": {
@@ -22159,6 +23766,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "responses": {
@@ -22205,6 +23824,16 @@
           },
           "404": {
             "description": "Project or Tangled connection not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Several repositories are connected and integrationId is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -22436,7 +24065,7 @@
           "GitLab"
         ],
         "summary": "Get GitLab integration",
-        "description": "Get the GitLab integration for a project, or null when none is configured. The masked access token and the webhook secret are included only for callers with workspace:manage_settings.",
+        "description": "Get the GitLab integration for a project, or null when none is configured. Returns the first connected repository unless integrationId is set. The masked access token and the webhook secret are included only for callers with workspace:manage_settings.",
         "parameters": [
           {
             "schema": {
@@ -22445,6 +24074,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "responses": {
@@ -22499,7 +24140,7 @@
           "GitLab"
         ],
         "summary": "Create GitLab integration",
-        "description": "Link a project to a GitLab project. Kaneo generates the secret GitLab must send with each webhook; add the webhook in GitLab afterwards. Use the verify route first to confirm the token really reaches the project.",
+        "description": "Connect a GitLab project to a Kaneo project. A GitLab project that is already connected is updated and keeps its settings and links; any other one is added next to the existing ones. Kaneo generates the secret GitLab must send with each webhook; add the webhook in GitLab afterwards. Use the verify route first to confirm the token really reaches the project.",
         "parameters": [
           {
             "schema": {
@@ -22523,7 +24164,7 @@
                   },
                   "accessToken": {
                     "type": "string",
-                    "description": "Omit to keep the stored token only when the GitLab base URL is unchanged. A changed URL requires a new token."
+                    "description": "Omit to reuse a token already stored for this project and the same GitLab base URL. Any other URL requires a new token."
                   },
                   "tokenType": {
                     "type": "string",
@@ -22627,6 +24268,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "requestBody": {
@@ -22640,6 +24293,9 @@
                     "type": "boolean"
                   },
                   "commentTaskLinkOnGitlabIssue": {
+                    "type": "boolean"
+                  },
+                  "createIssues": {
                     "type": "boolean"
                   }
                 }
@@ -22699,7 +24355,7 @@
             }
           },
           "409": {
-            "description": "Integration changed; refresh before updating settings",
+            "description": "Integration changed, or several repositories are connected and integrationId is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -22719,7 +24375,7 @@
           "GitLab"
         ],
         "summary": "Delete GitLab integration",
-        "description": "Unlink a project from its GitLab project.",
+        "description": "Disconnect one GitLab project.",
         "parameters": [
           {
             "schema": {
@@ -22728,6 +24384,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "responses": {
@@ -22771,6 +24439,84 @@
               }
             }
           },
+          "409": {
+            "description": "Several repositories are connected and integrationId is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/gitlab-integration/project/{projectId}/integrations": {
+      "get": {
+        "operationId": "listGitlabIntegrations",
+        "tags": [
+          "GitLab"
+        ],
+        "summary": "List connected GitLab repositories",
+        "description": "List every GitLab repository connected to a project, oldest connection first. The masked access token and the webhook secret are included only for callers with workspace:manage_settings.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connected GitLab repositories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GitlabIntegration"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the project, or missing project:read permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
@@ -22794,6 +24540,12 @@
                 "properties": {
                   "projectId": {
                     "type": "string"
+                  },
+                  "integrationId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Which connected repository to use. Required once the project has several repositories from this provider."
                   }
                 },
                 "required": [
@@ -22846,6 +24598,16 @@
           },
           "404": {
             "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Several repositories are connected and integrationId is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -24554,6 +26316,9 @@
                   "chatLabel": {
                     "type": "string"
                   },
+                  "disableLinkPreview": {
+                    "type": "boolean"
+                  },
                   "events": {
                     "type": "object",
                     "properties": {
@@ -24699,6 +26464,9 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "disableLinkPreview": {
+                    "type": "boolean"
                   },
                   "isActive": {
                     "type": "boolean"
@@ -30549,7 +32317,7 @@
                   },
                   "requireEmailVerification": {
                     "type": "boolean",
-                    "description": "New password sign-ups must confirm their email before they can sign in. Requires email delivery."
+                    "description": "New password sign-ups must confirm their email before they can sign in. Requires environment SMTP or a successful test email with the current saved settings."
                   },
                   "defaultRole": {
                     "type": "string",
@@ -30586,7 +32354,7 @@
             }
           },
           "400": {
-            "description": "Invalid value, `admin` as the default role, an unknown role or integration, or email verification without SMTP",
+            "description": "Invalid value, `admin` as the default role, an unknown role or integration, or email verification without environment SMTP or a tested mail server",
             "content": {
               "application/json": {
                 "schema": {
@@ -30617,6 +32385,290 @@
           },
           "409": {
             "description": "An environment variable locks the setting (code SETTING_LOCKED_BY_ENV)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/admin/email": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "getInstanceEmailSettings",
+        "summary": "Get email settings",
+        "description": "Read the saved SMTP settings without the password, and whether environment variables override them. Requires the built-in administrator role, because whoever controls the mail server can read password reset links. API keys are rejected.",
+        "responses": {
+          "200": {
+            "description": "Email settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceEmailSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not an administrator or used an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "updateInstanceEmailSettings",
+        "summary": "Save email settings",
+        "description": "Turn off required email verification before editing. Connect and sign in to the mail server, then replace the saved SMTP settings. Nothing is saved when that fails. Sign-in codes turn off until a test email succeeds and an administrator turns them on again. Requires the built-in administrator role, because whoever controls the mail server can read password reset links. API keys are rejected.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "host": {
+                    "type": "string",
+                    "description": "SMTP host name or IP address."
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "secure": {
+                    "type": "boolean",
+                    "description": "True connects with TLS, usually on port 465. False upgrades with STARTTLS, usually on port 587, and never sends unencrypted."
+                  },
+                  "username": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 320
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024,
+                    "description": "Write-only. Omit it to keep the saved password, which is only allowed while the host, port, and username stay the same."
+                  },
+                  "from": {
+                    "type": "string",
+                    "maxLength": 320
+                  }
+                },
+                "required": [
+                  "host",
+                  "port",
+                  "secure",
+                  "username",
+                  "from"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceEmailSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value, a host that is unknown or not public, a missing password for a new server or username, or a mail server Kaneo can't connect and sign in to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not an administrator or used an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Environment SMTP (SETTING_LOCKED_BY_ENV), missing encryption key (ENCRYPTION_KEY_MISSING), required verification (EMAIL_VERIFICATION_REQUIRED), or a concurrent edit (SMTP_SETTINGS_CHANGED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "deleteInstanceEmailSettings",
+        "summary": "Remove email settings",
+        "description": "Delete the saved SMTP settings and password. Requires the built-in administrator role, because whoever controls the mail server can read password reset links. API keys are rejected.",
+        "responses": {
+          "200": {
+            "description": "Email settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceEmailSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not an administrator or used an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email verification is still required for new sign-ups",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/admin/email/code-sign-in": {
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "updateInstanceEmailCodeSignIn",
+        "summary": "Turn email code sign-in on or off",
+        "description": "Replace the password form with emailed sign-in codes. Needs a successful test email with the saved settings. Requires the built-in administrator role, because whoever controls the mail server can read password reset links. API keys are rejected.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Email settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceEmailSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not an administrator or used an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No successful test email (code SMTP_TEST_REQUIRED), or an environment variable decides this (code SETTING_LOCKED_BY_ENV)",
             "content": {
               "application/json": {
                 "schema": {

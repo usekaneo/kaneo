@@ -20,7 +20,7 @@ import {
   getPublicProjectDescriptionPage,
 } from "./task/description-pages";
 import { boardSchema, descriptionPageSchema } from "./task/response";
-import { descriptionPageQuery, listTasksQuery } from "./task/schema";
+import { descriptionPageQuery, publicBoardQuery } from "./task/schema";
 import { boundedRequestBody } from "./utils/bounded-request-body";
 import { getInvitationDetails } from "./utils/check-registration-allowed";
 
@@ -64,7 +64,7 @@ export function registerPublicRoutes(api: OpenAPIHono<ApiEnvironment>) {
         security: [],
         request: {
           params: z.object({ id: z.string() }),
-          query: listTasksQuery,
+          query: publicBoardQuery,
         },
         responses: {
           200: jsonResponse(

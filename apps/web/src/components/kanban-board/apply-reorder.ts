@@ -1,5 +1,14 @@
 import { produce } from "immer";
 import type { ProjectWithTasks } from "@/types/project";
+import type Task from "@/types/task";
+
+type Bucket = {
+  slug: string;
+  columnId?: string | null;
+  tasks: Task[];
+  copy?: Task[];
+  needsSort?: boolean;
+};
 
 function uniqueColumns<T extends { slug: string }>(columns: T[]) {
   const index = new Map<string, T | null>();
@@ -8,62 +17,88 @@ function uniqueColumns<T extends { slug: string }>(columns: T[]) {
   return index;
 }
 
+function movedCard(task: Task, position: number | null, destination?: Bucket) {
+  return produce(task, (card) => {
+    card.position = position;
+    if (destination) {
+      card.status = destination.slug;
+      card.columnId = destination.columnId ?? null;
+    }
+  });
+}
+
 export function applyBoardReorder(
   project: ProjectWithTasks,
   tasks: Array<{ id: string; position: number | null; status?: string }>,
   previousOrder?: ReadonlyMap<string, number>,
 ): ProjectWithTasks {
   const changes = new Map(tasks.map((task) => [task.id, task]));
-  return produce(project, (draft) => {
-    const buckets = [
-      ...draft.columns.map((column) => ({
-        slug: column.slug,
-        columnId: column.columnId ?? null,
-        tasks: column.tasks,
-      })),
-      { slug: "planned", columnId: null, tasks: draft.plannedTasks },
-      { slug: "archived", columnId: null, tasks: draft.archivedTasks },
-    ];
-    const destinations = uniqueColumns(buckets);
-    const changedBuckets = new Set<(typeof buckets)[number]>();
-    const moved: Array<{
-      task: (typeof draft.columns)[number]["tasks"][number];
-      destination: (typeof buckets)[number];
-    }> = [];
-    for (const bucket of buckets) {
-      for (let index = bucket.tasks.length - 1; index >= 0; index--) {
-        const task = bucket.tasks[index];
-        const change = changes.get(task.id);
-        if (!change) continue;
-        // An unchanged status already has an exact bucket. A status change
-        // without a unique destination must wait for the refreshed board.
-        const destination =
-          change.status && change.status !== bucket.slug
-            ? destinations.get(change.status)
-            : bucket;
-        if (!destination) continue;
-        task.position = change.position;
-        changedBuckets.add(destination);
-        if (destination !== bucket) {
-          task.status = destination.slug;
-          task.columnId = destination.columnId;
-          bucket.tasks.splice(index, 1);
-          moved.push({ task, destination });
-        }
+  const planned = { slug: "planned", tasks: project.plannedTasks };
+  const archived = { slug: "archived", tasks: project.archivedTasks };
+  const buckets: Bucket[] = [
+    ...project.columns.map(({ slug, columnId, tasks }) => ({
+      slug,
+      columnId,
+      tasks,
+    })),
+    planned,
+    archived,
+  ];
+  const destinations = uniqueColumns(buckets);
+
+  // Scan the originals so reads don't draft every card. Appended cards
+  // aren't visited again, and reverse traversal preserves the order of ties.
+  for (const bucket of buckets) {
+    for (let index = bucket.tasks.length - 1; index >= 0; index--) {
+      const task = bucket.tasks[index];
+      const change = changes.get(task.id);
+      if (!change) continue;
+      // An unchanged status already has an exact bucket. A status change
+      // without a unique destination must wait for the refreshed board.
+      const destination =
+        change.status && change.status !== bucket.slug
+          ? destinations.get(change.status)
+          : bucket;
+      if (!destination) continue;
+      const target = (destination.copy ??= destination.tasks.slice());
+      destination.needsSort = true;
+      if (destination === bucket) {
+        target[index] = movedCard(task, change.position);
+      } else {
+        const source = (bucket.copy ??= bucket.tasks.slice());
+        source.splice(index, 1);
+        target.push(movedCard(task, change.position, destination));
       }
     }
-    for (const { task, destination } of moved) destination.tasks.push(task);
-    for (const bucket of buckets) {
-      if (!changedBuckets.has(bucket)) continue;
-      bucket.tasks.sort(
+  }
+
+  let next: ProjectWithTasks | undefined;
+  for (const [index, bucket] of buckets.entries()) {
+    const { copy } = bucket;
+    if (!copy) continue;
+    if (bucket.needsSort)
+      copy.sort(
         (a, b) =>
           (a.position ?? Infinity) - (b.position ?? Infinity) ||
           (previousOrder?.get(a.id) ?? Infinity) -
             (previousOrder?.get(b.id) ?? Infinity) ||
           0,
       );
+    if (
+      copy.length === bucket.tasks.length &&
+      copy.every((task, i) => task === bucket.tasks[i])
+    )
+      continue;
+    next ??= { ...project };
+    if (bucket === planned) next.plannedTasks = copy;
+    else if (bucket === archived) next.archivedTasks = copy;
+    else {
+      if (next.columns === project.columns)
+        next.columns = project.columns.slice();
+      next.columns[index] = { ...project.columns[index], tasks: copy };
     }
-  });
+  }
+  return next ?? project;
 }
 
 export function rollbackBoardReorder(
@@ -71,16 +106,24 @@ export function rollbackBoardReorder(
   previous: ProjectWithTasks,
   tasks: Array<{ id: string; position: number; status?: string }>,
 ) {
-  const indexTasks = (board: ProjectWithTasks) =>
-    new Map(
-      [
-        ...board.columns.flatMap((column) => column.tasks),
-        ...board.plannedTasks,
-        ...board.archivedTasks,
-      ].map((task) => [task.id, task]),
-    );
-  const prior = indexTasks(previous);
-  const cards = indexTasks(current);
+  const changedIds = new Set(tasks.map((task) => task.id));
+  const taskLists = (board: ProjectWithTasks) => [
+    ...board.columns.map((column) => column.tasks),
+    board.plannedTasks,
+    board.archivedTasks,
+  ];
+  function indexChanges(lists: Task[][]) {
+    const matching = new Map<string, Task>();
+    for (const list of lists) {
+      for (const task of list) {
+        if (changedIds.has(task.id)) matching.set(task.id, task);
+      }
+    }
+    return matching;
+  }
+  const previousLists = taskLists(previous);
+  const prior = indexChanges(previousLists);
+  const cards = indexChanges(taskLists(current));
   const before = uniqueColumns(previous.columns);
   const after = uniqueColumns(current.columns);
   const unchanged = (status: string | undefined) => {
@@ -100,9 +143,14 @@ export function rollbackBoardReorder(
     )
   )
     return null;
-  const previousOrder = new Map(
-    [...prior.keys()].map((id, index) => [id, index]),
-  );
+
+  // Only build the full tie order once we know the move can be rolled back.
+  const previousOrder = new Map<string, number>();
+  for (const list of previousLists) {
+    for (const { id } of list) {
+      if (!previousOrder.has(id)) previousOrder.set(id, previousOrder.size);
+    }
+  }
   return applyBoardReorder(
     current,
     tasks.flatMap((change) => {

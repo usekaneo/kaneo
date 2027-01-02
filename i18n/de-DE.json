@@ -218,7 +218,9 @@
 				"opening": "{{provider}} wird geöffnet…",
 				"stuck": "Geht es nicht weiter?",
 				"continue": "Weiter zu {{provider}}"
-			}
+			},
+			"useCode": "Email me a code instead",
+			"usePassword": "Use a password instead"
 		},
 		"providers": {
 			"google": "Google",
@@ -680,7 +682,7 @@
 				"createdForSso": "User created for single sign-on.",
 				"createdLinkFailed": "User created. Password email failed; retry “Send password reset link”.",
 				"createdLinkSent": "User created. Password link sent to {{email}}.",
-				"createdNoSmtp": "User created. Set SMTP_HOST to send a password link.",
+				"createdNoSmtp": "User created. Set up email to send a password link.",
 				"createError": "Failed to create user",
 				"emailError": "The email could not be sent",
 				"emailVerified": "Email marked as verified",
@@ -693,7 +695,7 @@
 				"submit": "Create user",
 				"title": "Create user",
 				"nameRequired": "Enter a name",
-				"hintNoEmail": "Set SMTP_HOST to send password links."
+				"hintNoEmail": "Set up email to send password links."
 			},
 			"details": {
 				"emailStatus": "Email",
@@ -1097,7 +1099,15 @@
 			"moveDialogTitle": "In anderen Workspace verschieben?",
 			"moveTargetLabel": "Workspace",
 			"moving": "Wird verschoben...",
-			"tasksTitle": "Aufgaben"
+			"tasksTitle": "Aufgaben",
+			"archiveModalConfirm": "Projekt archivieren",
+			"archiveModalDescription": "“{{name}}” — Es verschwindet aus der Projektliste. Du kannst es später wiederherstellen.",
+			"archiveModalTitle": "Projekt archivieren?",
+			"archiveProject": "Projekt archivieren",
+			"archiveProjectDescription": "“{{name}}” — Es verschwindet aus der Projektliste. Du kannst es später wiederherstellen.",
+			"archiving": "Wird archiviert…",
+			"toastArchived": "Projekt archiviert",
+			"toastArchiveError": "Projekt konnte nicht archiviert werden"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Integrationen",
@@ -1366,6 +1376,8 @@
 			"threadIdPlaceholder": "Für Forenthemen",
 			"chatLabelLabel": "Chatname",
 			"chatLabelPlaceholder": "Entwicklungsupdates",
+			"disableLinkPreviewLabel": "Linkvorschau ausblenden",
+			"disableLinkPreviewHint": "Telegram-Benachrichtigungen zeigen keine Vorschau der Kaneo-Seite an.",
 			"connect": "Telegram verbinden",
 			"botTokenSavedPlaceholder": "Gespeichert. Füge einen neuen Token ein, um ihn zu ersetzen.",
 			"loadError": "Die Telegram-Einstellungen konnten nicht geladen werden."
@@ -1689,7 +1701,12 @@
 			"rowActions": "Aktionen für {{name}}",
 			"sectionDescription": "Wenn du ein Label umbenennst oder seine Farbe änderst, wird jede Aufgabe mit diesem Label aktualisiert.",
 			"sectionTitle": "Workspace-Labels",
-			"subtitleWithWorkspace": "Labels gelten für alle Projekte in {{workspaceName}}."
+			"subtitleWithWorkspace": "Labels gelten für alle Projekte in {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"mattermostIntegration": {
 			"connect": "Mattermost verbinden",
@@ -2497,6 +2514,7 @@
 			"webhookUrlLabel": "Webhook-URL"
 		},
 		"codeHosting": {
+			"addRepository": "Repository hinzufügen",
 			"browse": "Durchsuchen",
 			"changeToken": "Token ändern",
 			"checking": "Zugriff wird geprüft…",
@@ -2504,6 +2522,10 @@
 			"chooseRepositoryTitle": "Repository auswählen",
 			"connectProject": "Projekt verbinden",
 			"connectRepository": "Repository verbinden",
+			"createIssuesDisabled": "Neue Aufgaben erstellen keine Issues mehr in diesem Repository.",
+			"createIssuesEnabled": "Neue Aufgaben erstellen jetzt Issues in diesem Repository.",
+			"createIssuesHint": "Neue Aufgaben öffnen hier ein Issue. Verknüpfte Issues bleiben in jedem Fall synchron.",
+			"createIssuesTitle": "Issues für neue Aufgaben erstellen",
 			"copied": "Kopiert",
 			"copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen.",
 			"copySecret": "Secret kopieren",
@@ -2581,7 +2603,10 @@
 				"webhookCreated": "Created webhook",
 				"webhookDeleted": "Deleted webhook",
 				"webhookSecretRotated": "Rotated webhook secret",
-				"webhookUpdated": "Updated webhook"
+				"webhookUpdated": "Updated webhook",
+				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
+				"instanceEmailRemoved": "Removed email settings",
+				"instanceEmailUpdated": "Updated email settings"
 			},
 			"categories": {
 				"all": "All actions",
@@ -2660,7 +2685,7 @@
 			"checkedAt": "Checked {{time}}",
 			"email": {
 				"down": "Can't connect to the mail server ({{code}})",
-				"notConfigured": "Set SMTP_HOST and SMTP_FROM to turn on email.",
+				"notConfigured": "Set up a mail server in Settings to turn on email.",
 				"ok": "Connected to the mail server",
 				"send": "Send test email",
 				"sending": "Sending…",
@@ -2769,8 +2794,8 @@
 			"warnings": {
 				"noSecondAdmin": "Only one administrator has access. Assign a second admin in User management.",
 				"redisUnreachable": "Redis is unavailable. Check the connection.",
-				"registrationWithoutEmail": "Registration is open without email. Configure SMTP or set DISABLE_REGISTRATION=true.",
-				"smtpNotConfigured": "Email is not configured. Set SMTP_HOST and SMTP_FROM.",
+				"registrationWithoutEmail": "Registration is open without email. Set up a mail server or close registration in Settings.",
+				"smtpNotConfigured": "Email is not set up. Add a mail server in Settings.",
 				"smtpUnreachable": "Email is unavailable. Check SMTP settings.",
 				"storageIncomplete": "Storage setup is incomplete. Check S3 settings.",
 				"storageUnreachable": "Storage needs attention. Check S3 access."
@@ -2931,6 +2956,36 @@
 			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
 			"webhookUrl": "Webhook URL",
 			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
+		"adminEmail": {
+			"codeSignIn": "Sign in with email codes",
+			"codeSignInDescription": "Sends a code by email. People with a password can still use it.",
+			"codeSignInNeedsTest": "Send a test email first",
+			"confirmAction": "It arrived, turn on",
+			"confirmDescription": "People will be asked for a code from their inbox. Anyone without a password can only sign in while email works.",
+			"confirmTitle": "Did the test email arrive?",
+			"edit": "Edit",
+			"fields": {
+				"from": "Sender address",
+				"host": "Host",
+				"password": "Password",
+				"port": "Port",
+				"security": "Security",
+				"username": "Username"
+			},
+			"loadError": "Couldn't load email settings.",
+			"verificationLock": "Deaktiviere die Pflicht zur E-Mail-Bestätigung, bevor du den Mailserver änderst.",
+			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
+			"notTested": "Not tested with these settings",
+			"passwordKept": "Saved. Leave empty to keep it",
+			"remove": "Remove",
+			"removeDescription": "Kaneo stops sending email and deletes the saved password. People who never set a password can't sign in until email works again.",
+			"removeTitle": "Remove the mail server?",
+			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
+			"server": "Mail server",
+			"setUp": "Set up",
+			"tested": "Last accepted {{date}}",
+			"title": "Email"
 		}
 	},
 	"navigation": {
@@ -3219,6 +3274,7 @@
 	"activity": {
 		"assignedToSelf": "hat sich die Aufgabe selbst zugewiesen",
 		"unassigned": "hat die Zuweisung der Aufgabe entfernt",
+		"unassignedPerson": "hat die Zuweisung von {{name}} entfernt",
 		"assignedTo": "hat die Aufgabe {{name}} zugewiesen",
 		"changedStatus": "hat den Status von {{from}} zu {{to}} geändert",
 		"changedPriority": "hat die Priorität von {{from}} zu {{to}} geändert",
@@ -3501,7 +3557,8 @@
 				"saved": "Gespeichert",
 				"saving": "Wird gespeichert…",
 				"saveFailed": "Speichern fehlgeschlagen",
-				"retrySave": "Erneut speichern"
+				"retrySave": "Erneut speichern",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Einklappen",
@@ -3557,7 +3614,13 @@
 			"deleteAction": "Aufgabe löschen",
 			"completeAria": "Teilaufgabe als erledigt markieren",
 			"progress": "{{completed}} von {{total}} Unteraufgaben abgeschlossen",
-			"noCompletionColumn": "Dieses Projekt hat keine passende Spalte, um diese Unteraufgabe abzuschließen oder erneut zu öffnen."
+			"noCompletionColumn": "Dieses Projekt hat keine passende Spalte, um diese Unteraufgabe abzuschließen oder erneut zu öffnen.",
+			"nestedCount_one": "{{count}} Teilaufgabe",
+			"nestedCount_other": "{{count}} Teilaufgaben",
+			"moveTitle": "Teilaufgaben auch verschieben?",
+			"moveDescription": "Diese Teilaufgaben können zusammen mit ihrer übergeordneten Aufgabe nach {{status}} verschoben werden.",
+			"moveKeep": "Teilaufgaben belassen",
+			"moveConfirm": "Teilaufgaben verschieben"
 		},
 		"properties": {
 			"title": "Eigenschaften",
@@ -3685,7 +3748,9 @@
 			"fields": {
 				"position": "Manuell (Position)",
 				"createdAt": "Erstellungsdatum",
+				"updatedAt": "Zuletzt aktualisiert",
 				"priority": "Priorität",
+				"startDate": "Startdatum",
 				"dueDate": "Fälligkeitsdatum",
 				"title": "Titel",
 				"number": "Aufgabennummer"
@@ -3932,6 +3997,20 @@
 			"includeSubtasks": "Unteraufgaben einbeziehen",
 			"useProjectDefault": "Projektstandard verwenden"
 		},
+		"savedViews": {
+			"title": "Gespeicherte Ansichten",
+			"empty": "Speichere die aktuellen Filter, die Sortierung und das Layout, um sie später wieder zu öffnen.",
+			"saveCurrent": "Aktuelle Ansicht speichern",
+			"name": "Name der Ansicht",
+			"save": "Speichern",
+			"actions": "Aktionen für {{name}}",
+			"rename": "Umbenennen",
+			"update": "Auf aktuelle Ansicht aktualisieren",
+			"updated": "Ansicht aktualisiert",
+			"deleteTitle": "„{{name}}“ löschen?",
+			"deleteDescription": "Nur die gespeicherte Ansicht wird gelöscht. Deine Aufgaben bleiben unverändert.",
+			"loadError": "Gespeicherte Ansichten konnten nicht geladen werden."
+		},
 		"filterBar": {
 			"label": "Aktive Filter",
 			"removeFilter": "Filter {{name}} entfernen",
@@ -4056,7 +4135,13 @@
 				"noAccessTitle": "Du hast keinen Zugriff auf dieses Projekt",
 				"notFoundDescription": "Dieses Projekt existiert nicht oder wurde gelöscht.",
 				"notFoundTitle": "Projekt nicht gefunden"
-			}
+			},
+			"active": "Aktiv",
+			"archived": "Archiviert",
+			"noArchived": "Keine archivierten Projekte",
+			"retry": "Erneut versuchen",
+			"restore": "Projekt wiederherstellen",
+			"restored": "Projekt wiederhergestellt"
 		},
 		"search": {
 			"pageTitle": "Suche",

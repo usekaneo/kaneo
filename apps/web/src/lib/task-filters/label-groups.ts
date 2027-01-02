@@ -3,26 +3,27 @@ export type FilterLabel = { id: string; name: string; color: string };
 export const labelGroupKey = (label: FilterLabel) =>
   JSON.stringify([label.name, label.color.toLowerCase()]);
 
-export function groupLabels(labels: FilterLabel[]): FilterLabel[] {
-  const seen = new Set<string>();
-  return labels.filter((label) => {
-    const key = labelGroupKey(label);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
-export function isLabelGroupSelected(
+export function groupLabels(
   labels: FilterLabel[],
-  group: FilterLabel,
   selected: string[] | null | undefined,
 ) {
-  const key = labelGroupKey(group);
+  const groupsByKey = new Map<string, FilterLabel>();
   const selectedIds = new Set(selected);
-  return labels.some(
-    (label) => selectedIds.has(label.id) && labelGroupKey(label) === key,
-  );
+  const selectedKeys = new Set<string>();
+  for (const label of labels) {
+    const key = labelGroupKey(label);
+    if (!groupsByKey.has(key)) groupsByKey.set(key, label);
+    if (selectedIds.has(label.id)) selectedKeys.add(key);
+  }
+
+  // A selected copy can appear later than its group's first label.
+  const selectedGroupIds: string[] = [];
+  if (selectedKeys.size > 0) {
+    for (const [key, group] of groupsByKey) {
+      if (selectedKeys.has(key)) selectedGroupIds.push(group.id);
+    }
+  }
+  return { groupsByKey, selectedGroupIds };
 }
 
 export function toggleLabelGroup(

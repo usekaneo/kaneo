@@ -3,11 +3,19 @@ import db from "../database";
 import { labelTable, projectTable, taskTable } from "../database/schema";
 import { projectAccessCondition } from "../project-access/project-access-condition";
 
-export function visibleWorkspaceLabel(workspaceId: string, userId: string) {
+export function visibleWorkspaceLabel(
+  workspaceId: string,
+  userId: string,
+  definitionsOnly = false,
+) {
+  const workspace = eq(labelTable.workspaceId, workspaceId);
+  const definition = isNull(labelTable.taskId);
+  if (definitionsOnly) return and(workspace, definition);
+
   return and(
-    eq(labelTable.workspaceId, workspaceId),
+    workspace,
     or(
-      isNull(labelTable.taskId),
+      definition,
       exists(
         db
           .select({ id: taskTable.id })

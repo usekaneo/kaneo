@@ -5,6 +5,7 @@ import { SettingsPage } from "@/components/settings/settings-page";
 import { SettingsRowsSkeleton } from "@/components/settings/settings-rows-skeleton";
 import useUpdateAdminSettings from "@/hooks/mutations/admin/use-update-admin-settings";
 import useAdminSettings from "@/hooks/queries/admin/use-admin-settings";
+import { EmailSection } from "./email/email-section";
 import { GeneralSection } from "./general-section";
 import { IntegrationsSection } from "./integrations-section";
 import { RegistrationSection } from "./registration-section";
@@ -38,6 +39,11 @@ function InstanceSettingsPanel() {
         <>
           <GeneralSection {...sectionProps} />
           <RegistrationSection {...sectionProps} />
+          <EmailSection
+            verificationRequired={
+              sectionProps.settings.requireEmailVerification
+            }
+          />
           <WorkspacesSection {...sectionProps} />
           <IntegrationsSection {...sectionProps} />
         </>

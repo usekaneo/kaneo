@@ -11,6 +11,7 @@ import type { TaskViewJson } from "../task-view/task-view-json.js";
 import { hasTrackedTime, timeValue } from "../task-view/time-value.js";
 import { formatRecurrence } from "./format-recurrence.js";
 import { type DescriptionLine, plainDescription } from "./plain-description.js";
+import { assigneeNames } from "./task-assignees.js";
 
 export type TaskDetailView = {
   readonly task: TaskViewJson;
@@ -73,12 +74,7 @@ export function renderTaskDetail(ui: Ui, view: TaskDetailView): string[] {
       "Priority",
       priority.length > 0 ? renderCell(priority, ui) : none("No priority"),
     ],
-    [
-      "Assignee",
-      task.assignee
-        ? (task.assignee.name ?? task.assignee.id)
-        : none("Unassigned"),
-    ],
+    ["Assignee", assigneeNames(task.assignees) || none("Unassigned")],
     ["Labels", labels],
     ["Due", due.length > 0 ? renderCell(due, ui) : none("None")],
     [

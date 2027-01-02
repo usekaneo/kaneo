@@ -218,7 +218,9 @@
 				"opening": "Abrindo {{provider}}…",
 				"stuck": "Não avançou?",
 				"continue": "Continuar para {{provider}}"
-			}
+			},
+			"useCode": "Email me a code instead",
+			"usePassword": "Use a password instead"
 		},
 		"providers": {
 			"google": "Google",
@@ -1134,7 +1136,12 @@
 			"rowActions": "Ações para {{name}}",
 			"sectionDescription": "Renomear uma etiqueta ou mudar a cor dela atualiza todas as tarefas que a usam.",
 			"sectionTitle": "Etiquetas do espaço de trabalho",
-			"subtitleWithWorkspace": "As etiquetas são compartilhadas por todos os projetos de {{workspaceName}}."
+			"subtitleWithWorkspace": "As etiquetas são compartilhadas por todos os projetos de {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"projectGeneral": {
 			"pageTitle": "Configurações do projeto",
@@ -1190,7 +1197,15 @@
 			"moveDialogTitle": "Mover para outro espaço de trabalho?",
 			"moveTargetLabel": "Espaço de trabalho",
 			"moving": "Movendo...",
-			"tasksTitle": "Tarefas"
+			"tasksTitle": "Tarefas",
+			"archiveModalConfirm": "Arquivar projeto",
+			"archiveModalDescription": "“{{name}}” — Ele sai da lista de projetos. Você pode restaurá-lo depois.",
+			"archiveModalTitle": "Arquivar projeto?",
+			"archiveProject": "Arquivar projeto",
+			"archiveProjectDescription": "“{{name}}” — Ele sai da lista de projetos. Você pode restaurá-lo depois.",
+			"archiving": "Arquivando…",
+			"toastArchived": "Projeto arquivado",
+			"toastArchiveError": "Não foi possível arquivar o projeto"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Integrações",
@@ -1459,6 +1474,8 @@
 			"threadIdPlaceholder": "Para tópicos de fórum",
 			"chatLabelLabel": "Nome do chat",
 			"chatLabelPlaceholder": "Atualizações de Engenharia",
+			"disableLinkPreviewLabel": "Ocultar prévia do link",
+			"disableLinkPreviewHint": "As notificações do Telegram não mostrarão uma prévia da página do Kaneo.",
 			"connect": "Conectar Telegram",
 			"botTokenSavedPlaceholder": "Salvo. Cole um novo token para substituí-lo.",
 			"loadError": "Não foi possível carregar as configurações do Telegram."
@@ -1720,7 +1737,7 @@
 				"createdForSso": "Usuário criado para single sign-on.",
 				"createdLinkFailed": "Usuário criado. Email de redefinição de senha falhou; tente “Enviar link de redefinição de senha”.",
 				"createdLinkSent": "Usuário criado. Link de redefinição de senha enviado para {{email}}.",
-				"createdNoSmtp": "Usuário criado. Defina SMTP_HOST para enviar um link de redefinição de senha.",
+				"createdNoSmtp": "Usuário criado. Configure o email para enviar um link de redefinição de senha.",
 				"createError": "Falha ao criar o usuário",
 				"emailError": "O e-mail não pôde ser enviado",
 				"emailVerified": "Email marcado como verificado",
@@ -1734,7 +1751,7 @@
 				"submit": "Criar usuário",
 				"title": "Criar usuário",
 				"nameRequired": "Digite um nome",
-				"hintNoEmail": "Defina SMTP_HOST para enviar links de redefinição de senha."
+				"hintNoEmail": "Configure o email para enviar links de redefinição de senha."
 			},
 			"details": {
 				"emailStatus": "Email",
@@ -2539,6 +2556,7 @@
 			"webhookUrlLabel": "URL do webhook"
 		},
 		"codeHosting": {
+			"addRepository": "Adicionar repositório",
 			"browse": "Procurar",
 			"changeToken": "Alterar token",
 			"checking": "Verificando acesso…",
@@ -2546,6 +2564,10 @@
 			"chooseRepositoryTitle": "Escolha um repositório",
 			"connectProject": "Conectar projeto",
 			"connectRepository": "Conectar repositório",
+			"createIssuesDisabled": "Novas tarefas não criam mais issues neste repositório.",
+			"createIssuesEnabled": "Novas tarefas agora criam issues neste repositório.",
+			"createIssuesHint": "Novas tarefas abrem uma issue aqui. As issues vinculadas continuam sincronizadas de qualquer forma.",
+			"createIssuesTitle": "Criar issues para novas tarefas",
 			"copied": "Copiado",
 			"copyFailed": "Não foi possível copiar para a área de transferência.",
 			"copySecret": "Copiar segredo",
@@ -2623,7 +2645,10 @@
 				"webhookCreated": "Criou um webhook",
 				"webhookDeleted": "Deletou um webhook",
 				"webhookSecretRotated": "Rotou o segredo do webhook",
-				"webhookUpdated": "Atualizou um webhook"
+				"webhookUpdated": "Atualizou um webhook",
+				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
+				"instanceEmailRemoved": "Removed email settings",
+				"instanceEmailUpdated": "Updated email settings"
 			},
 			"categories": {
 				"all": "Todas as ações",
@@ -2703,7 +2728,7 @@
 			"checkedAt": "Verificado em {{time}}",
 			"email": {
 				"down": "Não foi possível conectar ao servidor de e-mail ({{code}})",
-				"notConfigured": "Set SMTP_HOST and SMTP_FROM to turn on email.",
+				"notConfigured": "Set up a mail server in Settings to turn on email.",
 				"ok": "Conectado ao servidor de e-mail",
 				"send": "Enviar e-mail de teste",
 				"sending": "Enviando…",
@@ -2815,8 +2840,8 @@
 			"warnings": {
 				"noSecondAdmin": "Apenas um administrador tem acesso. Atribua um segundo administrador na gestão de usuários.",
 				"redisUnreachable": "Redis não disponível. Verifique a conexão.",
-				"registrationWithoutEmail": "Registro está aberto sem email. Configure SMTP ou defina DISABLE_REGISTRATION=true.",
-				"smtpNotConfigured": "Email não configurado. Defina SMTP_HOST e SMTP_FROM.",
+				"registrationWithoutEmail": "Registro está aberto sem email. Configure um servidor de email ou feche o registro em Configurações.",
+				"smtpNotConfigured": "Email não configurado. Adicione um servidor de email em Configurações.",
 				"smtpUnreachable": "Email não disponível. Verifique as configurações do SMTP.",
 				"storageIncomplete": "Configuração do armazenamento está incompleta. Verifique as configurações do S3.",
 				"storageUnreachable": "Armazenamento precisa de atenção. Verifique o acesso do S3."
@@ -2980,6 +3005,36 @@
 			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
 			"webhookUrl": "Webhook URL",
 			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
+		"adminEmail": {
+			"codeSignIn": "Sign in with email codes",
+			"codeSignInDescription": "Sends a code by email. People with a password can still use it.",
+			"codeSignInNeedsTest": "Send a test email first",
+			"confirmAction": "It arrived, turn on",
+			"confirmDescription": "People will be asked for a code from their inbox. Anyone without a password can only sign in while email works.",
+			"confirmTitle": "Did the test email arrive?",
+			"edit": "Edit",
+			"fields": {
+				"from": "Sender address",
+				"host": "Host",
+				"password": "Password",
+				"port": "Port",
+				"security": "Security",
+				"username": "Username"
+			},
+			"loadError": "Couldn't load email settings.",
+			"verificationLock": "Desative a verificação obrigatória de e-mail antes de alterar o servidor de e-mail.",
+			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
+			"notTested": "Not tested with these settings",
+			"passwordKept": "Saved. Leave empty to keep it",
+			"remove": "Remove",
+			"removeDescription": "Kaneo stops sending email and deletes the saved password. People who never set a password can't sign in until email works again.",
+			"removeTitle": "Remove the mail server?",
+			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
+			"server": "Mail server",
+			"setUp": "Set up",
+			"tested": "Last accepted {{date}}",
+			"title": "Email"
 		}
 	},
 	"navigation": {
@@ -3273,6 +3328,7 @@
 	"activity": {
 		"assignedToSelf": "atribuiu a tarefa a si mesmo",
 		"unassigned": "removeu o responsável da tarefa",
+		"unassignedPerson": "removeu a atribuição de {{name}}",
 		"assignedTo": "atribuiu a tarefa a {{name}}",
 		"changedStatus": "mudou o status de {{from}} para {{to}}",
 		"changedPriority": "mudou a prioridade de {{from}} para {{to}}",
@@ -3555,7 +3611,8 @@
 				"saved": "Salvo",
 				"saving": "Salvando…",
 				"saveFailed": "Não foi possível salvar as alterações",
-				"retrySave": "Tentar novamente"
+				"retrySave": "Tentar novamente",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Recolher",
@@ -3611,7 +3668,14 @@
 			"searchError": "Não foi possível carregar as tarefas",
 			"searchPlaceholder": "Buscar tarefas...",
 			"searchPrompt": "Digite para buscar tarefas",
-			"parentIndicator": "Subtarefa de {{title}}"
+			"parentIndicator": "Subtarefa de {{title}}",
+			"nestedCount_one": "{{count}} subtarefa",
+			"nestedCount_many": "{{count}} subtarefas",
+			"nestedCount_other": "{{count}} subtarefas",
+			"moveTitle": "Mover também as subtarefas?",
+			"moveDescription": "Estas subtarefas podem ir para {{status}} junto com a tarefa principal.",
+			"moveKeep": "Manter as subtarefas",
+			"moveConfirm": "Mover subtarefas"
 		},
 		"properties": {
 			"title": "Propriedades",
@@ -3743,7 +3807,9 @@
 			"fields": {
 				"position": "Manual (posição)",
 				"createdAt": "Data de criação",
+				"updatedAt": "Última atualização",
 				"priority": "Prioridade",
+				"startDate": "Data de início",
 				"dueDate": "Data de vencimento",
 				"title": "Título",
 				"number": "Número da tarefa"
@@ -4002,6 +4068,20 @@
 			"includeSubtasks": "Incluir subtarefas",
 			"useProjectDefault": "Usar o padrão do projeto"
 		},
+		"savedViews": {
+			"title": "Visualizações salvas",
+			"empty": "Salve os filtros, a ordenação e o layout atuais para abri-los novamente depois.",
+			"saveCurrent": "Salvar visualização atual",
+			"name": "Nome da visualização",
+			"save": "Salvar",
+			"actions": "Ações para {{name}}",
+			"rename": "Renomear",
+			"update": "Atualizar para a visualização atual",
+			"updated": "Visualização atualizada",
+			"deleteTitle": "Excluir “{{name}}”?",
+			"deleteDescription": "Somente a visualização salva é excluída. Suas tarefas permanecem como estão.",
+			"loadError": "Não foi possível carregar as visualizações salvas."
+		},
 		"filterBar": {
 			"label": "Filtros ativos",
 			"removeFilter": "Remover filtro {{name}}",
@@ -4129,7 +4209,13 @@
 				"noAccessTitle": "You don't have access to this project",
 				"notFoundDescription": "This project doesn't exist or has been deleted.",
 				"notFoundTitle": "Project not found"
-			}
+			},
+			"active": "Ativos",
+			"archived": "Arquivados",
+			"noArchived": "Nenhum projeto arquivado",
+			"retry": "Tentar novamente",
+			"restore": "Restaurar projeto",
+			"restored": "Projeto restaurado"
 		},
 		"search": {
 			"pageTitle": "Buscar",

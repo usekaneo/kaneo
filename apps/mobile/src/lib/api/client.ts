@@ -60,6 +60,7 @@ type Query = Record<string, string | number | boolean | null | undefined>;
 type RequestOptions = {
   method?: string;
   query?: Query;
+  signal?: AbortSignal;
   body?: unknown;
   /** Explicit server and credentials, used while signing in before a session exists. */
   serverUrl?: string;
@@ -147,6 +148,7 @@ export async function request<T>(
         );
   }
 
+  const { signal } = options;
   let response: Response;
   try {
     response = await fetch(buildUrl(serverUrl, path, options.query), {
@@ -154,14 +156,19 @@ export async function request<T>(
       headers,
       body,
       credentials: "omit",
+      ...(signal && { signal }),
     });
   } catch {
+    signal?.throwIfAborted();
     throw new ApiError(i18n.t("mobile:errors.unreachable"));
   }
 
+  signal?.throwIfAborted();
   if (options.raw) return response as unknown as T;
 
   const parsed = await readBody(response);
+  // A canceled response can still finish reading and must not expire the session.
+  signal?.throwIfAborted();
   if (!response.ok) {
     // Only expire the session the request was made with, not one signed in since.
     if (

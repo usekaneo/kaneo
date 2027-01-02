@@ -16,6 +16,13 @@ const uploadSourceMaps = Boolean(sentryAuthToken && sentryOrg && sentryProject);
 export default defineConfig({
   run: {
     tasks: {
+      serve: {
+        command: "vp run dev",
+        dependsOn: [
+          { task: "compile", from: ["dependencies", "devDependencies"] },
+        ],
+        cache: false,
+      },
       compile: {
         command: "vp build",
         dependsOn: [
@@ -24,9 +31,12 @@ export default defineConfig({
         cache: false,
       },
       "check:types": {
+        // More checkers duplicate type instantiations across the web and API graph.
         command:
-          "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
+          "tsc --noEmit --incremental --checkers 2 -p tsconfig.app.json && tsc --noEmit --incremental -p tsconfig.node.json",
         dependsOn: [
+          // The typed client reads API sources, including their package declarations.
+          "@kaneo/api#compile",
           { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         // Typechecks read sources across the workspace and `auto` can't trace

@@ -10,10 +10,11 @@ import { lockResumeScope } from "./lock-resume-scope";
 import { reviewSyncResume } from "./review-resume";
 import { verifyResumeProvider } from "./verify-resume-provider";
 import type { ResumeProviderSnapshot } from "./resume-provider-snapshot";
+import type { SyncProvider } from "../../plugins/sync/rules";
 
 export async function resumeSync(
   projectId: string,
-  provider: string,
+  provider: SyncProvider,
   linkId: string,
   token: string,
   source: "kaneo" | "provider",
@@ -39,7 +40,7 @@ export async function resumeSync(
 
 async function resumeWithLease(
   projectId: string,
-  provider: string,
+  provider: SyncProvider,
   linkId: string,
   token: string,
   source: "kaneo" | "provider",

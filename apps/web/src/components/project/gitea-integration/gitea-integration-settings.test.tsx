@@ -24,6 +24,8 @@ const m = vi.hoisted(() => ({
   integration: { current: null as null | Record<string, unknown> },
 }));
 const saved = {
+  id: "integration-1",
+  createIssues: true,
   baseUrl: "https://gitea.example",
   repositoryOwner: "owner",
   repositoryName: "repo",
@@ -42,8 +44,11 @@ vi.mock("@/hooks/use-workspace-permission", () => ({
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
-vi.mock("@/hooks/queries/gitea-integration/use-get-gitea-integration", () => ({
-  default: () => ({ data: m.integration.current, isLoading: false }),
+vi.mock("@/hooks/queries/gitea-integration/use-gitea-integrations", () => ({
+  default: () => ({
+    data: m.integration.current ? [m.integration.current] : [],
+    isLoading: false,
+  }),
 }));
 vi.mock(
   "@/hooks/mutations/gitea-integration/use-create-gitea-integration",
@@ -115,7 +120,12 @@ describe("connected Gitea repository", () => {
       name: "settings:codeHosting.importIssues",
     });
     fireEvent.click(importButton);
-    await waitFor(() => expect(m.importIssues).toHaveBeenCalledWith("project"));
+    await waitFor(() =>
+      expect(m.importIssues).toHaveBeenCalledWith({
+        projectId: "project",
+        integrationId: "integration-1",
+      }),
+    );
   });
 
   it("shows verification errors and keeps importing disabled", async () => {
@@ -189,7 +199,12 @@ describe("connected Gitea repository", () => {
         name: "settings:codeHosting.disconnect",
       }),
     );
-    await waitFor(() => expect(m.remove).toHaveBeenCalledWith("project"));
+    await waitFor(() =>
+      expect(m.remove).toHaveBeenCalledWith({
+        projectId: "project",
+        integrationId: "integration-1",
+      }),
+    );
   });
 });
 

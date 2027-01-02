@@ -4,7 +4,7 @@ import getCustomFieldFilterValues from "@/fetchers/custom-field/get-custom-field
 function useGetCustomFieldFilterValues(projectId: string) {
   return useQuery({
     queryKey: ["custom-field-filter-values", projectId],
-    queryFn: () => getCustomFieldFilterValues({ projectId }),
+    queryFn: ({ signal }) => getCustomFieldFilterValues({ projectId }, signal),
     enabled: !!projectId,
     refetchOnMount: ({ state }) => state.isInvalidated,
   });

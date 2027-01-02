@@ -424,6 +424,33 @@ describe("CreateTaskModal", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("creates a label with a custom color without submitting the task", async () => {
+    showModal({ projectId: "project-1", status: "to-do" });
+    enterTitle();
+    fireEvent.click(screen.getByText("common:modals.createTask.labels"));
+    fireEvent.change(
+      await screen.findByPlaceholderText(
+        "common:modals.createTask.searchLabels",
+      ),
+      { target: { value: "design" } },
+    );
+    fireEvent.click(screen.getByText("common:modals.createTask.createLabel"));
+    fireEvent.change(
+      screen.getByLabelText("settings:workspaceLabels.customColor"),
+      { target: { value: "#1d4ed8" } },
+    );
+    fireEvent.click(screen.getByText("settings:workspaceLabels.useColor"));
+
+    await vi.waitFor(() =>
+      expect(assignLabel).toHaveBeenCalledWith({
+        name: "design",
+        color: "#1d4ed8",
+        workspaceId: "workspace-1",
+      }),
+    );
+    expect(createTask).not.toHaveBeenCalled();
+  });
+
   it("allows creating a task without offering labels when task updates are denied", async () => {
     canUpdateTasks = false;
     showModal();
@@ -582,26 +609,38 @@ describe("CreateTaskModal", () => {
     await vi.waitFor(() => {
       expect(screen.getAllByText("tasks:priority.high")).toHaveLength(1);
     });
+  });
+
+  it("creates a task with several assignees", async () => {
+    projectMembers = ["Ada", "Ben", "Cleo"].map((name) => ({
+      id: name.toLowerCase(),
+      name,
+      image: null,
+    }));
+    showModal();
+    await chooseBeta();
 
     fireEvent.click(screen.getByText("common:modals.createTask.assign"));
-    fireEvent.click(await screen.findByText("Ada"));
-    await vi.waitFor(() => {
-      expect(screen.getAllByText("Ada")).toHaveLength(1);
-    });
-
-    fireEvent.click(screen.getByText("Ada"));
+    const option = (name: string) =>
+      screen.findByRole("button", {
+        name: new RegExp(`${name}$`),
+        pressed: false,
+      });
+    fireEvent.click(await option("Ben"));
+    fireEvent.click(await option("Ada"));
+    fireEvent.click(await option("Cleo"));
     fireEvent.click(
-      await screen.findByText("common:modals.createTask.assignUnassigned"),
+      screen.getByRole("button", { name: /Ada$/, pressed: true }),
     );
-    await vi.waitFor(() => {
-      expect(
-        screen.queryByText("common:modals.createTask.assignUnassigned"),
-      ).toBeNull();
-    });
-    expect(screen.queryByText("Ada")).toBeNull();
-    expect(
-      screen.getByText("common:modals.createTask.assign"),
-    ).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Ben, Cleo"));
+
+    enterTitle();
+    submit();
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ assigneeIds: ["ben", "cleo"] }),
+      ),
+    );
   });
 
   it("creates a task in the selected column from the project shortcut", async () => {

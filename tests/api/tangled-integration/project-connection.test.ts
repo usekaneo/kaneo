@@ -1,4 +1,5 @@
 import { PgDialect } from "drizzle-orm/pg-core";
+import { HTTPException } from "hono/http-exception";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const m = vi.hoisted(() => ({
@@ -15,9 +16,10 @@ vi.mock("../../../apps/api/src/database", () => ({
   default: {
     query: {
       projectTable: { findFirst: m.project },
-      integrationTable: { findFirst: m.integration },
+      integrationTable: {
+        findMany: async () => [await m.integration()].filter(Boolean),
+      },
     },
-    insert: m.insert,
     update: m.update,
     delete: m.delete,
   },
@@ -27,6 +29,10 @@ vi.mock("../../../apps/api/src/events", () => ({
   publishEvent: m.publishEvent,
 }));
 
+vi.mock(
+  "../../../apps/api/src/integrations/repositories/add-repository-integration",
+  () => ({ addRepositoryIntegration: m.insert }),
+);
 vi.mock("../../../apps/api/src/plugins/tangled/read-client", () => ({
   createTangledReadClient: () => ({ getRepository: m.repository }),
 }));
@@ -71,11 +77,7 @@ describe("Tangled project connection", () => {
   });
 
   it("returns conflict when a concurrent insert wins", async () => {
-    m.insert.mockReturnValue({
-      values: () => ({
-        onConflictDoNothing: () => ({ returning: async () => [] }),
-      }),
-    });
+    m.insert.mockRejectedValue(new HTTPException(409));
     await expect(
       createTangledIntegration({ projectId: "project", body }),
     ).rejects.toMatchObject({ status: 409 });
@@ -84,7 +86,7 @@ describe("Tangled project connection", () => {
   it("rejects duplicate connection creation without mutating the existing integration", async () => {
     m.integration.mockResolvedValue({
       id: "existing",
-      config: "{}",
+      config: JSON.stringify({ repositoryDid: body.repositoryDid }),
       isActive: true,
     });
     await expect(
@@ -136,11 +138,7 @@ describe("Tangled project connection", () => {
     const rejectedWrite = async () => {
       throw new Error(`Synthetic query parameters: ${body.webhookSecret}`);
     };
-    m.insert.mockReturnValue({
-      values: () => ({
-        onConflictDoNothing: () => ({ returning: rejectedWrite }),
-      }),
-    });
+    m.insert.mockImplementation(rejectedWrite);
     const expectSanitized = {
       status: 500,
       message: "Failed to save Tangled integration",
@@ -172,6 +170,7 @@ describe("Tangled project connection", () => {
   });
 
   it("refreshes project links only when an integration was deleted", async () => {
+    m.integration.mockResolvedValue({ id: "integration" });
     const returning = vi
       .fn()
       .mockResolvedValueOnce([])

@@ -1,3 +1,4 @@
+import { TZDate } from "@date-fns/tz";
 import { addDays } from "date-fns";
 import { describe, expect, it } from "vite-plus/test";
 import {
@@ -107,6 +108,31 @@ describe("packWeekLanes", () => {
     expect(segments[0].continuesAfter).toBe(true);
   });
 
+  it.each([
+    new TZDate(2026, 2, 2, "America/New_York"),
+    new TZDate(2026, 9, 26, "America/New_York"),
+  ])("clips at local midnight in the DST week starting %s", (start) => {
+    const days = Array.from({ length: DAYS_PER_WEEK }, (_, i) =>
+      addDays(start, i),
+    );
+    const late = addDays(start, 6);
+    late.setHours(23, 59, 59);
+    const midnight = addDays(start, 7);
+    const { segments } = packWeekLanes(
+      days,
+      [scheduled("next", midnight, midnight), scheduled("late", late, late)],
+      1,
+    );
+    expect(segments).toMatchObject([
+      {
+        task: { id: "late" },
+        columnStart: 7,
+        columnEnd: 8,
+        continuesAfter: false,
+      },
+    ]);
+  });
+
   it("excludes tasks that do not touch the week", () => {
     const tasks = [
       scheduled("before", day(2026, 6, 20), day(2026, 6, 25)),
@@ -160,5 +186,35 @@ describe("packWeekLanes", () => {
     expect(tasksByDay[2].map((entry) => entry.id)).toEqual(["b"]);
     expect(tasksByDay[3]).toEqual([]);
     expect(hiddenCountByDay).toEqual([0, 2, 1, 0, 0, 0, 0]);
+  });
+
+  it("reuses the first free lane even while an overflow task spans that day", () => {
+    const tasks = [
+      scheduled("first", week[0], week[1]),
+      scheduled("second", week[0], week[0]),
+      scheduled("long", week[1], week[3]),
+      scheduled("overflow", week[1], week[2]),
+      scheduled("later", week[2], week[2]),
+    ];
+    const all = packWeekLanes(week, tasks, Infinity);
+    const capped = packWeekLanes(week, tasks, 2);
+
+    expect(all.segments.map(({ task, lane }) => [task.id, lane])).toEqual([
+      ["first", 0],
+      ["second", 1],
+      ["long", 1],
+      ["overflow", 2],
+      ["later", 0],
+    ]);
+    expect(capped.segments).toEqual(
+      all.segments.filter(({ lane }) => lane < 2),
+    );
+    expect(capped.hiddenCountByDay).toEqual([0, 1, 1, 0, 0, 0, 0]);
+    expect(capped.tasksByDay).toEqual(all.tasksByDay);
+    expect(capped.tasksByDay[2].map(({ id }) => id)).toEqual([
+      "long",
+      "overflow",
+      "later",
+    ]);
   });
 });

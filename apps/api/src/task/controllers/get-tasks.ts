@@ -22,6 +22,11 @@ import {
   taskRelationTable,
   userTable,
 } from "../../database/schema";
+import { loadTaskAssignees } from "../assignees/load-task-assignees";
+import {
+  assignedToAny,
+  taskAssigneeRows,
+} from "../assignees/task-assignee-rows";
 import { boundedTaskRead, type TaskReadDatabase } from "../bounded-read";
 import {
   boardDescription,
@@ -43,6 +48,7 @@ export type GetTasksOptions = {
   dueAfter?: string;
   dueBefore?: string;
   dueDateFilterTimeZone?: string;
+  includeDescriptions?: boolean;
   limit?: number;
   page?: number;
   relatedPage?: number;
@@ -120,7 +126,7 @@ async function getTasksPage(
   }
 
   if (options.assigneeId) {
-    conditions.push(eq(taskTable.userId, options.assigneeId));
+    conditions.push(assignedToAny([options.assigneeId]));
   }
 
   conditions.push(
@@ -141,9 +147,12 @@ async function getTasksPage(
   const relatedOffset = (relatedPage - 1) * relatedPageSize;
 
   const sort = sortValue(options);
-  const orderByClause = (options.sortOrder === "desc" ? desc : asc)(sort);
+  const taskOrder = [
+    (options.sortOrder === "desc" ? desc : asc)(sort),
+    asc(taskTable.id),
+  ];
 
-  const taskCountQuery = db
+  const [taskCount] = await db
     .select({
       count: sql<number>`count(*)`,
       revision: boardRevision(options.publicOnly, [
@@ -152,19 +161,22 @@ async function getTasksPage(
         taskTable.status,
         // Row versions detect content edits without hashing large descriptions.
         sql`${taskTable}.xmin::text`,
-        userTable.name,
-        userTable.image,
       ]),
     })
     .from(taskTable)
-    .$dynamic();
-  const [taskCount] = await (
-    options.publicOnly
-      ? taskCountQuery.leftJoin(userTable, eq(taskTable.userId, userTable.id))
-      : taskCountQuery
-  ).where(whereClause);
+    .where(whereClause);
 
   const total = Number(taskCount?.count ?? 0);
+
+  // Keep card data out of the page sort. The joins can reorder the selected IDs.
+  const pageIds = db
+    .select({ id: taskTable.id })
+    .from(taskTable)
+    .where(whereClause)
+    .orderBy(...taskOrder)
+    .limit(pageSize)
+    .offset(offset)
+    .as("page_ids");
 
   // Legacy statuses can name more than one column. Prefer the saved link.
   // With no valid link, choose one open column before a final one.
@@ -183,6 +195,8 @@ async function getTasksPage(
       asc(columnTable.id),
     )
     .limit(1);
+  const omitDescriptions =
+    !options.publicOnly && options.includeDescriptions === false;
   const taskSelection = {
     boardColumnId: sql<string | null>`case
       when ${taskTable.status} in ('planned', 'archived') then null
@@ -191,8 +205,10 @@ async function getTasksPage(
     isSubtask: options.publicOnly ? sql<boolean>`false` : isSubtask,
     title: taskTable.title,
     number: taskTable.number,
-    description: boardDescription,
-    descriptionDeferred,
+    description: omitDescriptions ? sql<null>`null::text` : boardDescription,
+    descriptionDeferred: omitDescriptions
+      ? sql<boolean>`coalesce(octet_length(${taskTable.description}) > 0, false)`
+      : descriptionDeferred,
     status: taskTable.status,
     priority: taskTable.priority,
     startDate: taskTable.startDate,
@@ -201,6 +217,7 @@ async function getTasksPage(
     recurrence: taskTable.recurrence,
     position: taskTable.position,
     createdAt: taskTable.createdAt,
+    updatedAt: taskTable.updatedAt,
     userId: taskTable.userId,
     assigneeName: userTable.name,
     assigneeId: userTable.id,
@@ -208,9 +225,13 @@ async function getTasksPage(
     projectId: taskTable.projectId,
   };
 
-  const query = db
-    .select(taskSelection)
-    .from(taskTable)
+  const query = db.select(taskSelection).from(taskTable);
+  // When every match fits, avoid looking up the same tasks a second time.
+  const paginatedTasks = await (
+    total <= pageSize
+      ? query.where(whereClause).limit(pageSize).offset(offset)
+      : query.innerJoin(pageIds, eq(taskTable.id, pageIds.id))
+  )
     .leftJoin(
       columnTable,
       and(
@@ -220,14 +241,11 @@ async function getTasksPage(
       ),
     )
     .leftJoin(userTable, eq(taskTable.userId, userTable.id))
-    .leftJoin(projectTable, eq(taskTable.projectId, projectTable.id))
-    .where(whereClause)
-    .orderBy(orderByClause, asc(taskTable.id));
-
-  const paginatedTasks = await query.limit(pageSize).offset(offset);
+    .orderBy(...taskOrder);
 
   const taskIds = paginatedTasks.map((task) => task.id);
 
+  const assignees = await loadTaskAssignees(db, taskIds);
   const subtaskCounts = await getSubtaskCounts(
     db,
     taskIds,
@@ -413,6 +431,18 @@ async function getTasksPage(
       .from(externalLinkTable)
       .innerJoin(taskTable, eq(externalLinkTable.taskId, taskTable.id))
       .where(whereClause);
+    const [people] = await db
+      .select({
+        revision: boardRevision(true, [
+          taskAssigneeRows.taskId,
+          userTable.name,
+          userTable.image,
+        ]),
+      })
+      .from(taskAssigneeRows)
+      .innerJoin(taskTable, eq(taskAssigneeRows.taskId, taskTable.id))
+      .innerJoin(userTable, eq(taskAssigneeRows.userId, userTable.id))
+      .where(whereClause);
     const parent = alias(taskTable, "board_parent");
     const [children] = await db
       .select({
@@ -434,13 +464,16 @@ async function getTasksPage(
           eq(projectTable.isPublic, true),
         ),
       );
-    publicRelatedRevision = `${labels?.revision}:${links?.revision}:${children?.revision}`;
+    publicRelatedRevision = `${labels?.revision}:${links?.revision}:${people?.revision}:${children?.revision}`;
   }
 
-  const enrichTask = (
-    task: Omit<(typeof paginatedTasks)[number], "boardColumnId">,
-  ) => ({
+  const enrichTask = ({
+    updatedAt,
+    ...task
+  }: Omit<(typeof paginatedTasks)[number], "boardColumnId">) => ({
     ...task,
+    ...(options.publicOnly ? {} : { updatedAt }),
+    assignees: assignees.get(task.id) ?? [],
     subtaskCounts: subtaskCounts.get(task.id) ?? { completed: 0, total: 0 },
     ...(!options.publicOnly && userId
       ? { subtaskParents: subtaskParents.get(task.id) ?? [] }
