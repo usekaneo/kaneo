@@ -3734,7 +3734,9 @@
 			"fields": {
 				"position": "Manuel (position)",
 				"createdAt": "Oprettelsesdato",
+				"updatedAt": "Sidst opdateret",
 				"priority": "Prioritet",
+				"startDate": "Startdato",
 				"dueDate": "Forfaldsdato",
 				"title": "Titel",
 				"number": "Opgavenummer"
@@ -3979,6 +3981,20 @@
 			"layout": "Layout",
 			"includeSubtasks": "Medtag underopgaver",
 			"useProjectDefault": "Brug projektets standard"
+		},
+		"savedViews": {
+			"title": "Gemte visninger",
+			"empty": "Gem de aktuelle filtre, sorteringen og layoutet, så du kan åbne dem igen senere.",
+			"saveCurrent": "Gem aktuel visning",
+			"name": "Navn på visning",
+			"save": "Gem",
+			"actions": "Handlinger for {{name}}",
+			"rename": "Omdøb",
+			"update": "Opdater til aktuel visning",
+			"updated": "Visning opdateret",
+			"deleteTitle": "Slet “{{name}}”?",
+			"deleteDescription": "Kun den gemte visning slettes. Dine opgaver forbliver uændrede.",
+			"loadError": "Gemte visninger kunne ikke indlæses."
 		},
 		"filterBar": {
 			"label": "Aktive filtre",

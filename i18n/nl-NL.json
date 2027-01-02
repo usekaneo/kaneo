@@ -3736,7 +3736,9 @@
 			"fields": {
 				"position": "Handmatig (positie)",
 				"createdAt": "Aanmaakdatum",
+				"updatedAt": "Laatst bijgewerkt",
 				"priority": "Prioriteit",
+				"startDate": "Startdatum",
 				"dueDate": "Einddatum",
 				"title": "Titel",
 				"number": "Taaknummer"
@@ -3993,6 +3995,20 @@
 			"layout": "Indeling",
 			"includeSubtasks": "Subtaken opnemen",
 			"useProjectDefault": "Projectstandaard gebruiken"
+		},
+		"savedViews": {
+			"title": "Opgeslagen weergaven",
+			"empty": "Sla de huidige filters, sortering en indeling op om ze later weer te openen.",
+			"saveCurrent": "Huidige weergave opslaan",
+			"name": "Naam van weergave",
+			"save": "Opslaan",
+			"actions": "Acties voor {{name}}",
+			"rename": "Naam wijzigen",
+			"update": "Bijwerken naar huidige weergave",
+			"updated": "Weergave bijgewerkt",
+			"deleteTitle": "‘{{name}}’ verwijderen?",
+			"deleteDescription": "Alleen de opgeslagen weergave wordt verwijderd. Je taken blijven ongewijzigd.",
+			"loadError": "Opgeslagen weergaven konden niet worden geladen."
 		},
 		"filterBar": {
 			"label": "Actieve filters",

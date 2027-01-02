@@ -6,7 +6,9 @@ export function useSortFieldLabels(): Record<SortField, string> {
   return {
     position: t("tasks:sort.fields.position"),
     createdAt: t("tasks:sort.fields.createdAt"),
+    updatedAt: t("tasks:sort.fields.updatedAt"),
     priority: t("tasks:sort.fields.priority"),
+    startDate: t("tasks:sort.fields.startDate"),
     dueDate: t("tasks:sort.fields.dueDate"),
     title: t("tasks:sort.fields.title"),
     number: t("tasks:sort.fields.number"),

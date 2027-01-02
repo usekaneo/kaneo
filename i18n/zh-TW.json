@@ -3688,7 +3688,9 @@
 			"fields": {
 				"position": "手動（位置）",
 				"createdAt": "建立日期",
+				"updatedAt": "最近更新",
 				"priority": "優先順序",
+				"startDate": "開始日期",
 				"dueDate": "截止日期",
 				"title": "標題",
 				"number": "任務編號"
@@ -3922,6 +3924,20 @@
 			"layout": "版面配置",
 			"includeSubtasks": "包含子任務",
 			"useProjectDefault": "使用專案預設設定"
+		},
+		"savedViews": {
+			"title": "已儲存的檢視",
+			"empty": "儲存目前的篩選、排序和版面配置，以便稍後再次開啟。",
+			"saveCurrent": "儲存目前檢視",
+			"name": "檢視名稱",
+			"save": "儲存",
+			"actions": "{{name}} 的操作",
+			"rename": "重新命名",
+			"update": "更新為目前檢視",
+			"updated": "檢視已更新",
+			"deleteTitle": "刪除「{{name}}」？",
+			"deleteDescription": "只會刪除已儲存的檢視，您的任務不會改變。",
+			"loadError": "無法載入已儲存的檢視。"
 		},
 		"filterBar": {
 			"label": "已套用的篩選",

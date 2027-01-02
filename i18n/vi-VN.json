@@ -3746,7 +3746,9 @@
 			"fields": {
 				"position": "Thủ công (vị trí)",
 				"createdAt": "Ngày tạo",
+				"updatedAt": "Cập nhật lần cuối",
 				"priority": "Mức ưu tiên",
+				"startDate": "Ngày bắt đầu",
 				"dueDate": "Ngày đến hạn",
 				"title": "Tiêu đề",
 				"number": "Số công việc"
@@ -3992,6 +3994,20 @@
 			"layout": "Bố cục",
 			"includeSubtasks": "Bao gồm nhiệm vụ phụ",
 			"useProjectDefault": "Dùng thiết lập mặc định của dự án"
+		},
+		"savedViews": {
+			"title": "Chế độ xem đã lưu",
+			"empty": "Lưu bộ lọc, cách sắp xếp và bố cục hiện tại để mở lại sau.",
+			"saveCurrent": "Lưu chế độ xem hiện tại",
+			"name": "Tên chế độ xem",
+			"save": "Lưu",
+			"actions": "Thao tác cho {{name}}",
+			"rename": "Đổi tên",
+			"update": "Cập nhật theo chế độ xem hiện tại",
+			"updated": "Đã cập nhật chế độ xem",
+			"deleteTitle": "Xóa “{{name}}”?",
+			"deleteDescription": "Chỉ chế độ xem đã lưu bị xóa. Các công việc của bạn vẫn giữ nguyên.",
+			"loadError": "Không thể tải các chế độ xem đã lưu."
 		},
 		"filterBar": {
 			"label": "Bộ lọc đang áp dụng",

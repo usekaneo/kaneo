@@ -3688,7 +3688,9 @@
 			"fields": {
 				"position": "Manual (posisi)",
 				"createdAt": "Tanggal dibuat",
+				"updatedAt": "Terakhir diperbarui",
 				"priority": "Prioritas",
+				"startDate": "Tanggal mulai",
 				"dueDate": "Tenggat",
 				"title": "Judul",
 				"number": "Nomor tugas"
@@ -3922,6 +3924,20 @@
 			"layout": "Tata letak",
 			"includeSubtasks": "Sertakan subtugas",
 			"useProjectDefault": "Gunakan pengaturan bawaan proyek"
+		},
+		"savedViews": {
+			"title": "Tampilan tersimpan",
+			"empty": "Simpan filter, urutan, dan tata letak saat ini untuk dibuka lagi nanti.",
+			"saveCurrent": "Simpan tampilan saat ini",
+			"name": "Nama tampilan",
+			"save": "Simpan",
+			"actions": "Tindakan untuk {{name}}",
+			"rename": "Ganti nama",
+			"update": "Perbarui ke tampilan saat ini",
+			"updated": "Tampilan diperbarui",
+			"deleteTitle": "Hapus “{{name}}”?",
+			"deleteDescription": "Hanya tampilan tersimpan yang dihapus. Tugas Anda tetap seperti semula.",
+			"loadError": "Tidak dapat memuat tampilan tersimpan."
 		},
 		"filterBar": {
 			"label": "Filter aktif",

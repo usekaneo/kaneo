@@ -216,6 +216,26 @@ describe("moving subtasks with their parent", () => {
     ).toHaveLength(3);
   });
 
+  it("marks moved subtasks as updated, but not renumbered cards", async () => {
+    const ctx = await setup();
+    const { parent, same, nested } = await family(ctx);
+    const neighbour = await ctx.addTask("Neighbour", "to-do");
+    const before = new Date("2026-01-01T00:00:00Z");
+    await db.update(schema.taskTable).set({ updatedAt: before });
+    await send("POST", "/reorder", {
+      projectId: ctx.project.id,
+      moveSubtasks: true,
+      tasks: [
+        { id: parent.id, position: 50, status: "in-progress" },
+        { id: neighbour.id, position: 1, status: "to-do" },
+      ],
+    });
+    const updated = (await db.query.taskTable.findMany())
+      .filter((task) => task.updatedAt.getTime() !== before.getTime())
+      .map((task) => task.id);
+    expect(updated.sort()).toEqual([parent.id, same.id, nested.id].sort());
+  });
+
   it("changes nothing when the board snapshot is stale", async () => {
     const ctx = await setup();
     const { parent } = await family(ctx);

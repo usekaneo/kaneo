@@ -3734,7 +3734,9 @@
 			"fields": {
 				"position": "Manual (position)",
 				"createdAt": "Created date",
+				"updatedAt": "Last updated",
 				"priority": "Priority",
+				"startDate": "Start date",
 				"dueDate": "Due date",
 				"title": "Title",
 				"number": "Task number"
@@ -3979,6 +3981,20 @@
 			"layout": "Layout",
 			"includeSubtasks": "Include Sub Tasks",
 			"useProjectDefault": "Use project default"
+		},
+		"savedViews": {
+			"title": "Saved views",
+			"empty": "Save the current filters, sorting and layout to open them again later.",
+			"saveCurrent": "Save current view",
+			"name": "View name",
+			"save": "Save",
+			"actions": "Actions for {{name}}",
+			"rename": "Rename",
+			"update": "Update to current view",
+			"updated": "View updated",
+			"deleteTitle": "Delete “{{name}}”?",
+			"deleteDescription": "Only the saved view is deleted. Your tasks stay as they are.",
+			"loadError": "Could not load saved views."
 		},
 		"filterBar": {
 			"label": "Active filters",

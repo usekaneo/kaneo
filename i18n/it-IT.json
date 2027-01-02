@@ -3806,7 +3806,9 @@
 			"fields": {
 				"position": "Manuale (posizione)",
 				"createdAt": "Data creazione",
+				"updatedAt": "Ultimo aggiornamento",
 				"priority": "Priorità",
+				"startDate": "Data di inizio",
 				"dueDate": "Data scadenza",
 				"title": "Titolo",
 				"number": "Numero attività"
@@ -4064,6 +4066,20 @@
 			"layout": "Layout",
 			"includeSubtasks": "Includi sottoattività",
 			"useProjectDefault": "Usa il valore predefinito del progetto"
+		},
+		"savedViews": {
+			"title": "Viste salvate",
+			"empty": "Salva i filtri, l'ordinamento e il layout attuali per riaprirli in seguito.",
+			"saveCurrent": "Salva vista attuale",
+			"name": "Nome della vista",
+			"save": "Salva",
+			"actions": "Azioni per {{name}}",
+			"rename": "Rinomina",
+			"update": "Aggiorna alla vista attuale",
+			"updated": "Vista aggiornata",
+			"deleteTitle": "Eliminare “{{name}}”?",
+			"deleteDescription": "Viene eliminata solo la vista salvata. Le attività restano invariate.",
+			"loadError": "Impossibile caricare le viste salvate."
 		},
 		"filterBar": {
 			"label": "Filtri attivi",

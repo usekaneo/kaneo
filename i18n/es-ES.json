@@ -3795,7 +3795,9 @@
 			"fields": {
 				"position": "Manual (posición)",
 				"createdAt": "Fecha de creación",
+				"updatedAt": "Última actualización",
 				"priority": "Prioridad",
+				"startDate": "Fecha de inicio",
 				"dueDate": "Fecha de vencimiento",
 				"title": "Título",
 				"number": "Número de tarea"
@@ -4064,6 +4066,20 @@
 			"layout": "Diseño",
 			"includeSubtasks": "Incluir subtareas",
 			"useProjectDefault": "Usar el valor predeterminado del proyecto"
+		},
+		"savedViews": {
+			"title": "Vistas guardadas",
+			"empty": "Guarda los filtros, el orden y el diseño actuales para volver a abrirlos más tarde.",
+			"saveCurrent": "Guardar vista actual",
+			"name": "Nombre de la vista",
+			"save": "Guardar",
+			"actions": "Acciones para {{name}}",
+			"rename": "Cambiar nombre",
+			"update": "Actualizar con la vista actual",
+			"updated": "Vista actualizada",
+			"deleteTitle": "¿Eliminar «{{name}}»?",
+			"deleteDescription": "Solo se elimina la vista guardada. Tus tareas no cambian.",
+			"loadError": "No se pudieron cargar las vistas guardadas."
 		},
 		"filterBar": {
 			"label": "Filtros activos",

@@ -3806,7 +3806,9 @@
 			"fields": {
 				"position": "Manuel (position)",
 				"createdAt": "Date de création",
+				"updatedAt": "Dernière mise à jour",
 				"priority": "Priorité",
+				"startDate": "Date de début",
 				"dueDate": "Date d'échéance",
 				"title": "Titre",
 				"number": "Numéro de tâche"
@@ -4064,6 +4066,20 @@
 			"layout": "Disposition",
 			"includeSubtasks": "Inclure les sous-tâches",
 			"useProjectDefault": "Utiliser le réglage par défaut du projet"
+		},
+		"savedViews": {
+			"title": "Vues enregistrées",
+			"empty": "Enregistrez les filtres, le tri et la disposition actuels pour les rouvrir plus tard.",
+			"saveCurrent": "Enregistrer la vue actuelle",
+			"name": "Nom de la vue",
+			"save": "Enregistrer",
+			"actions": "Actions pour {{name}}",
+			"rename": "Renommer",
+			"update": "Mettre à jour avec la vue actuelle",
+			"updated": "Vue mise à jour",
+			"deleteTitle": "Supprimer « {{name}} » ?",
+			"deleteDescription": "Seule la vue enregistrée est supprimée. Vos tâches ne changent pas.",
+			"loadError": "Impossible de charger les vues enregistrées."
 		},
 		"filterBar": {
 			"label": "Filtres actifs",

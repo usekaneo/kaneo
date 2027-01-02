@@ -15323,7 +15323,13 @@
 								"createdAt": {
 									"type": "string"
 								},
+								"updatedAt": {
+									"type": "string"
+								},
 								"priority": {
+									"type": "string"
+								},
+								"startDate": {
 									"type": "string"
 								},
 								"dueDate": {
@@ -15339,7 +15345,9 @@
 							"required": [
 								"position",
 								"createdAt",
+								"updatedAt",
 								"priority",
+								"startDate",
 								"dueDate",
 								"title",
 								"number"
@@ -16565,6 +16573,62 @@
 						"useProjectDefault"
 					]
 				},
+				"savedViews": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"title": {
+							"type": "string"
+						},
+						"empty": {
+							"type": "string"
+						},
+						"saveCurrent": {
+							"type": "string"
+						},
+						"name": {
+							"type": "string"
+						},
+						"save": {
+							"type": "string"
+						},
+						"actions": {
+							"type": "string"
+						},
+						"rename": {
+							"type": "string"
+						},
+						"update": {
+							"type": "string"
+						},
+						"updated": {
+							"type": "string"
+						},
+						"deleteTitle": {
+							"type": "string"
+						},
+						"deleteDescription": {
+							"type": "string"
+						},
+						"loadError": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"title",
+						"empty",
+						"saveCurrent",
+						"name",
+						"save",
+						"actions",
+						"rename",
+						"update",
+						"updated",
+						"deleteTitle",
+						"deleteDescription",
+						"loadError"
+					]
+				},
 				"filterBar": {
 					"type": "object",
 					"additionalProperties": false,
@@ -16919,6 +16983,7 @@
 				"board",
 				"toolbar",
 				"display",
+				"savedViews",
 				"filterBar",
 				"filterMenu",
 				"shortcuts",

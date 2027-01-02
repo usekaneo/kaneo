@@ -3688,7 +3688,9 @@
 			"fields": {
 				"position": "수동 (위치)",
 				"createdAt": "생성일",
+				"updatedAt": "최근 업데이트",
 				"priority": "우선순위",
+				"startDate": "시작일",
 				"dueDate": "마감일",
 				"title": "제목",
 				"number": "작업 번호"
@@ -3922,6 +3924,20 @@
 			"layout": "레이아웃",
 			"includeSubtasks": "하위 작업 포함",
 			"useProjectDefault": "프로젝트 기본값 사용"
+		},
+		"savedViews": {
+			"title": "저장된 보기",
+			"empty": "현재 필터, 정렬, 레이아웃을 저장해 나중에 다시 열 수 있습니다.",
+			"saveCurrent": "현재 보기 저장",
+			"name": "보기 이름",
+			"save": "저장",
+			"actions": "{{name}} 작업",
+			"rename": "이름 변경",
+			"update": "현재 보기로 업데이트",
+			"updated": "보기를 업데이트했습니다",
+			"deleteTitle": "“{{name}}”을(를) 삭제할까요?",
+			"deleteDescription": "저장된 보기만 삭제됩니다. 작업은 그대로 유지됩니다.",
+			"loadError": "저장된 보기를 불러오지 못했습니다."
 		},
 		"filterBar": {
 			"label": "적용된 필터",
