@@ -10,6 +10,7 @@ it.each([
     "group/sub/project",
   ],
   ["https://gitlab.example/group/project/-/issues/12", "group/project"],
+  ["https://forge.example/team/caf%E9/pulls/12", "team/caf%E9"],
   ["https://github.com/acme/web/tree/main", null],
   ["https://example.com/issues/12", null],
   ["not a url", null],

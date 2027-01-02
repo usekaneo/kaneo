@@ -5,5 +5,5 @@ const RESOURCE_PATH =
 export function getLinkRepository(url: string) {
   if (!URL.canParse(url)) return null;
   const path = new URL(url).pathname.match(RESOURCE_PATH)?.[1];
-  return path?.includes("/") ? decodeURIComponent(path) : null;
+  return path?.includes("/") ? path : null;
 }
