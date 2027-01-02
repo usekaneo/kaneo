@@ -3,7 +3,7 @@ import { HttpError } from "@/lib/http-error";
 import type { SyncParams } from "./types";
 
 export default async function resumeSync(
-  param: SyncParams,
+  { projectId, provider }: SyncParams,
   linkId: string,
   token: string,
   source: "kaneo" | "provider",
@@ -11,7 +11,7 @@ export default async function resumeSync(
   const response = await client["integration-sync"].project[":projectId"][
     ":provider"
   ].links[":linkId"].resume.$post({
-    param: { ...param, linkId },
+    param: { projectId, provider, linkId },
     json: { token, source },
   });
   if (!response.ok) throw await HttpError.fromResponse(response);

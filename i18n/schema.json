@@ -10799,6 +10799,9 @@
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
+						"addRepository": {
+							"type": "string"
+						},
 						"browse": {
 							"type": "string"
 						},
@@ -10818,6 +10821,18 @@
 							"type": "string"
 						},
 						"connectRepository": {
+							"type": "string"
+						},
+						"createIssuesDisabled": {
+							"type": "string"
+						},
+						"createIssuesEnabled": {
+							"type": "string"
+						},
+						"createIssuesHint": {
+							"type": "string"
+						},
+						"createIssuesTitle": {
 							"type": "string"
 						},
 						"copied": {
@@ -10912,6 +10927,7 @@
 						}
 					},
 					"required": [
+						"addRepository",
 						"browse",
 						"changeToken",
 						"checking",
@@ -10919,6 +10935,10 @@
 						"chooseRepositoryTitle",
 						"connectProject",
 						"connectRepository",
+						"createIssuesDisabled",
+						"createIssuesEnabled",
+						"createIssuesHint",
+						"createIssuesTitle",
 						"copied",
 						"copyFailed",
 						"copySecret",
@@ -14679,6 +14699,36 @@
 						},
 						"completeAria": {
 							"type": "string"
+						},
+						"nestedCount_one": {
+							"type": "string"
+						},
+						"nestedCount_zero": {
+							"type": "string"
+						},
+						"nestedCount_two": {
+							"type": "string"
+						},
+						"nestedCount_few": {
+							"type": "string"
+						},
+						"nestedCount_many": {
+							"type": "string"
+						},
+						"nestedCount_other": {
+							"type": "string"
+						},
+						"moveTitle": {
+							"type": "string"
+						},
+						"moveDescription": {
+							"type": "string"
+						},
+						"moveKeep": {
+							"type": "string"
+						},
+						"moveConfirm": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -14707,7 +14757,11 @@
 						"deleteDialogTitle",
 						"deleteDialogDescription",
 						"deleteAction",
-						"completeAria"
+						"completeAria",
+						"moveTitle",
+						"moveDescription",
+						"moveKeep",
+						"moveConfirm"
 					]
 				},
 				"properties": {
@@ -15273,7 +15327,13 @@
 								"createdAt": {
 									"type": "string"
 								},
+								"updatedAt": {
+									"type": "string"
+								},
 								"priority": {
+									"type": "string"
+								},
+								"startDate": {
 									"type": "string"
 								},
 								"dueDate": {
@@ -15289,7 +15349,9 @@
 							"required": [
 								"position",
 								"createdAt",
+								"updatedAt",
 								"priority",
+								"startDate",
 								"dueDate",
 								"title",
 								"number"
@@ -16515,6 +16577,62 @@
 						"useProjectDefault"
 					]
 				},
+				"savedViews": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"title": {
+							"type": "string"
+						},
+						"empty": {
+							"type": "string"
+						},
+						"saveCurrent": {
+							"type": "string"
+						},
+						"name": {
+							"type": "string"
+						},
+						"save": {
+							"type": "string"
+						},
+						"actions": {
+							"type": "string"
+						},
+						"rename": {
+							"type": "string"
+						},
+						"update": {
+							"type": "string"
+						},
+						"updated": {
+							"type": "string"
+						},
+						"deleteTitle": {
+							"type": "string"
+						},
+						"deleteDescription": {
+							"type": "string"
+						},
+						"loadError": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"title",
+						"empty",
+						"saveCurrent",
+						"name",
+						"save",
+						"actions",
+						"rename",
+						"update",
+						"updated",
+						"deleteTitle",
+						"deleteDescription",
+						"loadError"
+					]
+				},
 				"filterBar": {
 					"type": "object",
 					"additionalProperties": false,
@@ -16869,6 +16987,7 @@
 				"board",
 				"toolbar",
 				"display",
+				"savedViews",
 				"filterBar",
 				"filterMenu",
 				"shortcuts",

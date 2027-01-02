@@ -1,11 +1,13 @@
 import type Task from "@/types/task";
-import { displayDueDate } from "./display-due-date";
+import { displayDueDate, selectedStartDay } from "./display-due-date";
 import { parseTaskDate } from "./task-schedule";
 
 export type SortField =
   | "position"
   | "createdAt"
+  | "updatedAt"
   | "priority"
+  | "startDate"
   | "dueDate"
   | "title"
   | "number";
@@ -29,9 +31,38 @@ export function getPriorityValue(priority: string | null): number {
   return priorityOrder[priority] ?? 0;
 }
 
+/** Tasks without the date stay last in both directions. */
+function sortByDate(
+  tasks: Task[],
+  direction: SortDirection,
+  dateOf: (task: Task) => string | null | undefined,
+) {
+  const times = new Map(
+    tasks.map((task) => [task, parseTaskDate(dateOf(task))?.getTime()]),
+  );
+  return [...tasks].sort((a, b) => {
+    const left = times.get(a);
+    const right = times.get(b);
+    if (left === undefined || right === undefined) {
+      return Number(left === undefined) - Number(right === undefined);
+    }
+    return direction === "asc" ? left - right : right - left;
+  });
+}
+
 export function sortTasks(tasks: Task[], config: SortConfig): Task[] {
   if (config.field === "position") {
     return tasks;
+  }
+  if (config.field === "startDate") {
+    return sortByDate(
+      tasks,
+      config.direction,
+      (task) => selectedStartDay(task) ?? task.startDate,
+    );
+  }
+  if (config.field === "updatedAt") {
+    return sortByDate(tasks, config.direction, (task) => task.updatedAt);
   }
 
   const dueTimes =

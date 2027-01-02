@@ -1,5 +1,5 @@
 {
-  "id": "5b34a600-9b9e-4213-b82c-245ec2944b7e",
+  "id": "4445123e-bb56-4b93-b7fe-ac3de858ad2f",
   "prevId": "aeff3392-1435-4896-8011-8c7b7a0437dc",
   "version": "7",
   "dialect": "postgresql",
@@ -2892,6 +2892,28 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "integration_project_single_type_unique": {
+          "name": "integration_project_single_type_unique",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"integration\".\"type\" not in ('github', 'gitea', 'gitlab', 'tangled')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -2910,16 +2932,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "integration_project_type_unique": {
-          "name": "integration_project_type_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "project_id",
-            "type"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -4385,88 +4398,6 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.task_co_assignee": {
-      "name": "task_co_assignee",
-      "schema": "",
-      "columns": {
-        "task_id": {
-          "name": "task_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "task_co_assignee_userId_idx": {
-          "name": "task_co_assignee_userId_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "task_co_assignee_task_id_task_id_fk": {
-          "name": "task_co_assignee_task_id_task_id_fk",
-          "tableFrom": "task_co_assignee",
-          "tableTo": "task",
-          "columnsFrom": [
-            "task_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "cascade"
-        },
-        "task_co_assignee_user_id_user_id_fk": {
-          "name": "task_co_assignee_user_id_user_id_fk",
-          "tableFrom": "task_co_assignee",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {
-        "task_co_assignee_task_id_user_id_pk": {
-          "name": "task_co_assignee_task_id_user_id_pk",
-          "columns": [
-            "task_id",
-            "user_id"
-          ]
-        }
-      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

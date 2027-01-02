@@ -4,6 +4,7 @@ import { MAX_TASK_POSITION } from "./controllers/next-task-position";
 import { isTimeZone } from "./is-time-zone";
 import { assigneeIdsSchema } from "./assignees/schema";
 import { taskRecurrenceSchema } from "./recurrence/schema";
+import { moveSubtasks } from "./subtask-moves/schema";
 import { TICKET_ID_PATTERN } from "./ticket-id";
 import { VALID_PRIORITIES } from "./validate-task-fields";
 
@@ -130,6 +131,7 @@ export const bulkUpdateBody = z.object({
     description:
       "For updateStatus, require planned tasks and the first open column with a unique status slug, or archive tasks from the confirmed final column. Return 409 on a stale selection or workflow. Repeated IDs count once.",
   }),
+  moveSubtasks,
 });
 
 export const createTaskBody = z
@@ -309,6 +311,7 @@ const MAX_REORDER_TASKS = 10_000;
 
 export const reorderTasksBody = z.object({
   projectId: z.string(),
+  moveSubtasks,
   expectedTasks: z
     .union([
       z

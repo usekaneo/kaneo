@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import TaskCardContextMenuContent from "@/components/kanban-board/task-card-context-menu/task-card-context-menu-content";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
+import useGetProject from "@/hooks/queries/project/use-get-project";
 import { cn } from "@/lib/cn";
 import { getColumnIcon } from "@/lib/column";
 import { EASE_OUT } from "@/lib/motion";
@@ -15,8 +16,8 @@ import { TaskReferenceRow } from "./sections/task-reference-row";
 type SubtaskRowProps = {
   task: Task;
   tasks: Task[];
-  displayId: string | null;
   projectId: string;
+  parentProjectId: string;
   workspaceId: string;
   workspaceSlug?: string | null;
   isSelected: boolean;
@@ -34,8 +35,8 @@ type SubtaskRowProps = {
 export default function SubtaskRow({
   task,
   tasks,
-  displayId,
   projectId,
+  parentProjectId,
   workspaceId,
   workspaceSlug,
   isSelected,
@@ -51,6 +52,7 @@ export default function SubtaskRow({
 }: SubtaskRowProps) {
   const reduceMotion = useReducedMotion();
   const { t } = useTranslation();
+  const { data: project } = useGetProject({ id: projectId, workspaceId });
   const archived = task.status === "archived";
   const archivedIcon = isCompleted ? "CheckCircle2" : "Circle";
 
@@ -84,7 +86,14 @@ export default function SubtaskRow({
                 )}
               </ReferenceStatusButton>
             }
-            displayId={displayId}
+            displayId={
+              project?.slug && task.number != null
+                ? `${project.slug}-${task.number}`
+                : null
+            }
+            projectName={
+              projectId === parentProjectId ? undefined : project?.name
+            }
             title={task.title}
             done={isCompleted}
             onOpen={onNavigate}

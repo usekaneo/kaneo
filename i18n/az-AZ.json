@@ -2514,6 +2514,7 @@
 			"webhookUrlLabel": "Webhook URL-i"
 		},
 		"codeHosting": {
+			"addRepository": "Repozitoriya əlavə et",
 			"browse": "Gözdən keçir",
 			"changeToken": "Giriş nişanını dəyiş",
 			"checking": "Giriş yoxlanılır…",
@@ -2521,6 +2522,10 @@
 			"chooseRepositoryTitle": "Repozitoriya seçin",
 			"connectProject": "Layihəni qoş",
 			"connectRepository": "Repozitoriyanı qoş",
+			"createIssuesDisabled": "Yeni tapşırıqlar artıq bu repozitoriyada məsələ yaratmır.",
+			"createIssuesEnabled": "Yeni tapşırıqlar indi bu repozitoriyada məsələ yaradır.",
+			"createIssuesHint": "Yeni tapşırıqlar burada məsələ açır. Əlaqəli məsələlər hər iki halda sinxron qalır.",
+			"createIssuesTitle": "Yeni tapşırıqlar üçün məsələ yarat",
 			"copied": "Kopyalandı",
 			"copyFailed": "Mübadilə buferinə kopyalamaq alınmadı.",
 			"copySecret": "Sirri kopyala",
@@ -3609,7 +3614,13 @@
 			"searchError": "Tapşırıqları yükləmək mümkün olmadı",
 			"searchPlaceholder": "Tapşırıqları axtar...",
 			"searchPrompt": "Axtarmaq üçün yazın",
-			"parentIndicator": "{{title}} tapşırığının alt tapşırığı"
+			"parentIndicator": "{{title}} tapşırığının alt tapşırığı",
+			"nestedCount_one": "{{count}} alt tapşırıq",
+			"nestedCount_other": "{{count}} alt tapşırıq",
+			"moveTitle": "Alt tapşırıqlar da köçürülsün?",
+			"moveDescription": "Bu alt tapşırıqlar əsas tapşırıqla birlikdə {{status}} statusuna köçürülə bilər.",
+			"moveKeep": "Alt tapşırıqları saxla",
+			"moveConfirm": "Alt tapşırıqları köçür"
 		},
 		"properties": {
 			"title": "Xüsusiyyətlər",
@@ -3737,7 +3748,9 @@
 			"fields": {
 				"position": "Əl ilə (mövqe)",
 				"createdAt": "Yaradılma tarixi",
+				"updatedAt": "Son yenilənmə",
 				"priority": "Prioritet",
+				"startDate": "Başlama tarixi",
 				"dueDate": "Son tarix",
 				"title": "Başlıq",
 				"number": "Tapşırıq nömrəsi"
@@ -3983,6 +3996,20 @@
 			"layout": "Düzən",
 			"includeSubtasks": "Alt tapşırıqları daxil et",
 			"useProjectDefault": "Layihənin standart ayarından istifadə et"
+		},
+		"savedViews": {
+			"title": "Saxlanmış görünüşlər",
+			"empty": "Cari filtrləri, sıralamanı və düzülüşü sonra yenidən açmaq üçün saxlayın.",
+			"saveCurrent": "Cari görünüşü saxla",
+			"name": "Görünüşün adı",
+			"save": "Saxla",
+			"actions": "{{name}} üçün əməliyyatlar",
+			"rename": "Adını dəyiş",
+			"update": "Cari görünüşə yenilə",
+			"updated": "Görünüş yeniləndi",
+			"deleteTitle": "“{{name}}” silinsin?",
+			"deleteDescription": "Yalnız saxlanmış görünüş silinir. Tapşırıqlarınız olduğu kimi qalır.",
+			"loadError": "Saxlanmış görünüşlər yüklənmədi."
 		},
 		"filterBar": {
 			"label": "Aktiv süzgəclər",

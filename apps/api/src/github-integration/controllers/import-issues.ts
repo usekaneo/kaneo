@@ -46,6 +46,7 @@ import { getVerifiedInstallationOctokit } from "../../plugins/github/utils/githu
 import { claimTaskNumber } from "../../task/controllers/claim-task-numbers";
 import { isDetachedGithubIssue } from "../../plugins/github/services/detached-issue";
 import { VIRTUAL_STATUSES } from "../../task/validate-task-fields";
+import { findRepositoryIntegration } from "../../integrations/repositories/find-repository-integration";
 import { githubImportBusy, withGithubImportLock } from "../import-lock";
 import { publishImportNotifications } from "../publish-import-notifications";
 import {
@@ -121,19 +122,22 @@ function conflict() {
   });
 }
 
-export async function importIssues(projectId: string, runId?: string) {
+export async function importIssues(
+  projectId: string,
+  runId?: string,
+  integrationId?: string,
+) {
   return withGithubImportLock(projectId, async (lease) => {
     const project = await db.query.projectTable.findFirst({
       where: eq(projectTable.id, projectId),
     });
     if (!project)
       throw new HTTPException(404, { message: "Project not found" });
-    const integration = await db.query.integrationTable.findFirst({
-      where: and(
-        eq(integrationTable.projectId, projectId),
-        eq(integrationTable.type, "github"),
-      ),
-    });
+    const integration = await findRepositoryIntegration(
+      projectId,
+      "github",
+      integrationId,
+    );
     if (!integration)
       throw new HTTPException(404, { message: "GitHub integration not found" });
     const config = readConfig(integration);

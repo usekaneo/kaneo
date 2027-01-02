@@ -2556,6 +2556,7 @@
 			"webhookUrlLabel": "URL du webhook"
 		},
 		"codeHosting": {
+			"addRepository": "Ajouter un dépôt",
 			"browse": "Parcourir",
 			"changeToken": "Changer le jeton",
 			"checking": "Vérification de l'accès…",
@@ -2563,6 +2564,10 @@
 			"chooseRepositoryTitle": "Choisissez un dépôt",
 			"connectProject": "Connecter le projet",
 			"connectRepository": "Connecter le dépôt",
+			"createIssuesDisabled": "Les nouvelles tâches ne créent plus d'issues dans ce dépôt.",
+			"createIssuesEnabled": "Les nouvelles tâches créent désormais des issues dans ce dépôt.",
+			"createIssuesHint": "Les nouvelles tâches ouvrent une issue ici. Les issues liées restent synchronisées dans tous les cas.",
+			"createIssuesTitle": "Créer des issues pour les nouvelles tâches",
 			"copied": "Copié",
 			"copyFailed": "Impossible de copier dans le presse-papiers.",
 			"copySecret": "Copier le secret",
@@ -3663,7 +3668,14 @@
 			"searchError": "Impossible de charger les tâches",
 			"searchPlaceholder": "Rechercher des tâches...",
 			"searchPrompt": "Saisissez du texte pour rechercher des tâches",
-			"parentIndicator": "Sous-tâche de {{title}}"
+			"parentIndicator": "Sous-tâche de {{title}}",
+			"nestedCount_one": "{{count}} sous-tâche",
+			"nestedCount_many": "{{count}} sous-tâches",
+			"nestedCount_other": "{{count}} sous-tâches",
+			"moveTitle": "Déplacer aussi les sous-tâches ?",
+			"moveDescription": "Ces sous-tâches peuvent passer à {{status}} avec leur tâche parente.",
+			"moveKeep": "Laisser les sous-tâches",
+			"moveConfirm": "Déplacer les sous-tâches"
 		},
 		"properties": {
 			"title": "Propriétés",
@@ -3795,7 +3807,9 @@
 			"fields": {
 				"position": "Manuel (position)",
 				"createdAt": "Date de création",
+				"updatedAt": "Dernière mise à jour",
 				"priority": "Priorité",
+				"startDate": "Date de début",
 				"dueDate": "Date d'échéance",
 				"title": "Titre",
 				"number": "Numéro de tâche"
@@ -4053,6 +4067,20 @@
 			"layout": "Disposition",
 			"includeSubtasks": "Inclure les sous-tâches",
 			"useProjectDefault": "Utiliser le réglage par défaut du projet"
+		},
+		"savedViews": {
+			"title": "Vues enregistrées",
+			"empty": "Enregistrez les filtres, le tri et la disposition actuels pour les rouvrir plus tard.",
+			"saveCurrent": "Enregistrer la vue actuelle",
+			"name": "Nom de la vue",
+			"save": "Enregistrer",
+			"actions": "Actions pour {{name}}",
+			"rename": "Renommer",
+			"update": "Mettre à jour avec la vue actuelle",
+			"updated": "Vue mise à jour",
+			"deleteTitle": "Supprimer « {{name}} » ?",
+			"deleteDescription": "Seule la vue enregistrée est supprimée. Vos tâches ne changent pas.",
+			"loadError": "Impossible de charger les vues enregistrées."
 		},
 		"filterBar": {
 			"label": "Filtres actifs",

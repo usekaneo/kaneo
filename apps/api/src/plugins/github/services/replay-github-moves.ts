@@ -9,6 +9,7 @@ import {
 } from "../../../database/schema";
 import { canSyncTask } from "../../sync/eligibility";
 import { getSyncIntegrations } from "../../sync/integrations";
+import { canCreateIssue } from "../../sync/issue-repository";
 import { issueSyncFailure } from "../../sync/issue-sync-failure";
 import { reconcileTaskSync } from "../../sync/reconcile";
 import { MOVE_PREFIX } from "./queue-github-move";
@@ -69,7 +70,8 @@ async function recover(taskId: string, job: z.infer<typeof moveSchema>) {
   if (
     binding?.type !== "github" ||
     binding.parsedConfig.repositoryId !== repositoryId ||
-    !(await canSyncTask(taskId, integrationId, undefined, binding.config))
+    !(await canSyncTask(taskId, integrationId, undefined, binding.config)) ||
+    !(await canCreateIssue(taskId, integrationId))
   )
     return true;
   await reconcileTaskSync(projectId, taskId, integrationId, {

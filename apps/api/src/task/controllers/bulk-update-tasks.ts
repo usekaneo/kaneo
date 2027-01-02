@@ -36,6 +36,7 @@ import {
   getSubtaskChildren,
   getSubtaskParentProjects,
 } from "../get-subtask-parent-projects";
+import { lockSubtasksToMove } from "../subtask-moves/lock-subtasks-to-move";
 import { assertValidPriority } from "../validate-task-fields";
 
 type BulkOperation =
@@ -56,6 +57,7 @@ async function bulkUpdateTasks({
   dueDateTimeZone,
   userId,
   expectedColumn,
+  moveSubtasks = false,
 }: {
   taskIds: string[];
   operation: BulkOperation;
@@ -63,9 +65,15 @@ async function bulkUpdateTasks({
   dueDateTimeZone?: string;
   userId: string;
   expectedColumn?: ExpectedColumn;
+  moveSubtasks?: boolean;
 }) {
   if (expectedColumn && operation !== "updateStatus")
     throw new HTTPException(400, { message: "Invalid column precondition" });
+  // A confirmed column moves exactly the tasks the user confirmed.
+  if (moveSubtasks && (expectedColumn || operation !== "updateStatus"))
+    throw new HTTPException(400, {
+      message: "moveSubtasks requires updateStatus without expectedColumn",
+    });
   if (dueDateTimeZone && operation !== "updateDueDate")
     throw new HTTPException(400, {
       message: "dueDateTimeZone requires updateDueDate",
@@ -161,6 +169,9 @@ async function bulkUpdateTasks({
       const projectIds = [...new Set(tasks.map((t) => t.projectId))];
 
       const { updatedTasks, beforeById } = await db.transaction(async (tx) => {
+        const moving = moveSubtasks
+          ? [...tasks, ...(await lockSubtasksToMove(tx, foundIds, value))]
+          : tasks;
         const confirmation = expectedColumn
           ? await lockConfirmedColumn(tx, expectedColumn, value, userId)
           : null;
@@ -170,7 +181,9 @@ async function bulkUpdateTasks({
             projectId,
             confirmation
               ? confirmation.destinationId
-              : await resolveTaskStatusColumn(tx, projectId, value),
+              : await resolveTaskStatusColumn(tx, projectId, value, {
+                  requireUnique: moveSubtasks,
+                }),
           );
         }
         const before = await tx
@@ -182,7 +195,7 @@ async function bulkUpdateTasks({
           .from(taskTable)
           .where(
             and(
-              sql`${taskTable.id} = ANY(${sql.param(foundIds)}::text[])`,
+              sql`${taskTable.id} = ANY(${sql.param(moving.map((task) => task.id))}::text[])`,
               expectedColumn &&
                 eq(taskTable.projectId, expectedColumn.projectId),
             ),
@@ -204,7 +217,7 @@ async function bulkUpdateTasks({
           userId: string | null;
         }> = [];
         for (const projectId of projectIds) {
-          const projectTaskIds = tasks
+          const projectTaskIds = moving
             .filter((task) => task.projectId === projectId)
             .map((task) => task.id);
           const changed = await tx
@@ -255,7 +268,9 @@ async function bulkUpdateTasks({
         return { updatedTasks: result, beforeById };
       });
       updatedCount = updatedTasks.length;
-      const parentProjects = await getSubtaskParentProjects(foundIds);
+      const parentProjects = await getSubtaskParentProjects(
+        updatedTasks.map((task) => task.id),
+      );
       await publishEvent("subtask-parents.refresh", {
         projects: parentProjects,
       });

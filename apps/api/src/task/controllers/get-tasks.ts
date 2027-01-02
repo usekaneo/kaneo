@@ -217,6 +217,7 @@ async function getTasksPage(
     recurrence: taskTable.recurrence,
     position: taskTable.position,
     createdAt: taskTable.createdAt,
+    updatedAt: taskTable.updatedAt,
     userId: taskTable.userId,
     assigneeName: userTable.name,
     assigneeId: userTable.id,
@@ -466,10 +467,12 @@ async function getTasksPage(
     publicRelatedRevision = `${labels?.revision}:${links?.revision}:${people?.revision}:${children?.revision}`;
   }
 
-  const enrichTask = (
-    task: Omit<(typeof paginatedTasks)[number], "boardColumnId">,
-  ) => ({
+  const enrichTask = ({
+    updatedAt,
+    ...task
+  }: Omit<(typeof paginatedTasks)[number], "boardColumnId">) => ({
     ...task,
+    ...(options.publicOnly ? {} : { updatedAt }),
     assignees: assignees.get(task.id) ?? [],
     subtaskCounts: subtaskCounts.get(task.id) ?? { completed: 0, total: 0 },
     ...(!options.publicOnly && userId

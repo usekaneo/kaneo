@@ -1,17 +1,21 @@
-import { projectIdParam } from "../integrations/schema";
+import { projectIdParam, repositoryQuery } from "../integrations/schema";
 import {
   apiRouter,
   type BaseVariables,
   createRoute,
   errorResponse,
   jsonResponse,
+  z,
 } from "../openapi";
 import { requireWorkspacePermission } from "../utils/require-workspace-permission";
 import { workspaceAccess } from "../utils/workspace-access-middleware";
 import createTangledIntegration from "./controllers/create-tangled-integration";
 import deleteTangledIntegration from "./controllers/delete-tangled-integration";
 import { getTangledOutcome } from "./controllers/get-tangled-outcome";
-import { getTangledIntegration } from "./controllers/project-connection";
+import {
+  getTangledIntegration,
+  listTangledIntegrations,
+} from "./controllers/project-connection";
 import updateTangledIntegration from "./controllers/update-tangled-integration";
 import {
   tangledDeleteResultSchema,
@@ -38,12 +42,33 @@ const getRoute = createRoute({
   operationId: "getTangledProjectIntegration",
   tags: ["Tangled"],
   summary: "Get Tangled project connection",
+  description:
+    "Returns the first connected repository unless integrationId is set.",
   middleware: read,
-  request: { params: projectIdParam },
+  request: { params: projectIdParam, query: repositoryQuery },
   responses: {
     200: jsonResponse(
       "Tangled connection, or null when disconnected",
       tangledProjectConnectionSchema.nullable(),
+    ),
+    403: errorResponse("Project access denied"),
+    404: errorResponse("Project not found"),
+  },
+});
+const listRoute = createRoute({
+  method: "get",
+  path: "/project/{projectId}/integrations",
+  operationId: "listTangledProjectIntegrations",
+  tags: ["Tangled"],
+  summary: "List connected Tangled repositories",
+  description:
+    "List every Tangled repository connected to a project, oldest connection first.",
+  middleware: read,
+  request: { params: projectIdParam },
+  responses: {
+    200: jsonResponse(
+      "Connected Tangled repositories",
+      z.array(tangledProjectConnectionSchema),
     ),
     403: errorResponse("Project access denied"),
     404: errorResponse("Project not found"),
@@ -71,7 +96,7 @@ const createRouteDefinition = createRoute({
     400: errorResponse("Invalid Tangled connection settings"),
     403: errorResponse("Workspace manage_settings permission required"),
     404: errorResponse("Project not found"),
-    409: errorResponse("Tangled connection already exists"),
+    409: errorResponse("That repository is already connected"),
     502: errorResponse("Tangled repository could not be verified"),
   },
 });
@@ -84,6 +109,7 @@ const updateRoute = createRoute({
   middleware: manage,
   request: {
     params: projectIdParam,
+    query: repositoryQuery,
     body: {
       required: true,
       content: {
@@ -100,7 +126,7 @@ const updateRoute = createRoute({
     403: errorResponse("Workspace manage_settings permission required"),
     404: errorResponse("Project or Tangled connection not found"),
     409: errorResponse(
-      "Connection changed, or a different repository DID requires disconnecting and reconnecting",
+      "Connection changed, several repositories are connected and integrationId is missing, or a different repository DID requires disconnecting and reconnecting",
     ),
     502: errorResponse("Tangled repository could not be verified"),
   },
@@ -112,11 +138,14 @@ const deleteRoute = createRoute({
   tags: ["Tangled"],
   summary: "Disconnect Tangled project",
   middleware: manage,
-  request: { params: projectIdParam },
+  request: { params: projectIdParam, query: repositoryQuery },
   responses: {
     200: jsonResponse("Disconnected Tangled", tangledDeleteResultSchema),
     403: errorResponse("Workspace manage_settings permission required"),
     404: errorResponse("Project or Tangled connection not found"),
+    409: errorResponse(
+      "Several repositories are connected and integrationId is missing",
+    ),
   },
 });
 
@@ -127,7 +156,7 @@ const outcomeRoute = createRoute({
   tags: ["Tangled"],
   summary: "Get the latest sanitized Tangled processing outcome",
   middleware: manage,
-  request: { params: projectIdParam },
+  request: { params: projectIdParam, query: repositoryQuery },
   responses: {
     200: jsonResponse(
       "Latest outcome, or null before a delivery",
@@ -135,16 +164,34 @@ const outcomeRoute = createRoute({
     ),
     403: errorResponse("Workspace manage_settings permission required"),
     404: errorResponse("Project or Tangled connection not found"),
+    409: errorResponse(
+      "Several repositories are connected and integrationId is missing",
+    ),
   },
 });
 
 const tangledIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(outcomeRoute, async (c) =>
-    c.json(await getTangledOutcome(c.req.valid("param").projectId), 200),
+    c.json(
+      await getTangledOutcome(
+        c.req.valid("param").projectId,
+        c.req.valid("query").integrationId,
+      ),
+      200,
+    ),
+  )
+  .openapi(listRoute, async (c) =>
+    c.json(await listTangledIntegrations(c.req.valid("param").projectId), 200),
   )
   .openapi(getRoute, async (c) => {
     const { projectId } = c.req.valid("param");
-    return c.json(await getTangledIntegration(projectId), 200);
+    return c.json(
+      await getTangledIntegration(
+        projectId,
+        c.req.valid("query").integrationId,
+      ),
+      200,
+    );
   })
   .openapi(createRouteDefinition, async (c) => {
     const { projectId } = c.req.valid("param");
@@ -156,13 +203,23 @@ const tangledIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(updateRoute, async (c) => {
     const { projectId } = c.req.valid("param");
     return c.json(
-      await updateTangledIntegration({ projectId, body: c.req.valid("json") }),
+      await updateTangledIntegration({
+        projectId,
+        integrationId: c.req.valid("query").integrationId,
+        body: c.req.valid("json"),
+      }),
       200,
     );
   })
   .openapi(deleteRoute, async (c) => {
     const { projectId } = c.req.valid("param");
-    return c.json(await deleteTangledIntegration(projectId), 200);
+    return c.json(
+      await deleteTangledIntegration(
+        projectId,
+        c.req.valid("query").integrationId,
+      ),
+      200,
+    );
   });
 
 export default tangledIntegration;

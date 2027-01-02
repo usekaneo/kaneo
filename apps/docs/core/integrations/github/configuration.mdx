@@ -36,9 +36,11 @@ For Kubernetes, pass the same values through a Secret using your deployment's ex
 
 Use a test repository for the first check, since synchronization creates real issues and comments. Review the event-to-column mappings under **Workflow → Automations**.
 
-### Changing the connected repository
+### Adding or replacing a repository
 
-Disconnect the existing integration before connecting a different repository. This preserves local tasks but removes their old external links and any unfinished import progress. Reconnecting the same verified repository, including after a rename or reinstall, preserves its links and project preferences. Legacy integrations without a verified numeric identity can be reverified for the same repository name; review their existing links before enabling synchronization.
+Select **Add repository** to connect another repository to the same project. See [Connect several repositories](/core/integrations#connect-several-repositories) for how they work together.
+
+To replace a repository, disconnect it and connect the new one. This preserves local tasks but removes their old external links and any unfinished import progress. Reconnecting the same verified repository, including after a rename or reinstall, preserves its links and project preferences. Legacy integrations without a verified numeric identity can be reverified for the same repository name; review their existing links before enabling synchronization.
 
 ## Testing the Integration
 

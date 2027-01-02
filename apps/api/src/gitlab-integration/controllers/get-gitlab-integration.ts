@@ -1,49 +1,19 @@
-import { maskAccessToken } from "../../integrations/mask-access-token";
-import { and, eq } from "drizzle-orm";
-import db from "../../database";
-import { integrationTable } from "../../database/schema";
-import {
-  defaultGitlabConfig,
-  type GitlabConfig,
-} from "../../plugins/gitlab/config";
-import { tokenTypeOf } from "../../plugins/gitlab/utils/gitlab-api";
-import { normalizeApiServerUrl } from "../../utils/openapi-spec";
+import { selectRepositoryIntegration } from "../../integrations/repositories/select-repository-integration";
+import { describeGitlabIntegration } from "../describe-integration";
 
-async function getGitlabIntegration(projectId: string, includeSecrets = false) {
-  const integration = await db.query.integrationTable.findFirst({
-    where: and(
-      eq(integrationTable.projectId, projectId),
-      eq(integrationTable.type, "gitlab"),
-    ),
-  });
-
-  if (!integration) {
-    return null;
-  }
-
-  const config = JSON.parse(integration.config) as GitlabConfig;
-
-  const apiBase = normalizeApiServerUrl(
-    process.env.KANEO_API_URL || "http://localhost:1337",
+async function getGitlabIntegration(
+  projectId: string,
+  includeSecrets = false,
+  integrationId?: string,
+) {
+  const integration = await selectRepositoryIntegration(
+    projectId,
+    "gitlab",
+    integrationId,
   );
-
-  return {
-    id: integration.id,
-    projectId: integration.projectId,
-    baseUrl: config.baseUrl,
-    projectPath: config.projectPath,
-    tokenType: tokenTypeOf(config),
-    maskedAccessToken: includeSecrets
-      ? maskAccessToken(config.accessToken)
-      : "",
-    webhookUrl: `${apiBase.replace(/\/$/, "")}/gitlab-integration/webhook/${integration.id}`,
-    webhookSecret: includeSecrets ? (config.webhookSecret ?? "") : "",
-    branchPattern: config.branchPattern || defaultGitlabConfig.branchPattern,
-    commentTaskLinkOnGitlabIssue: config.commentTaskLinkOnGitlabIssue !== false,
-    isActive: integration.isActive,
-    createdAt: integration.createdAt,
-    updatedAt: integration.updatedAt,
-  };
+  return integration
+    ? describeGitlabIntegration(integration, includeSecrets)
+    : null;
 }
 
 export default getGitlabIntegration;

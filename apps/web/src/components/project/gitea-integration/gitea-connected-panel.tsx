@@ -11,7 +11,7 @@ import { useSaveGiteaIntegration } from "@/components/project/gitea-integration/
 import { IntegrationPanel } from "@/components/project/integrations/panel/integration-panel";
 import { IntegrationPanelFooter } from "@/components/project/integrations/panel/integration-panel-footer";
 import { SyncRulesSection } from "@/components/project/sync-rules/sync-rules-section";
-import type { GiteaIntegration } from "@/fetchers/gitea-integration/get-gitea-integration";
+import type { GiteaIntegration } from "@/fetchers/gitea-integration/list-gitea-integrations";
 import { useDeleteGiteaIntegration } from "@/hooks/mutations/gitea-integration/use-create-gitea-integration";
 import { toast } from "@/lib/toast";
 
@@ -43,7 +43,7 @@ export function GiteaConnectedPanel({
 
   const disconnect = async () => {
     try {
-      await remove(projectId);
+      await remove({ projectId, integrationId: integration.id });
       toast.success(t("settings:giteaIntegration.toast.removed"), {
         icon: UnplugIcon,
       });
@@ -79,13 +79,15 @@ export function GiteaConnectedPanel({
       ) : null}
       <GiteaIssuesSection
         projectId={projectId}
+        integrationId={integration.id}
         isConnected={isConnected}
         verified={isAccessVerified(status.result)}
         checking={status.checking}
       />
       <SyncRulesSection
-        key={`${projectId}:gitea`}
+        key={integration.id}
         projectId={projectId}
+        integrationId={integration.id}
         provider="gitea"
       />
       <IntegrationPanelFooter>

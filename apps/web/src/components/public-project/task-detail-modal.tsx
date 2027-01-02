@@ -22,8 +22,8 @@ import {
 import { formatDateMedium, formatDateShort } from "@/lib/format";
 import { getExternalWebUrl } from "@/lib/external-url";
 import { getStatusDisplayLabel } from "@/lib/i18n/domain";
+import { getLinkRepository } from "@/lib/get-link-repository";
 import {
-  getPullRequestRepoName,
   getPullRequests,
   getPullRequestStatus,
   pullRequestStatusLabels,
@@ -204,7 +204,7 @@ export function PublicTaskDetailModal({
                   <div className="space-y-2">
                     {pullRequests.map((pr) => {
                       const status = getPullRequestStatus(pr);
-                      const repoName = getPullRequestRepoName(pr.url);
+                      const repoName = getLinkRepository(pr.url);
                       return (
                         <a
                           key={pr.id}
@@ -257,7 +257,7 @@ export function PublicTaskDetailModal({
                                 t("publicProject:taskDetail.issueFallback")}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                              #{issue.externalId}
+                              {getLinkRepository(issue.url)}#{issue.externalId}
                             </span>
                           </div>
                         </div>

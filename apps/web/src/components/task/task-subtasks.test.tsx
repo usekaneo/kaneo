@@ -89,8 +89,8 @@ vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
 vi.mock("@/hooks/queries/workspace/use-get-workspaces", () => ({
   default: () => ({ data: [{ id: "workspace-1", slug: "design" }] }),
 }));
-vi.mock("@/hooks/queries/project/use-get-projects", () => ({
-  default: () => ({ data: [] }),
+vi.mock("@/hooks/queries/project/use-get-project", () => ({
+  default: () => ({ data: undefined }),
 }));
 vi.mock("@/hooks/use-workspace-permission", () => ({
   useWorkspacePermission: () => ({

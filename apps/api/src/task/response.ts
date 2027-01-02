@@ -80,6 +80,7 @@ export const taskWithAssigneeSchema = taskSchema
         }),
       )
       .optional(),
+    updatedAt: responseTimestamp.optional(),
     assigneeName: z.string().nullable(),
     assigneeId: z.string().nullable(),
     assignees: taskAssigneesSchema,
@@ -134,6 +135,12 @@ export const boardTaskSchema = z
     recurrence: z.union([taskRecurrenceSchema, z.null()]),
     position: z.number().nullable(),
     createdAt: responseTimestamp,
+    updatedAt: responseTimestamp.optional().openapi({
+      type: "string",
+      format: "date-time",
+      description:
+        "Last change to the task's own fields. Reordering does not count. Omitted from public boards.",
+    }),
     userId: z.string().nullable(),
     assigneeName: z.string().nullable(),
     assigneeId: z.string().nullable(),

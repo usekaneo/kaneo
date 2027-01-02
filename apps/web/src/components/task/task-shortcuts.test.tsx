@@ -75,21 +75,15 @@ vi.mock("@/hooks/queries/project/use-get-projects", () => ({
 vi.mock("@/hooks/queries/workspace/use-workspace-by-id", () => ({
   default: () => undefined,
 }));
-vi.mock(
-  "@/hooks/queries/github-integration/use-get-github-integration",
-  () => ({
-    default: () => ({ data: undefined }),
-  }),
-);
-vi.mock("@/hooks/queries/gitea-integration/use-get-gitea-integration", () => ({
+vi.mock("@/hooks/queries/github-integration/use-github-integrations", () => ({
   default: () => ({ data: undefined }),
 }));
-vi.mock(
-  "@/hooks/queries/gitlab-integration/use-get-gitlab-integration",
-  () => ({
-    default: () => ({ data: undefined }),
-  }),
-);
+vi.mock("@/hooks/queries/gitea-integration/use-gitea-integrations", () => ({
+  default: () => ({ data: undefined }),
+}));
+vi.mock("@/hooks/queries/gitlab-integration/use-gitlab-integrations", () => ({
+  default: () => ({ data: undefined }),
+}));
 vi.mock("@/hooks/queries/task-relation/use-get-task-relations", () => ({
   default: () => ({ data: mocks.relations }),
 }));
