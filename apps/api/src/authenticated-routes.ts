@@ -27,6 +27,7 @@ import notification from "./notification";
 import notificationPreferences from "./notification-preferences";
 import oauth from "./oauth";
 import project from "./project";
+import projectGroup from "./project-group";
 import search from "./search";
 import task from "./task";
 import taskRelation from "./task-relation";
@@ -43,6 +44,7 @@ export function registerAuthenticatedRoutes(api: OpenAPIHono<ApiEnvironment>) {
 
   const billingApi = api.route("/billing", billing);
   const projectApi = api.route("/project", project);
+  const projectGroupApi = api.route("/project-group", projectGroup);
   const calendarFeedApi = api.route("/calendar-feed", calendarFeed);
   const taskApi = api.route("/task", task);
   const columnApi = api.route("/column", column);
@@ -115,6 +117,7 @@ export function registerAuthenticatedRoutes(api: OpenAPIHono<ApiEnvironment>) {
     oauthApi,
     billingApi,
     projectApi,
+    projectGroupApi,
     calendarFeedApi,
     taskApi,
     columnApi,

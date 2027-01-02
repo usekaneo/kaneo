@@ -93,7 +93,8 @@
 				"keyHint": "Χρησιμοποιείται για IDs αιτημάτων (π.χ. {{example}}-123)",
 				"createButton": "Δημιουργία έργου",
 				"successToast": "Το έργο δημιουργήθηκε με επιτυχία",
-				"errorToast": "Αποτυχία δημιουργίας έργου"
+				"errorToast": "Αποτυχία δημιουργίας έργου",
+				"groupLabel": "Group"
 			},
 			"createWorkspace": {
 				"breadcrumbKaneo": "KANEO",
@@ -944,7 +945,10 @@
 			"archiveProjectDescription": "“{{name}}” — Θα εξαφανιστεί από τη λίστα έργων. Μπορείτε να το επαναφέρετε αργότερα.",
 			"archiving": "Αρχειοθέτηση…",
 			"toastArchived": "Το έργο αρχειοθετήθηκε",
-			"toastArchiveError": "Η αρχειοθέτηση του έργου απέτυχε"
+			"toastArchiveError": "Η αρχειοθέτηση του έργου απέτυχε",
+			"groupHint": "The sidebar section this project appears under.",
+			"groupLabel": "Group",
+			"noGroup": "No group"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Ενσωματώσεις",
@@ -3185,6 +3189,29 @@
 			"then": "μετά",
 			"or": "ή",
 			"thenEllipsis": "μετά…"
+		},
+		"projectGroups": {
+			"createAction": "Create group",
+			"createDescription": "Group related projects under one collapsible section in the sidebar.",
+			"createdToast": "Group created",
+			"createError": "Could not create group",
+			"createTitle": "New group",
+			"deleteConfirmDescription": "Its projects are kept and move out of the group. You can't undo this action.",
+			"deleteConfirmTitle": "Delete {{name}}?",
+			"deletedToast": "Group deleted",
+			"deleteError": "Could not delete group",
+			"deleteGroup": "Delete group",
+			"empty": "No projects in this group",
+			"more": "Group actions",
+			"nameLabel": "Group name",
+			"namePlaceholder": "e.g. Guest",
+			"newGroup": "New group",
+			"renameAction": "Rename",
+			"renameDescription": "The section heading in the sidebar.",
+			"renamedToast": "Group renamed",
+			"renameError": "Could not rename group",
+			"renameGroup": "Rename group",
+			"renameTitle": "Rename group"
 		}
 	},
 	"notifications": {

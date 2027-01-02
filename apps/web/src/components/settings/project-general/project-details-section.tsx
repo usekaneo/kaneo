@@ -8,8 +8,17 @@ import { SettingsFormRow } from "@/components/settings/settings-form-row";
 import { SettingsRow } from "@/components/settings/settings-row";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { Form, FormField } from "@/components/ui/form";
-import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import useGetProjectGroups from "@/hooks/queries/project-group/use-get-project-groups";
+import { NO_GROUP_SELECT_VALUE } from "@/lib/group-projects";
 import type { ProjectWithTasks } from "@/types/project";
 
 type ProjectDetailsSectionProps = {
@@ -26,6 +35,9 @@ export function ProjectDetailsSection({
   const { t } = useTranslation();
   const slug = useWatch({ control: form.control, name: "slug" });
   const icon = useWatch({ control: form.control, name: "icon" });
+  const groupId = useWatch({ control: form.control, name: "groupId" });
+  const { data: groups } = useGetProjectGroups(project?.workspaceId ?? "");
+  const selectedGroup = groups?.find((group) => group.id === groupId);
 
   return (
     <SettingsSection title={t("settings:projectGeneral.projectInfoTitle")}>
@@ -100,6 +112,51 @@ export function ProjectDetailsSection({
                     disabled={!canEdit}
                     {...field}
                   />
+                </SettingsFormRow>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="groupId"
+              render={({ field }) => (
+                <SettingsFormRow
+                  label={t("settings:projectGeneral.groupLabel")}
+                  description={t("settings:projectGeneral.groupHint")}
+                >
+                  <Select
+                    value={field.value ?? NO_GROUP_SELECT_VALUE}
+                    onValueChange={(value) => {
+                      if (typeof value !== "string") return;
+                      field.onChange(
+                        value === NO_GROUP_SELECT_VALUE ? null : value,
+                      );
+                    }}
+                    disabled={!canEdit}
+                  >
+                    <SelectTrigger
+                      size="sm"
+                      className="sm:w-48"
+                      aria-label={t("settings:projectGeneral.groupLabel")}
+                    >
+                      <SelectValue
+                        placeholder={t("settings:projectGeneral.noGroup")}
+                      >
+                        {selectedGroup
+                          ? selectedGroup.name
+                          : t("settings:projectGeneral.noGroup")}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_GROUP_SELECT_VALUE}>
+                        {t("settings:projectGeneral.noGroup")}
+                      </SelectItem>
+                      {groups?.map((group) => (
+                        <SelectItem key={group.id} value={group.id}>
+                          {group.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </SettingsFormRow>
               )}
             />

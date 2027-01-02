@@ -93,7 +93,8 @@
 				"keyHint": "Bruges til opgave-id'er (f.eks. {{example}}-123)",
 				"createButton": "Opret projekt",
 				"successToast": "Projektet blev oprettet",
-				"errorToast": "Projektet kunne ikke oprettes"
+				"errorToast": "Projektet kunne ikke oprettes",
+				"groupLabel": "Group"
 			},
 			"createWorkspace": {
 				"breadcrumbKaneo": "KANEO",
@@ -1930,7 +1931,10 @@
 			"toastArchived": "Projekt arkiveret",
 			"toastArchiveError": "Projektet kunne ikke arkiveres",
 			"archiveProjectDescription": "“{{name}}” — Det forsvinder fra projektlisten. Du kan gendanne det senere.",
-			"archiveModalDescription": "“{{name}}” — Det forsvinder fra projektlisten. Du kan gendanne det senere."
+			"archiveModalDescription": "“{{name}}” — Det forsvinder fra projektlisten. Du kan gendanne det senere.",
+			"groupHint": "The sidebar section this project appears under.",
+			"groupLabel": "Group",
+			"noGroup": "No group"
 		},
 		"tangledIntegration": {
 			"instructions": "Vælg en spindle i Tangled, og opret derefter en signeret webhook med URL'en nedenfor. Kaneo-API'et skal være offentligt tilgængeligt uden omdirigeringer. Pull request-hændelser linkes ikke automatisk.",
@@ -3185,6 +3189,29 @@
 			"then": "derefter",
 			"or": "eller",
 			"thenEllipsis": "derefter…"
+		},
+		"projectGroups": {
+			"createAction": "Create group",
+			"createDescription": "Group related projects under one collapsible section in the sidebar.",
+			"createdToast": "Group created",
+			"createError": "Could not create group",
+			"createTitle": "New group",
+			"deleteConfirmDescription": "Its projects are kept and move out of the group. You can't undo this action.",
+			"deleteConfirmTitle": "Delete {{name}}?",
+			"deletedToast": "Group deleted",
+			"deleteError": "Could not delete group",
+			"deleteGroup": "Delete group",
+			"empty": "No projects in this group",
+			"more": "Group actions",
+			"nameLabel": "Group name",
+			"namePlaceholder": "e.g. Guest",
+			"newGroup": "New group",
+			"renameAction": "Rename",
+			"renameDescription": "The section heading in the sidebar.",
+			"renamedToast": "Group renamed",
+			"renameError": "Could not rename group",
+			"renameGroup": "Rename group",
+			"renameTitle": "Rename group"
 		}
 	},
 	"notifications": {

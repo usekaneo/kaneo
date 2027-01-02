@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type db from "../../database";
 import { columnTable, projectTable } from "../../database/schema";
 import { grantProjectToRestrictedMember } from "../../project-access/grant-project-to-restricted-member";
+import { assertProjectGroupInWorkspace } from "../../project-group/assert-project-group";
 import {
   assertProjectKeyAvailable,
   lockProjectOrdering,
@@ -16,6 +17,7 @@ export type NewProject = {
   icon: string;
   slug: string;
   userId: string;
+  groupId?: string | null;
 };
 
 export type ProjectPlacement = {
@@ -45,7 +47,7 @@ async function seedDefaultColumns(tx: Transaction, projectId: string) {
 
 export async function insertProject(
   tx: Transaction,
-  { workspaceId, name, icon, slug, userId }: NewProject,
+  { workspaceId, name, icon, slug, userId, groupId }: NewProject,
 ) {
   // Serialize ordering writes per workspace: without this, two concurrent
   // creates can read the same max(position) and land on the same slot, and a
@@ -53,13 +55,21 @@ export async function insertProject(
   // the same lock with the same key.
   await lockProjectOrdering(tx, workspaceId);
   await assertProjectKeyAvailable(tx, workspaceId, slug);
+  await assertProjectGroupInWorkspace(tx, workspaceId, groupId);
 
   // New projects go to the bottom of the workspace's ordering.
   const position = await nextProjectPosition(tx, workspaceId);
 
   const [createdProject] = await tx
     .insert(projectTable)
-    .values({ workspaceId, name, icon, slug, position })
+    .values({
+      workspaceId,
+      name,
+      icon,
+      slug,
+      position,
+      groupId: groupId ?? null,
+    })
     .returning();
 
   if (createdProject) {

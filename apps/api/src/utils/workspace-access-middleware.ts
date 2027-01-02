@@ -9,6 +9,7 @@ import { validateWorkspaceAccess } from "./validate-workspace-access";
 
 type LookupResource =
   | "project"
+  | "projectGroup"
   | "task"
   | "label"
   | "labelDeletion"
@@ -40,6 +41,7 @@ const TASKS_NOT_FOUND = "No tasks found";
 
 const RESOURCE_NOT_FOUND: Record<LookupResource, string> = {
   project: "Project not found",
+  projectGroup: "Project group not found",
   task: "Task not found",
   label: "Label not found",
   labelDeletion: "Label not found",
@@ -229,6 +231,17 @@ async function lookupScope(
         .where(eq(schema.projectTable.id, id))
         .limit(1);
       return project ?? null;
+    }
+
+    case "projectGroup": {
+      const [group] = await db
+        .select({ workspaceId: schema.projectGroupTable.workspaceId })
+        .from(schema.projectGroupTable)
+        .where(eq(schema.projectGroupTable.id, id))
+        .limit(1);
+      // A group spans several projects (or none yet), so no single project
+      // access check applies.
+      return group ? { workspaceId: group.workspaceId, projectId: null } : null;
     }
 
     case "task": {
@@ -452,6 +465,11 @@ export const workspaceAccess = {
   fromProject: (idKey = "id") =>
     workspaceAccessMiddleware({
       sources: [{ type: "lookup", resource: "project", idKey }],
+    }),
+
+  fromProjectGroup: (idKey = "id") =>
+    workspaceAccessMiddleware({
+      sources: [{ type: "lookup", resource: "projectGroup", idKey }],
     }),
 
   fromTask: withWorkspaceFallback("task"),

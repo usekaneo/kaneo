@@ -93,7 +93,8 @@
 				"keyHint": "用於任務編號（例如 {{example}}-123）",
 				"createButton": "建立專案",
 				"successToast": "專案已建立",
-				"errorToast": "無法建立專案"
+				"errorToast": "無法建立專案",
+				"groupLabel": "Group"
 			},
 			"createWorkspace": {
 				"breadcrumbKaneo": "KANEO",
@@ -1186,7 +1187,10 @@
 			"archiveProjectDescription": "“{{name}}” — 專案會從清單中隱藏，你可以稍後還原。",
 			"archiving": "正在封存…",
 			"toastArchived": "專案已封存",
-			"toastArchiveError": "無法封存專案"
+			"toastArchiveError": "無法封存專案",
+			"groupHint": "The sidebar section this project appears under.",
+			"groupLabel": "Group",
+			"noGroup": "No group"
 		},
 		"projectIntegrations": {
 			"pageTitle": "整合",
@@ -3135,6 +3139,29 @@
 			"then": "然後",
 			"or": "或",
 			"thenEllipsis": "然後…"
+		},
+		"projectGroups": {
+			"createAction": "Create group",
+			"createDescription": "Group related projects under one collapsible section in the sidebar.",
+			"createdToast": "Group created",
+			"createError": "Could not create group",
+			"createTitle": "New group",
+			"deleteConfirmDescription": "Its projects are kept and move out of the group. You can't undo this action.",
+			"deleteConfirmTitle": "Delete {{name}}?",
+			"deletedToast": "Group deleted",
+			"deleteError": "Could not delete group",
+			"deleteGroup": "Delete group",
+			"empty": "No projects in this group",
+			"more": "Group actions",
+			"nameLabel": "Group name",
+			"namePlaceholder": "e.g. Guest",
+			"newGroup": "New group",
+			"renameAction": "Rename",
+			"renameDescription": "The section heading in the sidebar.",
+			"renamedToast": "Group renamed",
+			"renameError": "Could not rename group",
+			"renameGroup": "Rename group",
+			"renameTitle": "Rename group"
 		}
 	},
 	"notifications": {

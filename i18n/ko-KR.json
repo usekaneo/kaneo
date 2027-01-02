@@ -93,7 +93,8 @@
 				"keyHint": "작업 ID 앞에 붙습니다 (예시 {{example}}-123).",
 				"createButton": "프로젝트 만들기",
 				"successToast": "프로젝트가 생성되었습니다",
-				"errorToast": "프로젝트 생성에 실패했습니다"
+				"errorToast": "프로젝트 생성에 실패했습니다",
+				"groupLabel": "Group"
 			},
 			"createWorkspace": {
 				"breadcrumbKaneo": "KANEO",
@@ -936,7 +937,10 @@
 			"archiveProjectDescription": "“{{name}}” — 프로젝트 목록에서 사라집니다. 나중에 복원할 수 있습니다.",
 			"archiving": "보관 중…",
 			"toastArchived": "프로젝트가 보관되었습니다",
-			"toastArchiveError": "프로젝트를 보관하지 못했습니다"
+			"toastArchiveError": "프로젝트를 보관하지 못했습니다",
+			"groupHint": "The sidebar section this project appears under.",
+			"groupLabel": "Group",
+			"noGroup": "No group"
 		},
 		"projectIntegrations": {
 			"pageTitle": "연동",
@@ -3135,6 +3139,29 @@
 			"then": "다음",
 			"or": "또는",
 			"thenEllipsis": "다음…"
+		},
+		"projectGroups": {
+			"createAction": "Create group",
+			"createDescription": "Group related projects under one collapsible section in the sidebar.",
+			"createdToast": "Group created",
+			"createError": "Could not create group",
+			"createTitle": "New group",
+			"deleteConfirmDescription": "Its projects are kept and move out of the group. You can't undo this action.",
+			"deleteConfirmTitle": "Delete {{name}}?",
+			"deletedToast": "Group deleted",
+			"deleteError": "Could not delete group",
+			"deleteGroup": "Delete group",
+			"empty": "No projects in this group",
+			"more": "Group actions",
+			"nameLabel": "Group name",
+			"namePlaceholder": "e.g. Guest",
+			"newGroup": "New group",
+			"renameAction": "Rename",
+			"renameDescription": "The section heading in the sidebar.",
+			"renamedToast": "Group renamed",
+			"renameError": "Could not rename group",
+			"renameGroup": "Rename group",
+			"renameTitle": "Rename group"
 		}
 	},
 	"notifications": {

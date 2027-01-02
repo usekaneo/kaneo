@@ -521,6 +521,40 @@ export const workspaceRoleTable = pgTable(
   ],
 );
 
+export const projectGroupTable = pgTable(
+  "project_group",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaceTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    name: text("name").notNull(),
+    position: integer("position").notNull().default(0),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" })
+      .default(utcNow)
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    unique("project_group_workspace_id_id_unique").on(
+      table.workspaceId,
+      table.id,
+    ),
+    index("project_group_workspaceId_position_idx").on(
+      table.workspaceId,
+      table.position,
+    ),
+  ],
+);
+
 export const projectTable = pgTable(
   "project",
   {
@@ -533,6 +567,12 @@ export const projectTable = pgTable(
         onDelete: "cascade",
         onUpdate: "cascade",
       }),
+    // A project belongs to at most one group (see project_group). Deleting the
+    // group leaves its projects ungrouped rather than deleting them.
+    groupId: text("group_id").references(() => projectGroupTable.id, {
+      onDelete: "set null",
+      onUpdate: "cascade",
+    }),
     slug: text("slug").notNull(),
     icon: text("icon").default("Layout"),
     name: text("name").notNull(),
@@ -558,6 +598,7 @@ export const projectTable = pgTable(
       table.workspaceId,
       table.position,
     ),
+    index("project_groupId_idx").on(table.groupId),
   ],
 );
 

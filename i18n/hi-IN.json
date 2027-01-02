@@ -93,7 +93,8 @@
 				"keyHint": "टिकट ID के लिए उपयोग (जैसे, {{example}}-123)",
 				"createButton": "प्रोजेक्ट बनाएँ",
 				"successToast": "प्रोजेक्ट सफलतापूर्वक बनाया गया",
-				"errorToast": "प्रोजेक्ट बनाने में विफल"
+				"errorToast": "प्रोजेक्ट बनाने में विफल",
+				"groupLabel": "Group"
 			},
 			"createWorkspace": {
 				"breadcrumbKaneo": "KANEO",
@@ -1196,7 +1197,10 @@
 			"archiveProjectDescription": "“{{name}}” — यह प्रोजेक्ट सूची से हट जाएगा। आप इसे बाद में पुनर्स्थापित कर सकते हैं।",
 			"archiving": "संग्रहित किया जा रहा है…",
 			"toastArchived": "प्रोजेक्ट संग्रहित हो गया",
-			"toastArchiveError": "प्रोजेक्ट संग्रहित नहीं हो सका"
+			"toastArchiveError": "प्रोजेक्ट संग्रहित नहीं हो सका",
+			"groupHint": "The sidebar section this project appears under.",
+			"groupLabel": "Group",
+			"noGroup": "No group"
 		},
 		"projectIntegrations": {
 			"pageTitle": "एकीकरण",
@@ -3185,6 +3189,29 @@
 			"then": "फिर",
 			"or": "या",
 			"thenEllipsis": "फिर…"
+		},
+		"projectGroups": {
+			"createAction": "Create group",
+			"createDescription": "Group related projects under one collapsible section in the sidebar.",
+			"createdToast": "Group created",
+			"createError": "Could not create group",
+			"createTitle": "New group",
+			"deleteConfirmDescription": "Its projects are kept and move out of the group. You can't undo this action.",
+			"deleteConfirmTitle": "Delete {{name}}?",
+			"deletedToast": "Group deleted",
+			"deleteError": "Could not delete group",
+			"deleteGroup": "Delete group",
+			"empty": "No projects in this group",
+			"more": "Group actions",
+			"nameLabel": "Group name",
+			"namePlaceholder": "e.g. Guest",
+			"newGroup": "New group",
+			"renameAction": "Rename",
+			"renameDescription": "The section heading in the sidebar.",
+			"renamedToast": "Group renamed",
+			"renameError": "Could not rename group",
+			"renameGroup": "Rename group",
+			"renameTitle": "Rename group"
 		}
 	},
 	"notifications": {

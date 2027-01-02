@@ -579,6 +579,13 @@
           "workspaceId": {
             "type": "string"
           },
+          "groupId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Project group the board's project belongs to, or null when ungrouped. Omitted on the synthetic workspace board."
+          },
           "backgroundVersion": {
             "type": [
               "string",
@@ -904,6 +911,13 @@
           "workspaceId": {
             "type": "string"
           },
+          "groupId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Project group the project belongs to, or null when ungrouped."
+          },
           "backgroundVersion": {
             "type": [
               "string",
@@ -960,6 +974,7 @@
         "required": [
           "id",
           "workspaceId",
+          "groupId",
           "backgroundVersion",
           "slug",
           "icon",
@@ -1080,6 +1095,80 @@
         },
         "required": [
           "url"
+        ]
+      },
+      "ProjectGroupListItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ProjectGroup"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "statistics": {
+                "$ref": "#/components/schemas/ProjectGroupStatistics"
+              }
+            },
+            "required": [
+              "statistics"
+            ]
+          }
+        ]
+      },
+      "ProjectGroupStatistics": {
+        "type": "object",
+        "properties": {
+          "completionPercentage": {
+            "type": "number",
+            "description": "Combined progress of the group's active projects, weighted by task count."
+          },
+          "totalTasks": {
+            "type": "number",
+            "description": "Tasks across the group's active projects."
+          },
+          "projectCount": {
+            "type": "number",
+            "description": "Active projects in the group."
+          }
+        },
+        "required": [
+          "completionPercentage",
+          "totalTasks",
+          "projectCount"
+        ]
+      },
+      "ProjectGroup": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "type": "number",
+            "description": "Sidebar order, ascending."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "workspaceId",
+          "name",
+          "position",
+          "createdAt",
+          "updatedAt"
         ]
       },
       "CalendarFeed": {
@@ -11562,6 +11651,13 @@
                   },
                   "slug": {
                     "type": "string"
+                  },
+                  "groupId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Optional project group to place the project in. The group must belong to the same workspace."
                   }
                 },
                 "required": [
@@ -11746,6 +11842,13 @@
                   },
                   "includeSubtasks": {
                     "type": "boolean"
+                  },
+                  "groupId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Project group to move the project into; null removes it from its group. Omit to leave the assignment unchanged."
                   }
                 },
                 "required": [
@@ -12485,6 +12588,325 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/project-group": {
+      "get": {
+        "operationId": "listProjectGroups",
+        "tags": [
+          "Project groups"
+        ],
+        "summary": "List project groups",
+        "description": "List a workspace's project groups in sidebar order, each with combined progress from its active projects.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of project groups",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectGroupListItem"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Workspace ID could not be determined",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing read permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workspace not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createProjectGroup",
+        "tags": [
+          "Project groups"
+        ],
+        "summary": "Create project group",
+        "description": "Create a named group that projects can be assigned to. Groups render as collapsible sections in the sidebar with combined progress.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The created project group",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectGroup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body, or workspace ID could not be determined",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing project:create permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workspace not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/project-group/{id}": {
+      "put": {
+        "operationId": "updateProjectGroup",
+        "tags": [
+          "Project groups"
+        ],
+        "summary": "Update project group",
+        "description": "Rename a project group.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated project group",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectGroup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the group, or missing project:update permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project group not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteProjectGroup",
+        "tags": [
+          "Project groups"
+        ],
+        "summary": "Delete project group",
+        "description": "Delete a project group. Its projects are kept and become ungrouped.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The deleted project group",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectGroup"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the group, or missing project:delete permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project group not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
           }
         }
       }

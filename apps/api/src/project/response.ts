@@ -11,6 +11,10 @@ export const projectSchema = z
     includeSubtasks: z.boolean().optional(),
     id: z.string(),
     workspaceId: z.string(),
+    groupId: z.string().nullable().openapi({
+      description:
+        "Project group the project belongs to, or null when ungrouped.",
+    }),
     backgroundVersion: z.string().nullable(),
     slug: z.string().openapi({
       description: "Short prefix used in task identifiers, e.g. KAN-12.",

@@ -45,6 +45,7 @@ export function useProjectAutosave({
       description: project?.description || "",
       icon: project?.icon || "Layout",
       includeSubtasks: project?.includeSubtasks ?? true,
+      groupId: project?.groupId ?? null,
     },
   });
 
@@ -62,6 +63,7 @@ export function useProjectAutosave({
       description: project.description || "",
       icon: project.icon || "Layout",
       includeSubtasks: project.includeSubtasks ?? true,
+      groupId: project.groupId ?? null,
     };
     lastSavedRef.current = normalizeProjectValues(nextValues);
 
@@ -122,6 +124,7 @@ export function useProjectAutosave({
             ...(changes.includeSubtasks
               ? { includeSubtasks: normalizedData.includeSubtasks }
               : {}),
+            ...(changes.groupId ? { groupId: normalizedData.groupId } : {}),
           });
 
           const currentValues = normalizeProjectValues(form.getValues());
@@ -143,6 +146,7 @@ export function useProjectAutosave({
             description: updatedProject.description ?? "",
             icon: updatedProject.icon ?? "Layout",
             includeSubtasks: updatedProject.includeSubtasks ?? true,
+            groupId: updatedProject.groupId ?? null,
           });
           form.reset(savedValues);
           lastSavedRef.current = savedValues;

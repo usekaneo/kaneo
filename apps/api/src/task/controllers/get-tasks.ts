@@ -510,6 +510,7 @@ async function getTasksPage(
       isPublic: project.isPublic,
       includeSubtasks: project.includeSubtasks,
       workspaceId: project.workspaceId,
+      groupId: project.groupId,
       backgroundVersion: project.backgroundVersion,
       columns,
       archivedTasks,

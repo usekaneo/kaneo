@@ -4,6 +4,8 @@ export type ProjectFormValues = {
   description?: string;
   icon: string;
   includeSubtasks?: boolean;
+  // `null` means the project belongs to no group.
+  groupId?: string | null;
 };
 
 export type NormalizedProjectValues = {
@@ -12,6 +14,7 @@ export type NormalizedProjectValues = {
   description: string;
   icon: string;
   includeSubtasks?: boolean;
+  groupId: string | null;
 };
 
 type ProjectFieldChanges = Record<keyof NormalizedProjectValues, boolean>;
@@ -25,6 +28,7 @@ export function normalizeProjectValues(
     description: (data.description ?? "").trim(),
     icon: data.icon || "Layout",
     includeSubtasks: data.includeSubtasks ?? true,
+    groupId: data.groupId ?? null,
   };
 }
 
@@ -39,6 +43,7 @@ export function getProjectFieldChanges(
     icon: last?.icon !== next.icon,
     includeSubtasks:
       (last?.includeSubtasks ?? true) !== (next.includeSubtasks ?? true),
+    groupId: (last?.groupId ?? null) !== (next.groupId ?? null),
   };
 }
 

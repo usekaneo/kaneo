@@ -93,7 +93,8 @@
 				"keyHint": "Używany w identyfikatorach zadań (np. {{example}}-123)",
 				"createButton": "Utwórz projekt",
 				"successToast": "Projekt został utworzony",
-				"errorToast": "Nie udało się utworzyć projektu"
+				"errorToast": "Nie udało się utworzyć projektu",
+				"groupLabel": "Group"
 			},
 			"createWorkspace": {
 				"breadcrumbKaneo": "KANEO",
@@ -790,6 +791,29 @@
 			"then": "potem",
 			"or": "lub",
 			"thenEllipsis": "potem…"
+		},
+		"projectGroups": {
+			"createAction": "Create group",
+			"createDescription": "Group related projects under one collapsible section in the sidebar.",
+			"createdToast": "Group created",
+			"createError": "Could not create group",
+			"createTitle": "New group",
+			"deleteConfirmDescription": "Its projects are kept and move out of the group. You can't undo this action.",
+			"deleteConfirmTitle": "Delete {{name}}?",
+			"deletedToast": "Group deleted",
+			"deleteError": "Could not delete group",
+			"deleteGroup": "Delete group",
+			"empty": "No projects in this group",
+			"more": "Group actions",
+			"nameLabel": "Group name",
+			"namePlaceholder": "e.g. Guest",
+			"newGroup": "New group",
+			"renameAction": "Rename",
+			"renameDescription": "The section heading in the sidebar.",
+			"renamedToast": "Group renamed",
+			"renameError": "Could not rename group",
+			"renameGroup": "Rename group",
+			"renameTitle": "Rename group"
 		}
 	},
 	"notifications": {
@@ -1814,7 +1838,10 @@
 			"archiveProjectDescription": "“{{name}}” — Zniknie z listy projektów. Możesz go później przywrócić.",
 			"archiving": "Archiwizowanie…",
 			"toastArchived": "Zarchiwizowano projekt",
-			"toastArchiveError": "Nie udało się zarchiwizować projektu"
+			"toastArchiveError": "Nie udało się zarchiwizować projektu",
+			"groupHint": "The sidebar section this project appears under.",
+			"groupLabel": "Group",
+			"noGroup": "No group"
 		},
 		"projectIntegrations": {
 			"discordSectionSubtitle": "Wysyłaj aktualizacje zadań projektu na kanał Discord za pomocą webhooka.",

@@ -93,7 +93,8 @@
 				"keyHint": "Usata per gli ID dei ticket (es. {{example}}-123)",
 				"createButton": "Crea Progetto",
 				"successToast": "Progetto creato con successo",
-				"errorToast": "Creazione progetto fallita"
+				"errorToast": "Creazione progetto fallita",
+				"groupLabel": "Group"
 			},
 			"createWorkspace": {
 				"breadcrumbKaneo": "KANEO",
@@ -1205,7 +1206,10 @@
 			"archiveProjectDescription": "“{{name}}” — Scompare dall'elenco dei progetti. Potrai ripristinarlo in seguito.",
 			"archiving": "Archiviazione…",
 			"toastArchived": "Progetto archiviato",
-			"toastArchiveError": "Impossibile archiviare il progetto"
+			"toastArchiveError": "Impossibile archiviare il progetto",
+			"groupHint": "The sidebar section this project appears under.",
+			"groupLabel": "Group",
+			"noGroup": "No group"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Integrazioni",
@@ -3235,6 +3239,29 @@
 			"then": "poi",
 			"or": "o",
 			"thenEllipsis": "poi…"
+		},
+		"projectGroups": {
+			"createAction": "Create group",
+			"createDescription": "Group related projects under one collapsible section in the sidebar.",
+			"createdToast": "Group created",
+			"createError": "Could not create group",
+			"createTitle": "New group",
+			"deleteConfirmDescription": "Its projects are kept and move out of the group. You can't undo this action.",
+			"deleteConfirmTitle": "Delete {{name}}?",
+			"deletedToast": "Group deleted",
+			"deleteError": "Could not delete group",
+			"deleteGroup": "Delete group",
+			"empty": "No projects in this group",
+			"more": "Group actions",
+			"nameLabel": "Group name",
+			"namePlaceholder": "e.g. Guest",
+			"newGroup": "New group",
+			"renameAction": "Rename",
+			"renameDescription": "The section heading in the sidebar.",
+			"renamedToast": "Group renamed",
+			"renameError": "Could not rename group",
+			"renameGroup": "Rename group",
+			"renameTitle": "Rename group"
 		}
 	},
 	"notifications": {

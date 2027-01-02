@@ -353,6 +353,9 @@
 								},
 								"errorToast": {
 									"type": "string"
+								},
+								"groupLabel": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -367,7 +370,8 @@
 								"keyHint",
 								"createButton",
 								"successToast",
-								"errorToast"
+								"errorToast",
+								"groupLabel"
 							]
 						},
 						"createWorkspace": {
@@ -7707,6 +7711,30 @@
 						"dangerZone": {
 							"type": "string"
 						},
+						"archiveProject": {
+							"type": "string"
+						},
+						"archiveProjectDescription": {
+							"type": "string"
+						},
+						"archiveModalTitle": {
+							"type": "string"
+						},
+						"archiveModalDescription": {
+							"type": "string"
+						},
+						"archiveModalConfirm": {
+							"type": "string"
+						},
+						"archiving": {
+							"type": "string"
+						},
+						"toastArchived": {
+							"type": "string"
+						},
+						"toastArchiveError": {
+							"type": "string"
+						},
 						"deleteProject": {
 							"type": "string"
 						},
@@ -7796,6 +7824,15 @@
 						},
 						"moving": {
 							"type": "string"
+						},
+						"groupLabel": {
+							"type": "string"
+						},
+						"groupHint": {
+							"type": "string"
+						},
+						"noGroup": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -7825,6 +7862,14 @@
 						"backgroundRemoveSuccess",
 						"backgroundRemoveError",
 						"dangerZone",
+						"archiveProject",
+						"archiveProjectDescription",
+						"archiveModalTitle",
+						"archiveModalDescription",
+						"archiveModalConfirm",
+						"archiving",
+						"toastArchived",
+						"toastArchiveError",
 						"deleteProject",
 						"deleteProjectDescription",
 						"deleteModalTitle",
@@ -7847,7 +7892,10 @@
 						"moveTargetLabel",
 						"moveDialogTitle",
 						"moveDialogDescription",
-						"moving"
+						"moving",
+						"groupLabel",
+						"groupHint",
+						"noGroup"
 					]
 				},
 				"tangledIntegration": {
@@ -13020,6 +13068,98 @@
 						"or",
 						"thenEllipsis"
 					]
+				},
+				"projectGroups": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"newGroup": {
+							"type": "string"
+						},
+						"empty": {
+							"type": "string"
+						},
+						"more": {
+							"type": "string"
+						},
+						"renameGroup": {
+							"type": "string"
+						},
+						"deleteGroup": {
+							"type": "string"
+						},
+						"createTitle": {
+							"type": "string"
+						},
+						"createDescription": {
+							"type": "string"
+						},
+						"createAction": {
+							"type": "string"
+						},
+						"createError": {
+							"type": "string"
+						},
+						"createdToast": {
+							"type": "string"
+						},
+						"renameTitle": {
+							"type": "string"
+						},
+						"renameDescription": {
+							"type": "string"
+						},
+						"renameAction": {
+							"type": "string"
+						},
+						"renameError": {
+							"type": "string"
+						},
+						"renamedToast": {
+							"type": "string"
+						},
+						"deleteConfirmTitle": {
+							"type": "string"
+						},
+						"deleteConfirmDescription": {
+							"type": "string"
+						},
+						"deleteError": {
+							"type": "string"
+						},
+						"deletedToast": {
+							"type": "string"
+						},
+						"nameLabel": {
+							"type": "string"
+						},
+						"namePlaceholder": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"newGroup",
+						"empty",
+						"more",
+						"renameGroup",
+						"deleteGroup",
+						"createTitle",
+						"createDescription",
+						"createAction",
+						"createError",
+						"createdToast",
+						"renameTitle",
+						"renameDescription",
+						"renameAction",
+						"renameError",
+						"renamedToast",
+						"deleteConfirmTitle",
+						"deleteConfirmDescription",
+						"deleteError",
+						"deletedToast",
+						"nameLabel",
+						"namePlaceholder"
+					]
 				}
 			},
 			"required": [
@@ -13032,7 +13172,8 @@
 				"workspaceSwitcher",
 				"page",
 				"projectSettings",
-				"shortcuts"
+				"shortcuts",
+				"projectGroups"
 			]
 		},
 		"notifications": {
@@ -17082,6 +17223,24 @@
 								"notFoundDescription",
 								"backToWorkspace"
 							]
+						},
+						"active": {
+							"type": "string"
+						},
+						"archived": {
+							"type": "string"
+						},
+						"noArchived": {
+							"type": "string"
+						},
+						"retry": {
+							"type": "string"
+						},
+						"restore": {
+							"type": "string"
+						},
+						"restored": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -17099,7 +17258,13 @@
 						"noDueDate",
 						"reorderHandle",
 						"reorderError",
-						"unavailable"
+						"unavailable",
+						"active",
+						"archived",
+						"noArchived",
+						"retry",
+						"restore",
+						"restored"
 					]
 				},
 				"search": {

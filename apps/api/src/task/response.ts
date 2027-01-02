@@ -199,6 +199,10 @@ export const boardSchema = z
         isPublic: z.boolean().nullable(),
         includeSubtasks: z.boolean().optional(),
         workspaceId: z.string(),
+        groupId: z.string().nullable().optional().openapi({
+          description:
+            "Project group the board's project belongs to, or null when ungrouped. Omitted on the synthetic workspace board.",
+        }),
         backgroundVersion: z.string().nullable(),
         columns: z.array(boardColumnSchema),
         archivedTasks: z.array(boardTaskSchema),

@@ -93,7 +93,8 @@
 				"keyHint": "Се користи за ID на тикети (пр. {{example}}-123)",
 				"createButton": "Креирај проект",
 				"successToast": "Проектот е успешно креиран",
-				"errorToast": "Неуспешно креирање на проект"
+				"errorToast": "Неуспешно креирање на проект",
+				"groupLabel": "Group"
 			},
 			"createWorkspace": {
 				"breadcrumbKaneo": "KANEO",
@@ -944,7 +945,10 @@
 			"archiveProjectDescription": "“{{name}}” — Ќе исчезне од листата на проекти. Можеш да го вратиш подоцна.",
 			"archiving": "Архивирање…",
 			"toastArchived": "Проектот е архивиран",
-			"toastArchiveError": "Проектот не можеше да се архивира"
+			"toastArchiveError": "Проектот не можеше да се архивира",
+			"groupHint": "The sidebar section this project appears under.",
+			"groupLabel": "Group",
+			"noGroup": "No group"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Интеграции",
@@ -3185,6 +3189,29 @@
 			"then": "потоа",
 			"or": "или",
 			"thenEllipsis": "потоа…"
+		},
+		"projectGroups": {
+			"createAction": "Create group",
+			"createDescription": "Group related projects under one collapsible section in the sidebar.",
+			"createdToast": "Group created",
+			"createError": "Could not create group",
+			"createTitle": "New group",
+			"deleteConfirmDescription": "Its projects are kept and move out of the group. You can't undo this action.",
+			"deleteConfirmTitle": "Delete {{name}}?",
+			"deletedToast": "Group deleted",
+			"deleteError": "Could not delete group",
+			"deleteGroup": "Delete group",
+			"empty": "No projects in this group",
+			"more": "Group actions",
+			"nameLabel": "Group name",
+			"namePlaceholder": "e.g. Guest",
+			"newGroup": "New group",
+			"renameAction": "Rename",
+			"renameDescription": "The section heading in the sidebar.",
+			"renamedToast": "Group renamed",
+			"renameError": "Could not rename group",
+			"renameGroup": "Rename group",
+			"renameTitle": "Rename group"
 		}
 	},
 	"notifications": {

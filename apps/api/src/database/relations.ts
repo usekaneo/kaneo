@@ -14,6 +14,7 @@ import {
   invitationTable,
   labelTable,
   notificationTable,
+  projectGroupTable,
   projectTable,
   sessionTable,
   taskRelationTable,
@@ -102,6 +103,10 @@ export const projectTableRelations = relations(
       fields: [projectTable.workspaceId],
       references: [workspaceTable.id],
     }),
+    group: one(projectGroupTable, {
+      fields: [projectTable.groupId],
+      references: [projectGroupTable.id],
+    }),
     tasks: many(taskTable),
     assets: many(assetTable),
     columns: many(columnTable),
@@ -109,6 +114,17 @@ export const projectTableRelations = relations(
     githubIntegration: many(githubIntegrationTable),
     integrations: many(integrationTable),
     notificationWorkspaceProjects: many(userNotificationWorkspaceProjectTable),
+  }),
+);
+
+export const projectGroupTableRelations = relations(
+  projectGroupTable,
+  ({ one, many }) => ({
+    workspace: one(workspaceTable, {
+      fields: [projectGroupTable.workspaceId],
+      references: [workspaceTable.id],
+    }),
+    projects: many(projectTable),
   }),
 );
 

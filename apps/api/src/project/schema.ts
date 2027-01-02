@@ -16,6 +16,10 @@ export const createProjectBody = z.object({
   workspaceId: z.string(),
   icon: z.string(),
   slug: z.string(),
+  groupId: z.string().nullable().optional().openapi({
+    description:
+      "Optional project group to place the project in. The group must belong to the same workspace.",
+  }),
 });
 
 export const updateProjectBody = z.object({
@@ -25,6 +29,10 @@ export const updateProjectBody = z.object({
   description: z.string(),
   isPublic: z.boolean(),
   includeSubtasks: z.boolean().optional(),
+  groupId: z.string().nullable().optional().openapi({
+    description:
+      "Project group to move the project into; null removes it from its group. Omit to leave the assignment unchanged.",
+  }),
 });
 
 export const reorderProjectsBody = z.object({

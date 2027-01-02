@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { projectTable } from "../../database/schema";
+import { assertProjectGroupInWorkspace } from "../../project-group/assert-project-group";
 import {
   findProjectKeyConflict,
   isSameProjectKey,
@@ -18,6 +19,7 @@ async function updateProject(
   workspaceId: string,
   canShare: boolean,
   includeSubtasks?: boolean,
+  groupId?: string | null,
 ) {
   return db.transaction(async (tx) => {
     await tx.execute(
@@ -57,6 +59,10 @@ async function updateProject(
       }
     }
 
+    if (groupId !== undefined) {
+      await assertProjectGroupInWorkspace(tx, workspaceId, groupId);
+    }
+
     const [updatedProject] = await tx
       .update(projectTable)
       .set({
@@ -66,6 +72,7 @@ async function updateProject(
         description,
         isPublic,
         ...(includeSubtasks === undefined ? {} : { includeSubtasks }),
+        ...(groupId === undefined ? {} : { groupId }),
       })
       .where(eq(projectTable.id, id))
       .returning();

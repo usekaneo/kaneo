@@ -93,7 +93,8 @@
 				"keyHint": "チケットIDに使用されます (例: {{example}}-123)",
 				"createButton": "プロジェクトを作成",
 				"successToast": "プロジェクトを作成しました",
-				"errorToast": "プロジェクトの作成に失敗しました"
+				"errorToast": "プロジェクトの作成に失敗しました",
+				"groupLabel": "Group"
 			},
 			"createWorkspace": {
 				"breadcrumbKaneo": "KANEO",
@@ -1187,7 +1188,10 @@
 			"archiveProjectDescription": "“{{name}}” — プロジェクト一覧から非表示になります。後で復元できます。",
 			"archiving": "アーカイブ中…",
 			"toastArchived": "プロジェクトをアーカイブしました",
-			"toastArchiveError": "プロジェクトをアーカイブできませんでした"
+			"toastArchiveError": "プロジェクトをアーカイブできませんでした",
+			"groupHint": "The sidebar section this project appears under.",
+			"groupLabel": "Group",
+			"noGroup": "No group"
 		},
 		"projectIntegrations": {
 			"pageTitle": "連携",
@@ -3135,6 +3139,29 @@
 			"then": "次に",
 			"or": "または",
 			"thenEllipsis": "次に…"
+		},
+		"projectGroups": {
+			"createAction": "Create group",
+			"createDescription": "Group related projects under one collapsible section in the sidebar.",
+			"createdToast": "Group created",
+			"createError": "Could not create group",
+			"createTitle": "New group",
+			"deleteConfirmDescription": "Its projects are kept and move out of the group. You can't undo this action.",
+			"deleteConfirmTitle": "Delete {{name}}?",
+			"deletedToast": "Group deleted",
+			"deleteError": "Could not delete group",
+			"deleteGroup": "Delete group",
+			"empty": "No projects in this group",
+			"more": "Group actions",
+			"nameLabel": "Group name",
+			"namePlaceholder": "e.g. Guest",
+			"newGroup": "New group",
+			"renameAction": "Rename",
+			"renameDescription": "The section heading in the sidebar.",
+			"renamedToast": "Group renamed",
+			"renameError": "Could not rename group",
+			"renameGroup": "Rename group",
+			"renameTitle": "Rename group"
 		}
 	},
 	"notifications": {

@@ -24,13 +24,22 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import icons from "@/constants/project-icons";
 import useCreateProject from "@/hooks/mutations/project/use-create-project";
 import { prefetchBoard } from "@/hooks/queries/task/prefetch-board";
+import useGetProjectGroups from "@/hooks/queries/project-group/use-get-project-groups";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import { useCanImport } from "@/hooks/use-can-import";
 import { cn } from "@/lib/cn";
 import generateProjectSlug from "@/lib/generate-project-id";
+import { NO_GROUP_SELECT_VALUE } from "@/lib/group-projects";
 import { toast } from "@/lib/toast";
 
 type CreateProjectModalProps = {
@@ -43,18 +52,22 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [selectedIcon, setSelectedIcon] = useState("Layout");
+  const [groupId, setGroupId] = useState<string | null>(null);
   const [iconPopoverOpen, setIconPopoverOpen] = useState(false);
   const [iconSearch, setIconSearch] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const queryClient = useQueryClient();
   const { data: workspace } = useActiveWorkspace();
+  const { data: groups } = useGetProjectGroups(workspace?.id ?? "");
   const { canImport } = useCanImport();
   const { mutateAsync } = useCreateProject({
     name,
     slug,
     workspaceId: workspace?.id ?? "",
     icon: selectedIcon,
+    groupId,
   });
+  const selectedGroup = groups?.find((group) => group.id === groupId);
   const SelectedIcon =
     icons[selectedIcon as keyof typeof icons] || icons.Layout;
   const filteredIcons = Object.entries(icons).filter(([iconName]) =>
@@ -66,6 +79,7 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
     setName("");
     setSlug("");
     setSelectedIcon("Layout");
+    setGroupId(null);
     setIconPopoverOpen(false);
     setIconSearch("");
     onClose();
@@ -228,6 +242,44 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
                 })}
               </div>
             </div>
+            {groups && groups.length > 0 && (
+              <div className="flex items-center justify-between gap-3 px-3">
+                <span className="text-muted-foreground text-xs font-medium">
+                  {t("common:modals.createProject.groupLabel")}
+                </span>
+                <Select
+                  value={groupId ?? NO_GROUP_SELECT_VALUE}
+                  onValueChange={(value) => {
+                    if (typeof value !== "string") return;
+                    setGroupId(value === NO_GROUP_SELECT_VALUE ? null : value);
+                  }}
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="sm:w-44"
+                    aria-label={t("common:modals.createProject.groupLabel")}
+                  >
+                    <SelectValue
+                      placeholder={t("settings:projectGeneral.noGroup")}
+                    >
+                      {selectedGroup
+                        ? selectedGroup.name
+                        : t("settings:projectGeneral.noGroup")}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_GROUP_SELECT_VALUE}>
+                      {t("settings:projectGeneral.noGroup")}
+                    </SelectItem>
+                    {groups.map((group) => (
+                      <SelectItem key={group.id} value={group.id}>
+                        {group.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             {canImport && (
               <p className="text-muted-foreground text-xs">
                 {t("settings:workspaceImport.entry.createProjectPrompt")}{" "}
