@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { LogOut, Settings, LogOutIcon } from "lucide-react";
+import { LogOut, Mail, Settings, LogOutIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useShortcut } from "@/lib/shortcuts/use-shortcut";
 import useAuth from "@/components/providers/auth-provider/hooks/use-auth";
@@ -15,6 +15,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import useSignOut from "@/hooks/mutations/use-sign-out";
 import useGetConfig from "@/hooks/queries/config/use-get-config";
+import { usePendingInvitations } from "@/hooks/queries/invitation/use-pending-invitations";
 import { getInitials } from "@/lib/get-initials";
 import { toast } from "@/lib/toast";
 
@@ -26,6 +27,7 @@ export function UserAvatar() {
     config?.customOAuthLogoutUrl,
   );
   const navigate = useNavigate();
+  const { data: invitations = [] } = usePendingInvitations();
 
   const handleSignOut = async () => {
     try {
@@ -53,6 +55,7 @@ export function UserAvatar() {
   };
 
   const initials = getInitials(user.name || user.email, "UN");
+  const invitationCount = invitations.length > 99 ? "99+" : invitations.length;
 
   return (
     <DropdownMenu>
@@ -60,7 +63,7 @@ export function UserAvatar() {
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 rounded-full p-0 hover:bg-sidebar-accent/70"
+          className="relative h-8 w-8 rounded-full p-0 hover:bg-sidebar-accent/70"
         >
           <Avatar className="h-8 w-8">
             <AvatarImage src={user.image ?? ""} alt={user.name || ""} />
@@ -68,6 +71,19 @@ export function UserAvatar() {
               {initials}
             </AvatarFallback>
           </Avatar>
+          {invitations.length > 0 && (
+            <>
+              <span
+                aria-hidden="true"
+                className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground px-1 font-semibold text-[10px] text-background tabular-nums ring-2 ring-sidebar"
+              >
+                {invitationCount}
+              </span>
+              <span className="sr-only">
+                {t("navigation:sidebar.invitations")}: {invitationCount}
+              </span>
+            </>
+          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-52 p-0" side="bottom" align="start">
@@ -95,6 +111,18 @@ export function UserAvatar() {
         <Separator />
 
         <div className="p-0.5">
+          {invitations.length > 0 && (
+            <DropdownMenuItem
+              onClick={() => navigate({ to: "/dashboard/invitations" })}
+              className="h-7 gap-2 px-2 text-sm font-normal"
+            >
+              <Mail className="size-3.5" />
+              {t("navigation:sidebar.invitations")}
+              <span className="ml-auto flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full bg-foreground px-1 font-semibold text-[11px] text-background tabular-nums">
+                {invitationCount}
+              </span>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             onClick={handleSettings}
             className="h-7 gap-2 px-2 text-sm font-normal"
