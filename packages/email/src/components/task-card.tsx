@@ -21,7 +21,7 @@ export type TaskCardProps = {
   priorityLabel?: string;
   dueDate?: string;
   dueStatus?: TaskCardDueStatus;
-  assigneeInitials?: string;
+  assigneeInitials?: string[];
 };
 
 const dueIcons: Record<TaskCardDueStatus, string> = {
@@ -60,12 +60,24 @@ export function TaskCard({
         <Column className="k-muted" style={ticketCell}>
           {ticket ?? ""}
         </Column>
-        <Column align="right" style={avatarCell}>
-          {assigneeInitials ? (
-            <div className="k-chip k-text k-divider" style={avatar}>
-              {assigneeInitials}
+        <Column
+          align="right"
+          style={{
+            ...avatarCell,
+            width: `${Math.max(assigneeInitials?.length ?? 0, 1) * 22}px`,
+          }}
+        >
+          {assigneeInitials?.map((initials, index) => (
+            <div
+              // Two people can share initials.
+              // oxlint-disable-next-line react/no-array-index-key
+              key={`${initials}-${index}`}
+              className="k-chip k-text k-divider"
+              style={avatar}
+            >
+              {initials}
             </div>
-          ) : null}
+          ))}
         </Column>
       </Row>
       <Text
@@ -146,12 +158,13 @@ const ticketCell = {
 };
 
 const avatarCell = {
-  width: "20px",
   paddingBottom: "4px",
   verticalAlign: "middle" as const,
 };
 
 const avatar = {
+  display: "inline-block",
+  marginLeft: "2px",
   width: "18px",
   borderWidth: "1px",
   borderStyle: "solid",

@@ -16,6 +16,9 @@ import { publishEvent } from "../../events";
 import { prepareGithubMove } from "../../plugins/github/services/detached-issue";
 import { assertProjectAccess } from "../../project-access/assert-project-access";
 import { filterUsersWithProjectAccess } from "../../project-access/filter-users-with-project-access";
+import { assigneeActivities } from "../assignees/assignee-activities";
+import { loadTaskAssignees } from "../assignees/load-task-assignees";
+import { writeTaskAssignees } from "../assignees/write-task-assignees";
 import { claimTaskNumber } from "./claim-task-numbers";
 import { nextTaskPosition } from "./next-task-position";
 
@@ -171,34 +174,25 @@ async function moveTask({
       });
     }
 
-    let movedTask = updatedTask;
-    const assigneeId = updatedTask.userId;
-    if (
-      assigneeId &&
-      !(
-        await filterUsersWithProjectAccess(
-          [assigneeId],
-          destinationProjectId,
-          tx,
-        )
-      ).has(assigneeId)
-    ) {
-      const [unassignedTask] = await tx
-        .update(taskTable)
-        .set({ userId: null })
-        .where(eq(taskTable.id, taskId))
-        .returning();
-      movedTask = unassignedTask ?? { ...updatedTask, userId: null };
+    const assignees = (await loadTaskAssignees(tx, [taskId])).get(taskId) ?? [];
+    const permitted = await filterUsersWithProjectAccess(
+      assignees.map(({ id }) => id),
+      destinationProjectId,
+      tx,
+    );
+    const staying = assignees.filter(({ id }) => permitted.has(id));
+    const movedTask = {
+      ...updatedTask,
+      userId: staying[0]?.id ?? null,
+      assignees: staying,
+    };
+    if (staying.length < assignees.length) {
+      await writeTaskAssignees(
+        tx,
+        new Map([[taskId, staying.map(({ id }) => id)]]),
+      );
       await createActivities(
-        [
-          {
-            taskId,
-            type: "unassigned",
-            userId: currentUserId,
-            content: null,
-            eventData: {},
-          },
-        ],
+        assigneeActivities(taskId, currentUserId, assignees, staying),
         tx,
       );
     }

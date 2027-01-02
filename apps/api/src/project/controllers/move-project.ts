@@ -18,6 +18,12 @@ import {
 import { publishEvent } from "../../events";
 import { grantProjectToRestrictedMember } from "../../project-access/grant-project-to-restricted-member";
 import { filterUsersWithProjectAccess } from "../../project-access/filter-users-with-project-access";
+import { unassignedActivity } from "../../task/assignees/assignee-activities";
+import {
+  type RemovedAssignee,
+  removeAssigneesWhere,
+} from "../../task/assignees/remove-assignees-where";
+import { taskAssigneeRows } from "../../task/assignees/task-assignee-rows";
 import { closeProjectConnections } from "../../ws";
 import { findProjectKeyConflict } from "../project-key";
 import { lockProjectOrdering } from "./project-placement";
@@ -167,23 +173,14 @@ async function moveProject(
       projectId: id,
     });
 
-    const tasks = await tx
-      .select({
-        id: taskTable.id,
-        userId: taskTable.userId,
-      })
-      .from(taskTable)
+    const assigned = await tx
+      .selectDistinct({ userId: taskAssigneeRows.userId })
+      .from(taskAssigneeRows)
+      .innerJoin(taskTable, eq(taskTable.id, taskAssigneeRows.taskId))
       .where(eq(taskTable.projectId, id));
+    const assigneeIds = assigned.map(({ userId }) => userId);
 
-    let unassigned: typeof tasks = [];
-    const assigneeIds = [
-      ...new Set(
-        tasks
-          .map((task) => task.userId)
-          .filter((userId): userId is string => Boolean(userId)),
-      ),
-    ];
-
+    let unassigned: RemovedAssignee[] = [];
     if (assigneeIds.length > 0) {
       const targetMembers = await tx
         .select({ userId: workspaceUserTable.userId })
@@ -200,28 +197,13 @@ async function moveProject(
         id,
         tx,
       );
-      // Kept as rows rather than a count: each one needs an activity row
-      // afterwards, keyed by task id.
-      unassigned = tasks.filter(
-        (task) => task.userId && !memberIds.has(task.userId),
-      );
-
-      if (unassigned.length > 0) {
-        // Predicated on the assignees rather than the task ids: the member set
-        // is bounded by workspace size, while the task list isn't, and Postgres
-        // caps a statement at 65535 bind parameters.
-        await tx
-          .update(taskTable)
-          .set({ userId: null })
-          .where(
-            and(
-              eq(taskTable.projectId, id),
-              isNotNull(taskTable.userId),
-              memberIds.size > 0
-                ? notInArray(taskTable.userId, [...memberIds])
-                : undefined,
-            ),
-          );
+      const leavingIds = assigneeIds.filter((userId) => !memberIds.has(userId));
+      if (leavingIds.length > 0) {
+        unassigned = await removeAssigneesWhere(
+          tx,
+          (userId) => inArray(userId, leavingIds),
+          eq(taskTable.projectId, id),
+        );
       }
     }
 
@@ -271,13 +253,9 @@ async function moveProject(
 
     // Keep history atomic with the move while bounding each insert's size.
     await createActivities(
-      unassigned.map((task) => ({
-        taskId: task.id,
-        type: "unassigned",
-        userId: currentUserId,
-        content: null,
-        eventData: {},
-      })),
+      unassigned.map((person) =>
+        unassignedActivity(person.taskId, currentUserId, person),
+      ),
       tx,
     );
 

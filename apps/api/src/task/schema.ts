@@ -2,6 +2,7 @@ import { pagingNumber, z } from "../openapi";
 import { parseValidDate } from "../utils/parse-valid-date";
 import { MAX_TASK_POSITION } from "./controllers/next-task-position";
 import { isTimeZone } from "./is-time-zone";
+import { assigneeIdsSchema } from "./assignees/schema";
 import { taskRecurrenceSchema } from "./recurrence/schema";
 import { TICKET_ID_PATTERN } from "./ticket-id";
 import { VALID_PRIORITIES } from "./validate-task-fields";
@@ -114,6 +115,8 @@ export const bulkUpdateBody = z.object({
     "updateStatus",
     "updatePriority",
     "updateAssignee",
+    "addAssignee",
+    "removeAssignee",
     "delete",
     "addLabel",
     "removeLabel",
@@ -121,7 +124,7 @@ export const bulkUpdateBody = z.object({
   ]),
   value: z.string().nullable().optional().openapi({
     description:
-      "The new value for the chosen operation. Unused by `delete`; null clears an assignee or due date.",
+      "The new value for the chosen operation. Unused by `delete`; null clears the assignees or due date. addAssignee and removeAssignee take one user ID and leave the other assignees in place. updateAssignee replaces all of them, unless the value is already the first assignee.",
   }),
   expectedColumn: expectedColumnSchema.optional().openapi({
     description:
@@ -138,7 +141,12 @@ export const createTaskBody = z
     dueDateTimeZone: dueDateTimeZone.nullable(),
     priority,
     status: z.string().openapi({ description: "The target column's slug." }),
-    userId: z.string().optional().openapi({ description: "Assignee, if any." }),
+    userId: z.string().optional().openapi({
+      description: "A single assignee. Ignored when assigneeIds is set.",
+    }),
+    assigneeIds: assigneeIdsSchema.optional().openapi({
+      description: "Everyone to assign, in order.",
+    }),
     recurrence: taskRecurrenceSchema
       .optional()
       .openapi({ description: "Omit to create a task that does not repeat." }),
@@ -175,7 +183,10 @@ export const updateTaskBody = z.object({
   status: z.string(),
   projectId: z.string(),
   position: z.number().int().min(0).max(MAX_TASK_POSITION),
-  userId: z.string().optional(),
+  userId: z.string().optional().openapi({
+    description:
+      "The first assignee. Repeating it keeps the other assignees. Another value replaces all of them, and omitting it clears them.",
+  }),
 });
 
 export const patchTaskBody = updateTaskBody
@@ -185,7 +196,13 @@ export const patchTaskBody = updateTaskBody
     startDate: z.string().nullable(),
     dueDate: z.string().nullable(),
     dueDateTimeZone,
-    userId: z.string().nullable(),
+    userId: z.string().nullable().openapi({
+      description:
+        "A single assignee, or null for none. Repeating the first assignee keeps the others; another value replaces all of them. Ignored when assigneeIds is set.",
+    }),
+    assigneeIds: assigneeIdsSchema.openapi({
+      description: "Everyone who should be assigned, in order.",
+    }),
   })
   .partial()
   .refine(
@@ -216,7 +233,10 @@ export const importTasksBody = z.object({
       dueDateTimeZone: dueDateZoneName.nullable().optional(),
       userId: z.string().nullable().optional().openapi({
         description:
-          "Assignable user's ID or email address. Emails match case-insensitively. Null, empty, or omitted leaves the task unassigned.",
+          "Assignable user's ID or email address. Emails match case-insensitively. Null, empty, or omitted leaves the task unassigned. Ignored when assigneeIds is set.",
+      }),
+      assigneeIds: assigneeIdsSchema.optional().openapi({
+        description: "IDs or email addresses of everyone to assign, in order.",
       }),
     }),
   ),
@@ -225,8 +245,12 @@ export const importTasksBody = z.object({
 export const updateStatusBody = z.object({ status: z.string() });
 export const updatePriorityBody = z.object({ priority });
 export const updateAssigneeBody = z.object({
-  userId: z.string().nullable().openapi({ description: "Null unassigns." }),
+  userId: z.string().nullable().openapi({
+    description:
+      "Null unassigns everyone. Repeating the first assignee keeps the others; another value replaces all of them.",
+  }),
 });
+export const taskAssigneeParam = taskParam.extend({ userId: z.string() });
 export const updateDueDateBody = z.object({
   dueDate: z.string().optional(),
   dueDateTimeZone,

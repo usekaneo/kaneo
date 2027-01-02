@@ -123,6 +123,20 @@ describe("MCP tool catalog", () => {
     expect(lastRequest().body).toEqual({ userId: null });
   });
 
+  it("adds and removes one of several assignees", async () => {
+    await call("add_task_assignee", { taskId: "t1", userId: "u 1" });
+    expect(lastRequest()).toMatchObject({
+      url: "http://api.test/api/task/t1/assignees/u%201",
+      method: "PUT",
+    });
+
+    await call("remove_task_assignee", { taskId: "t1", userId: "u 1" });
+    expect(lastRequest()).toMatchObject({
+      url: "http://api.test/api/task/t1/assignees/u%201",
+      method: "DELETE",
+    });
+  });
+
   it("rejects an empty assignee id rather than sending it", async () => {
     const result = await call("update_task_assignee", {
       taskId: "t1",

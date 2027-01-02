@@ -38,8 +38,6 @@ import useDeleteTaskRelation from "@/hooks/mutations/task-relation/use-delete-ta
 import useGetProject from "@/hooks/queries/project/use-get-project";
 import { useGetTasks } from "@/hooks/queries/task/use-get-tasks";
 import useGetTaskRelations from "@/hooks/queries/task-relation/use-get-task-relations";
-import useWorkspaceById from "@/hooks/queries/workspace/use-workspace-by-id";
-import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { getColumnIcon } from "@/lib/column";
 import { toast } from "@/lib/toast";
@@ -97,10 +95,6 @@ export default function TaskRelations({
     refetchOnMount: false,
   });
   const { data: project } = useGetProject({ id: projectId, workspaceId });
-  const workspace = useWorkspaceById(workspaceId);
-  const { data: workspaceUsers } = useGetActiveWorkspaceUsers(
-    workspace?.id ?? "",
-  );
   const createRelation = useCreateTaskRelation();
   const deleteRelation = useDeleteTaskRelation(taskId);
   const { canUpdateTasks } = useWorkspacePermission();
@@ -235,11 +229,6 @@ export default function TaskRelations({
     });
   };
 
-  const getAssignee = (userId: string | null) => {
-    if (!userId || !workspaceUsers?.members) return null;
-    return workspaceUsers.members.find((member) => member.userId === userId);
-  };
-
   const buildTaskObject = (item: {
     task: NonNullable<(typeof nonSubtaskRelations)[number]["sourceTask"]>;
   }): Task => ({
@@ -257,7 +246,7 @@ export default function TaskRelations({
     userId: item.task.userId,
     assigneeId: item.task.userId,
     assigneeName: item.task.assigneeName,
-    assigneeImage: "",
+    assignees: item.task.assignees,
     projectId: item.task.projectId,
   });
 
@@ -287,7 +276,6 @@ export default function TaskRelations({
 
         <div className="flex flex-col">
           {linkedRelations.map((item) => {
-            const assignee = getAssignee(item.task.userId);
             const taskObj = buildTaskObject(item);
             const isFinal = finalStatusSlugs.has(item.task.status);
 
@@ -321,10 +309,9 @@ export default function TaskRelations({
                     tag={<RelationTag kind={item.kind} />}
                     assignee={
                       <ReferenceAssigneeButton
+                        task={taskObj}
                         tasks={[taskObj]}
                         workspaceId={workspaceId}
-                        name={assignee?.user?.name ?? item.task.assigneeName}
-                        image={assignee?.user?.image}
                       />
                     }
                   />

@@ -3385,6 +3385,7 @@
 	"activity": {
 		"assignedToSelf": "назначил задачу себе",
 		"unassigned": "снял назначение с задачи",
+		"unassignedPerson": "снял(а) назначение: {{name}}",
 		"assignedTo": "назначил задачу на {{name}}",
 		"changedStatus": "изменил статус с {{from}} на {{to}}",
 		"changedPriority": "изменил приоритет с {{from}} на {{to}}",

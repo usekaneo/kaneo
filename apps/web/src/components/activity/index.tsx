@@ -275,7 +275,13 @@ function renderActivityContent({
 
   if (activity.type === "unassigned") {
     return (
-      <span className="text-muted-foreground">{t("activity:unassigned")}</span>
+      <span className="text-muted-foreground">
+        {eventData?.oldAssignee
+          ? t("activity:unassignedPerson", {
+              name: String(eventData.oldAssignee),
+            })
+          : t("activity:unassigned")}
+      </span>
     );
   }
 

@@ -138,7 +138,11 @@ it.each([
 it("notifies only the teammate when a self-assigned task is passed on", async () => {
   const { actor, task, recipient } = await fixture();
   const assign = (userId: string) =>
-    updateTaskAssignee({ id: task.id, userId, currentUserId: actor.user.id });
+    updateTaskAssignee({
+      id: task.id,
+      change: { single: userId },
+      currentUserId: actor.user.id,
+    });
 
   await assign(actor.user.id);
   expect(await db.query.notificationTable.findMany()).toEqual([]);

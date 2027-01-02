@@ -22,6 +22,12 @@ type TaskCustomFieldValue = {
   value: string | null;
 };
 
+export type TaskAssignee = {
+  id: string;
+  name: string;
+  image: string | null;
+};
+
 type Task = {
   id: string;
   title: string;
@@ -37,6 +43,8 @@ type Task = {
   position: number | null;
   createdAt: string;
   updatedAt?: string;
+  /** Everyone assigned; the singular fields below are the first of them. */
+  assignees?: TaskAssignee[];
   userId: string | null;
   assigneeId: string | null;
   assigneeName: string | null;

@@ -3215,6 +3215,7 @@
 	"activity": {
 		"assignedToSelf": "menugaskan tugas kepada dirinya sendiri",
 		"unassigned": "menghapus penugasan tugas",
+		"unassignedPerson": "membatalkan penugasan {{name}}",
 		"assignedTo": "menugaskan tugas kepada {{name}}",
 		"changedStatus": "mengubah status dari {{from}} menjadi {{to}}",
 		"changedPriority": "mengubah prioritas dari {{from}} menjadi {{to}}",

@@ -71,18 +71,20 @@ export function useBulkOperations() {
       invalidateBulkTaskStatus(queryClientRef, taskIds, expectedColumn),
   });
 
+  // Adds one person to every task, or unassigns everyone without a user.
   const bulkAssign = useMutation({
     mutationFn: async ({
       taskIds,
       userId,
     }: {
       taskIds: string[];
-      userId: string;
+      userId: string | null;
     }) => {
       await bulkOperation({
         taskIds,
-        operation: "updateAssignee",
-        value: userId,
+        ...(userId
+          ? { operation: "addAssignee", value: userId }
+          : { operation: "updateAssignee", value: null }),
       });
     },
     onSuccess: invalidateLinkedTasks,

@@ -3215,6 +3215,7 @@
 	"activity": {
 		"assignedToSelf": "이 작업을 자신에게 할당함",
 		"unassigned": "작업 할당을 해제함",
+		"unassignedPerson": "{{name}} 님의 배정을 해제했습니다",
 		"assignedTo": "이 작업을 {{name}}님에게 할당함",
 		"changedStatus": "상태 변경 · {{from}} → {{to}}",
 		"changedPriority": "우선순위 변경 · {{from}} → {{to}}",

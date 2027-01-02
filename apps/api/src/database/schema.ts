@@ -763,6 +763,31 @@ export const taskTable = pgTable(
   ],
 );
 
+// task.assignee_id holds the first assignee, which older clients read and
+// write. Everyone else assigned to the task has a row here.
+export const taskCoAssigneeTable = pgTable(
+  "task_co_assignee",
+  {
+    taskId: text("task_id")
+      .notNull()
+      .references(() => taskTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => userTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    position: integer("position").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.taskId, table.userId] }),
+    index("task_co_assignee_userId_idx").on(table.userId),
+  ],
+);
+
 export const billingReminderSentTable = pgTable(
   "billing_reminder_sent",
   {

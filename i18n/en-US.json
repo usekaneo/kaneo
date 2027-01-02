@@ -3269,6 +3269,7 @@
 	"activity": {
 		"assignedToSelf": "assigned the task to themselves",
 		"unassigned": "unassigned the task",
+		"unassignedPerson": "unassigned {{name}}",
 		"assignedTo": "assigned the task to {{name}}",
 		"changedStatus": "changed status from {{from}} to {{to}}",
 		"changedPriority": "changed priority from {{from}} to {{to}}",

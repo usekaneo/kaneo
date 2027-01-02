@@ -9,8 +9,10 @@ import {
 import { useUpdateTaskAssignee } from "@/hooks/mutations/task/use-update-task-assignee";
 import useGetProjectMembers from "@/hooks/queries/workspace-users/use-get-project-members";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
+import { getTaskAssigneeIds } from "@/lib/task-assignees";
 import { toast } from "@/lib/toast";
 import type Task from "@/types/task";
+import { assigneeChange } from "./menus/assignee-change";
 import { assigneeMenuOptions } from "./menus/assignee-menu-options";
 
 type TaskAssigneePopoverProps = {
@@ -35,10 +37,16 @@ export default function TaskAssigneePopover({
 
   if (!canAssignTasks()) return <>{children}</>;
 
-  const changeAssignee = async (userId: string) => {
-    setOpen(false);
+  const selectedIds = getTaskAssigneeIds(task);
+
+  // The menu stays open after picking a person, so several can be picked.
+  const changeAssignee = async (value: string) => {
+    if (!value) setOpen(false);
     try {
-      await updateTaskAssignee({ ...task, userId });
+      await updateTaskAssignee({
+        task,
+        change: assigneeChange(value, selectedIds),
+      });
     } catch (error) {
       toast.error(
         error instanceof Error
@@ -57,7 +65,8 @@ export default function TaskAssigneePopover({
           placeholder={t("tasks:bulk.assigneePlaceholder")}
           options={assigneeMenuOptions(
             members,
-            task.userId ?? null,
+            selectedIds,
+            selectedIds.length === 0,
             t("tasks:popover.assignee.unassigned"),
           )}
           onSelect={changeAssignee}

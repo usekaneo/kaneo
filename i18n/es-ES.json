@@ -3323,6 +3323,7 @@
 	"activity": {
 		"assignedToSelf": "se ha asignado la tarea a sí mismo",
 		"unassigned": "desasignado la tarea",
+		"unassignedPerson": "quitó la asignación de {{name}}",
 		"assignedTo": "asignada la tarea a {{name}}",
 		"changedStatus": "cambio en el estado de {{from}} a {{to}}",
 		"changedPriority": "cambio en la prioridad de {{from}} a {{to}}",

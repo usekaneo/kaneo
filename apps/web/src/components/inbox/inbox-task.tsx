@@ -13,6 +13,8 @@ import useGetTask from "@/hooks/queries/task/use-get-task";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { getColumnIcon } from "@/lib/column";
 import { displayDueDate } from "@/lib/display-due-date";
+import { formatAssigneeNames } from "@/lib/format-assignee-names";
+import { getTaskAssignees } from "@/lib/task-assignees";
 import { getPriorityLabel, getStatusDisplayLabel } from "@/lib/i18n/domain";
 import { getPriorityIcon } from "@/lib/priority";
 import { useShortcut } from "@/lib/shortcuts/use-shortcut";
@@ -49,6 +51,7 @@ export function InboxTask({ taskId, workspaceId }: InboxTaskProps) {
     columns.find((column) => column.id === task?.columnId) ??
     (slugColumns.length === 1 ? slugColumns[0] : undefined);
   const { canUpdateTasks } = useWorkspacePermission();
+  const assigneeNames = task && formatAssigneeNames(getTaskAssignees(task));
   const navigate = useNavigate();
   const openWorkspaceId = task?.workspaceId || workspaceId;
   useShortcut(
@@ -164,10 +167,10 @@ export function InboxTask({ taskId, workspaceId }: InboxTaskProps) {
               </dd>
             </div>
           )}
-          {task.assigneeName && (
+          {assigneeNames && (
             <div className="flex items-center gap-1.5">
               <dt className="sr-only">{t("tasks:assignee.label")}</dt>
-              <dd>{task.assigneeName}</dd>
+              <dd>{assigneeNames}</dd>
             </div>
           )}
         </dl>

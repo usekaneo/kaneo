@@ -216,10 +216,13 @@ describe("migrate (write)", () => {
     ]);
   });
 
-  it("resolves an assignee by email, case-insensitively", async () => {
+  it("assigns every member it can match by email", async () => {
     const { calls, report } = await write(
       bundleWith({
-        cardMemberships: [{ cardId: "card1", userId: "pu1" }],
+        cardMemberships: [
+          { cardId: "card1", userId: "gone" },
+          { cardId: "card1", userId: "pu1" },
+        ],
         users: [
           { id: "pu1", email: "sam@example.com", name: "Sam", username: null },
         ],
@@ -227,8 +230,9 @@ describe("migrate (write)", () => {
     );
 
     const task = calls.find((call) => call.method === "createTask")
-      ?.args[0] as { userId?: string };
+      ?.args[0] as { userId?: string; assigneeIds?: string[] };
     expect(task.userId).toBe("ku_1");
+    expect(task.assigneeIds).toEqual(["ku_1"]);
     expect(report?.assignees).toBe(1);
   });
 

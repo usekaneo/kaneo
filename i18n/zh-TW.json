@@ -3215,6 +3215,7 @@
 	"activity": {
 		"assignedToSelf": "將任務指派給自己",
 		"unassigned": "取消了任務指派",
+		"unassignedPerson": "取消了對 {{name}} 的指派",
 		"assignedTo": "將任務指派給 {{name}}",
 		"changedStatus": "將狀態從 {{from}} 改為 {{to}}",
 		"changedPriority": "將優先順序從 {{from}} 改為 {{to}}",

@@ -194,14 +194,15 @@ it("bulk assignment resolves the assignee once and bulk status refreshes each pr
       })),
     )
     .returning();
-  const nameLookup = vi.spyOn(getDatabase().query.userTable, "findFirst");
+  const lookups = vi.spyOn(getDatabase(), "select");
   await bulkUpdateTasks({
     taskIds: tasks.map((task) => task.id),
     operation: "updateAssignee",
     value: user.id,
     userId: user.id,
   });
-  expect(nameLookup).toHaveBeenCalledTimes(1);
+  // The tasks and the membership; nothing per task after the transaction.
+  expect(lookups).toHaveBeenCalledTimes(2);
   publish.mockClear();
   await bulkUpdateTasks({
     taskIds: tasks.map((task) => task.id),
@@ -288,7 +289,7 @@ it("validates status and assignment without a second pool client inside the muta
   });
   await updateTaskAssignee({
     id: task.id,
-    userId: user.id,
+    change: { single: user.id },
     currentUserId: user.id,
   });
   expect(

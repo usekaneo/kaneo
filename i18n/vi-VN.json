@@ -3269,6 +3269,7 @@
 	"activity": {
 		"assignedToSelf": "đã tự giao công việc này cho mình",
 		"unassigned": "đã hủy giao công việc",
+		"unassignedPerson": "đã hủy phân công {{name}}",
 		"assignedTo": "đã giao công việc cho {{name}}",
 		"changedStatus": "đã thay đổi trạng thái từ {{from}} sang {{to}}",
 		"changedPriority": "đã thay đổi mức ưu tiên từ {{from}} sang {{to}}",

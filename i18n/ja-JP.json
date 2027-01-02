@@ -3215,6 +3215,7 @@
 	"activity": {
 		"assignedToSelf": "がタスクを自分に割り当てました",
 		"unassigned": "が担当者の割り当てを解除しました",
+		"unassignedPerson": "{{name}}の割り当てを解除しました",
 		"assignedTo": "がタスクを {{name}} に割り当てました",
 		"changedStatus": "がステータスを {{from}} から {{to}} に変更しました",
 		"changedPriority": "が優先度を {{from}} から {{to}} に変更しました",

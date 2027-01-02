@@ -24,9 +24,6 @@ type SubtaskRowProps = {
   isCompleted: boolean;
   canEdit: boolean;
   selectionRadius: string;
-  assignee: {
-    user?: { image?: string | null; name?: string | null } | null;
-  } | null;
   onToggleComplete: () => void;
   onNavigate: () => void;
   onDeleteClick: () => void;
@@ -46,7 +43,6 @@ export default function SubtaskRow({
   isCompleted,
   canEdit,
   selectionRadius,
-  assignee,
   onToggleComplete,
   onNavigate,
   onDeleteClick,
@@ -101,10 +97,9 @@ export default function SubtaskRow({
             }
             assignee={
               <ReferenceAssigneeButton
+                task={task}
                 tasks={tasks}
                 workspaceId={workspaceId}
-                name={assignee?.user?.name ?? task.assigneeName}
-                image={assignee?.user?.image}
               />
             }
             action={

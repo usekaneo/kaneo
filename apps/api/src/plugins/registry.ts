@@ -239,6 +239,8 @@ export function initializeEventSubscriptions(): void {
       oldAssignee: data.oldAssignee,
       newAssignee: data.newAssignee,
       newAssigneeId: data.newAssigneeId,
+      oldAssigneeIds: data.oldAssigneeIds,
+      newAssigneeIds: data.newAssigneeIds,
     }),
   );
   subscribeToEvent<TaskUnassignedEvent>("task.unassigned", (data) =>

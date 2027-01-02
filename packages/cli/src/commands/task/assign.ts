@@ -102,14 +102,14 @@ export const taskAssign = Command.make(
       Argument.optional,
     ),
     unassign: Flag.Boolean("unassign").pipe(
-      Flag.withDescription("Remove the assignee"),
+      Flag.withDescription("Remove everyone assigned"),
       Flag.withDefault(false),
     ),
   },
   runTaskAssign,
 ).pipe(
   Command.withDescription(
-    "Assign a task to a workspace member, or unassign it",
+    "Assign a task to one workspace member, replacing its assignees, or unassign it",
   ),
   Command.provide(ApiLayer),
 );

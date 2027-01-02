@@ -3269,6 +3269,7 @@
 	"activity": {
 		"assignedToSelf": "talebi kendisine atadı",
 		"unassigned": "talebin atamasını kaldırdı",
+		"unassignedPerson": "{{name}} atamasını kaldırdı",
 		"assignedTo": "talebi {{name}} kişisine atadı",
 		"changedStatus": "durumu {{from}} yerine {{to}} olarak değiştirdi",
 		"changedPriority": "önceliği {{from}} yerine {{to}} olarak değiştirdi",

@@ -207,7 +207,7 @@ export const taskBulk = Command.make(
       Flag.optional,
     ),
     unassign: Flag.Boolean("unassign").pipe(
-      Flag.withDescription("Remove the assignee from every task"),
+      Flag.withDescription("Remove everyone assigned from every task"),
       Flag.withDefault(false),
     ),
     due: Flag.String("due").pipe(

@@ -3269,6 +3269,7 @@
 	"activity": {
 		"assignedToSelf": "heeft de taak aan zichzelf toegewezen",
 		"unassigned": "heeft de toewijzing verwijderd",
+		"unassignedPerson": "heeft de toewijzing van {{name}} verwijderd",
 		"assignedTo": "heeft de taak toegewezen aan {{name}}",
 		"changedStatus": "heeft de status gewijzigd van {{from}} naar {{to}}",
 		"changedPriority": "heeft de prioriteit gewijzigd van {{from}} naar {{to}}",

@@ -7707,6 +7707,30 @@
 						"dangerZone": {
 							"type": "string"
 						},
+						"archiveProject": {
+							"type": "string"
+						},
+						"archiveProjectDescription": {
+							"type": "string"
+						},
+						"archiveModalTitle": {
+							"type": "string"
+						},
+						"archiveModalDescription": {
+							"type": "string"
+						},
+						"archiveModalConfirm": {
+							"type": "string"
+						},
+						"archiving": {
+							"type": "string"
+						},
+						"toastArchived": {
+							"type": "string"
+						},
+						"toastArchiveError": {
+							"type": "string"
+						},
 						"deleteProject": {
 							"type": "string"
 						},
@@ -7825,6 +7849,14 @@
 						"backgroundRemoveSuccess",
 						"backgroundRemoveError",
 						"dangerZone",
+						"archiveProject",
+						"archiveProjectDescription",
+						"archiveModalTitle",
+						"archiveModalDescription",
+						"archiveModalConfirm",
+						"archiving",
+						"toastArchived",
+						"toastArchiveError",
 						"deleteProject",
 						"deleteProjectDescription",
 						"deleteModalTitle",
@@ -13379,6 +13411,9 @@
 				"unassigned": {
 					"type": "string"
 				},
+				"unassignedPerson": {
+					"type": "string"
+				},
 				"assignedTo": {
 					"type": "string"
 				},
@@ -13842,6 +13877,7 @@
 			"required": [
 				"assignedToSelf",
 				"unassigned",
+				"unassignedPerson",
 				"assignedTo",
 				"changedStatus",
 				"changedPriority",
@@ -17082,6 +17118,24 @@
 								"notFoundDescription",
 								"backToWorkspace"
 							]
+						},
+						"active": {
+							"type": "string"
+						},
+						"archived": {
+							"type": "string"
+						},
+						"noArchived": {
+							"type": "string"
+						},
+						"retry": {
+							"type": "string"
+						},
+						"restore": {
+							"type": "string"
+						},
+						"restored": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -17099,7 +17153,13 @@
 						"noDueDate",
 						"reorderHandle",
 						"reorderError",
-						"unavailable"
+						"unavailable",
+						"active",
+						"archived",
+						"noArchived",
+						"retry",
+						"restore",
+						"restored"
 					]
 				},
 				"search": {

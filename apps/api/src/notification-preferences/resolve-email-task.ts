@@ -6,8 +6,8 @@ import {
   labelTable,
   projectTable,
   taskTable,
-  userTable,
 } from "../database/schema";
+import { loadTaskAssignees } from "../task/assignees/load-task-assignees";
 import {
   emailDueDate,
   getInitials,
@@ -16,6 +16,8 @@ import {
   resolveLabelColor,
   resolvePriority,
 } from "./email-task-format";
+
+const MAX_EMAIL_ASSIGNEES = 3;
 
 async function findColumn(task: {
   columnId: string | null;
@@ -58,11 +60,9 @@ export async function resolveEmailTask(
       columnId: taskTable.columnId,
       projectId: taskTable.projectId,
       projectSlug: projectTable.slug,
-      assigneeName: userTable.name,
     })
     .from(taskTable)
     .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
-    .leftJoin(userTable, eq(taskTable.userId, userTable.id))
     .where(eq(taskTable.id, taskId))
     .limit(1);
 
@@ -70,7 +70,7 @@ export async function resolveEmailTask(
     return undefined;
   }
 
-  const [column, labels] = await Promise.all([
+  const [column, labels, assignees] = await Promise.all([
     findColumn(task),
     db
       .select({ name: labelTable.name, color: labelTable.color })
@@ -82,6 +82,7 @@ export async function resolveEmailTask(
         ),
       )
       .orderBy(asc(labelTable.createdAt)),
+    loadTaskAssignees(db, [taskId]),
   ]);
 
   const [columnCount] = column
@@ -113,7 +114,9 @@ export async function resolveEmailTask(
           task.dueDateTimeZone,
         )
       : undefined,
-    assigneeInitials: getInitials(task.assigneeName),
+    assigneeInitials: (assignees.get(taskId) ?? [])
+      .slice(0, MAX_EMAIL_ASSIGNEES)
+      .flatMap(({ name }) => getInitials(name) ?? []),
     column: column
       ? {
           name: column.name,
