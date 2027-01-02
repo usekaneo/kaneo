@@ -1,6 +1,6 @@
 import { z } from "../../openapi";
 
-const MAX_ASSIGNEES = 50;
+export const MAX_ASSIGNEES = 50;
 
 export const assigneeIdsSchema = z.array(z.string().min(1)).max(MAX_ASSIGNEES);
 

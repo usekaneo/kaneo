@@ -19,13 +19,14 @@ export async function insertCoAssignees(
     await tx.insert(taskCoAssigneeTable).values(batch);
 }
 
-/** Replaces the assignees of tasks the caller has locked. */
+/** Replaces the assignees of tasks the caller has locked. Returns their new version. */
 export async function writeTaskAssignees(
   tx: DbOrTx,
   assigneeIdsByTask: ReadonlyMap<string, readonly string[]>,
-) {
+): Promise<Date> {
+  const updatedAt = new Date();
   const taskIds = [...assigneeIdsByTask.keys()];
-  if (taskIds.length === 0) return;
+  if (taskIds.length === 0) return updatedAt;
   const first = Object.fromEntries(
     [...assigneeIdsByTask].map(([taskId, ids]) => [taskId, ids[0] ?? null]),
   );
@@ -38,7 +39,9 @@ export async function writeTaskAssignees(
     .update(taskTable)
     .set({
       userId: sql`${JSON.stringify(first)}::jsonb ->> ${taskTable.id}`,
+      updatedAt,
     })
     .where(inArray(taskTable.id, taskIds));
   await insertCoAssignees(tx, assigneeIdsByTask);
+  return updatedAt;
 }

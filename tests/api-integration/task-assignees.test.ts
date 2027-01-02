@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import "../../apps/api/src/notification";
 import db, { schema } from "../../apps/api/src/database";
@@ -89,7 +89,9 @@ describe("adding and removing assignees", () => {
     const { call, add, task, ada, ben } = await fixture();
 
     expect(await assigneesOf(call, task.id)).toEqual([ada.id]);
-    await add(ben.id);
+    const added = await add(ben.id);
+    const [saved] = await db.select().from(schema.taskTable);
+    expect(added.updatedAt).toBe(saved?.updatedAt.toISOString());
     await add(ben.id);
     expect(await assigneesOf(call, task.id)).toEqual([ada.id, ben.id]);
 
@@ -303,4 +305,99 @@ it("promotes the next person when the first assignee is removed", async () => {
 
   expect(await assigneesOf(call, task.id)).toEqual([ben.id]);
   expect(await db.select().from(schema.taskCoAssigneeTable)).toEqual([]);
+});
+
+it("refuses more people than an export can be imported with", async () => {
+  const { request, task, ada, ben } = await fixture();
+  const people = await db
+    .insert(schema.userTable)
+    .values(
+      Array.from({ length: 49 }, (_, index) => ({
+        id: `person-${index}`,
+        name: `Person ${index}`,
+        email: `person-${index}@example.com`,
+        emailVerified: true,
+      })),
+    )
+    .returning({ id: schema.userTable.id });
+  await db.insert(schema.taskCoAssigneeTable).values(
+    people.map(({ id }, index) => ({
+      taskId: task.id,
+      userId: id,
+      position: index + 1,
+    })),
+  );
+  const change = async (method: string, userId: string) =>
+    (await request(`/task/${task.id}/assignees/${userId}`, { method })).status;
+
+  expect(await change("PUT", ben.id)).toBe(400);
+  expect(await change("DELETE", ada.id)).toBe(200);
+  expect(await change("PUT", ben.id)).toBe(200);
+});
+
+it("still reminds people added after a reminder from before the upgrade", async () => {
+  const { add, task, ben } = await fixture();
+  await add(ben.id);
+  await db.delete(schema.notificationTable);
+  await db
+    .update(schema.taskTable)
+    .set({
+      createdAt: new Date(Date.now() - 2 * DUE_DATE_DURATION_MS),
+      dueDate: new Date(Date.now() - DUE_DATE_DURATION_MS - 60_000),
+    })
+    .where(eq(schema.taskTable.id, task.id));
+  await db
+    .insert(schema.taskReminderSentTable)
+    .values({ taskId: task.id, reminderType: "overdue" });
+
+  await checkDueDateReminders();
+
+  expect(await db.select().from(schema.notificationTable)).toMatchObject([
+    { userId: ben.id, type: "task_overdue" },
+  ]);
+});
+
+it("moves a project without anyone the new workspace does not know", async () => {
+  const { owner, request, call, task, project, ben } = await fixture();
+  const target = await createWorkspaceMember({ role: "owner" });
+  await db.insert(schema.workspaceUserTable).values({
+    workspaceId: target.workspace.id,
+    userId: owner.id,
+    role: "owner",
+    joinedAt: new Date(),
+  });
+
+  // Ben's assignment is saved but not committed when the move starts.
+  const locked = Promise.withResolvers<void>();
+  const commit = Promise.withResolvers<void>();
+  const assigning = db.transaction(async (tx) => {
+    await tx
+      .select()
+      .from(schema.taskTable)
+      .where(eq(schema.taskTable.id, task.id))
+      .for("update");
+    await tx
+      .insert(schema.taskCoAssigneeTable)
+      .values({ taskId: task.id, userId: ben.id, position: 1 });
+    locked.resolve();
+    await commit.promise;
+  });
+  await locked.promise;
+  const moving = request(`/project/${project.id}/move`, {
+    method: "PUT",
+    body: { workspaceId: target.workspace.id },
+  });
+  await vi.waitFor(async () => {
+    const { rows } = await db.execute(
+      sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
+    );
+    expect(rows).toHaveLength(1);
+  });
+  commit.resolve();
+  await assigning;
+
+  const response = await moving;
+  expect(response.status, await response.clone().text()).toBe(200);
+  expect(await response.json()).toMatchObject({ unassignedTaskCount: 1 });
+  expect(await assigneesOf(call, task.id)).toEqual([]);
 });

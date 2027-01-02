@@ -5,6 +5,7 @@ import updateTaskAssignee, {
 import { markBoardCacheChanged } from "@/lib/board-cache-version";
 import { taskAssigneeFields } from "@/lib/task-assignees";
 import { updateBoardTaskCache } from "@/lib/update-board-task-cache";
+import { syncWorkspaceBoardTask } from "@/lib/workspace-board/sync-workspace-board-task";
 import type Task from "@/types/task";
 import { invalidateUpdatedTask } from "./invalidate-updated-task";
 
@@ -36,6 +37,8 @@ export function useUpdateTaskAssignee() {
         fields,
         version,
       );
+      // A filtered board needs the whole task to show one that now matches.
+      syncWorkspaceBoardTask(queryClient, task);
     },
   });
 }

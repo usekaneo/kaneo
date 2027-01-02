@@ -62,7 +62,10 @@ async function getTasksNeedingReminder(now: Date, reminderType: ReminderType) {
             sql`${reminderType} || ':' || ${taskAssigneeRows.userId}`,
           ),
           // Claims from before tasks could have several assignees.
-          eq(taskReminderSentTable.reminderType, reminderType),
+          and(
+            eq(taskReminderSentTable.reminderType, reminderType),
+            eq(taskAssigneeRows.userId, taskTable.userId),
+          ),
         ),
       ),
     )

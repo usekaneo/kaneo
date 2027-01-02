@@ -113,6 +113,8 @@ export type TaskUnassignedEvent = {
   projectId: string;
   userId: string | null;
   title: string;
+  oldAssigneeIds: string[];
+  newAssigneeIds: string[];
 };
 
 export type TaskEvent =

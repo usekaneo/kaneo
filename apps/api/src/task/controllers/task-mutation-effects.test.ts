@@ -1,6 +1,13 @@
 import { expect, it, vi } from "vite-plus/test";
 import { activityTable } from "../../database/schema";
-import { recordTaskMutation, type TaskBefore } from "./task-mutation-effects";
+import {
+  publishTaskMutation,
+  recordTaskMutation,
+  type TaskBefore,
+} from "./task-mutation-effects";
+
+const publishEvent = vi.hoisted(() => vi.fn());
+vi.mock("../../events", () => ({ publishEvent }));
 
 const task: TaskBefore = {
   id: "task-1",
@@ -99,4 +106,32 @@ it("preserves reminders and history for an unchanged due date", async () => {
   );
   expect(insert).not.toHaveBeenCalled();
   expect(remove).not.toHaveBeenCalled();
+});
+
+it("reports a new first assignee even if the same people stay", async () => {
+  const grace = { id: "user-2", name: "Grace", image: null };
+  const ada = { id: "user-3", name: "Ada", image: null };
+  const assigneeEvents = () =>
+    publishEvent.mock.calls.filter(([type]) => type.includes("assign"));
+  const publish = (assignees: TaskBefore["assignees"]) =>
+    publishTaskMutation(
+      { ...task, assignees: [grace, ada] },
+      { ...task, assignees },
+      "user-1",
+      { workspaceId: "workspace-1" },
+    );
+
+  await publish([grace, ada]);
+  expect(assigneeEvents()).toEqual([]);
+  await publish([ada, grace]);
+  expect(assigneeEvents()).toEqual([
+    [
+      "task.assignee_changed",
+      expect.objectContaining({
+        newAssigneeId: "user-3",
+        oldAssigneeIds: ["user-2", "user-3"],
+        newAssigneeIds: ["user-3", "user-2"],
+      }),
+    ],
+  ]);
 });

@@ -15783,6 +15783,16 @@
               }
             }
           },
+          "400": {
+            "description": "The task already has the maximum of 50 assignees",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing or invalid credentials",
             "content": {

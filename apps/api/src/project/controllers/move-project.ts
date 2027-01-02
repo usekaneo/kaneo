@@ -1,4 +1,13 @@
-import { and, eq, inArray, isNotNull, max, notInArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  max,
+  notInArray,
+  sql,
+} from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import createActivities from "../../activity/controllers/create-activities";
 import db from "../../database";
@@ -173,6 +182,13 @@ async function moveProject(
       projectId: id,
     });
 
+    // Wait for assignments still in progress. Later ones see the new workspace.
+    await tx
+      .select({ id: taskTable.id })
+      .from(taskTable)
+      .where(eq(taskTable.projectId, id))
+      .orderBy(asc(taskTable.id))
+      .for("update");
     const assigned = await tx
       .selectDistinct({ userId: taskAssigneeRows.userId })
       .from(taskAssigneeRows)
@@ -280,7 +296,11 @@ async function moveProject(
     });
   }
 
-  return { ...movedProject, unassignedTaskCount: unassignedTasks.length };
+  return {
+    ...movedProject,
+    unassignedTaskCount: new Set(unassignedTasks.map(({ taskId }) => taskId))
+      .size,
+  };
 }
 
 export default moveProject;

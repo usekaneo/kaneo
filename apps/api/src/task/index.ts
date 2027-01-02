@@ -703,6 +703,7 @@ const addTaskAssigneeRoute = createRoute({
   request: { params: taskAssigneeParam },
   responses: {
     200: jsonResponse("The updated task", taskSchema),
+    400: errorResponse("The task already has the maximum of 50 assignees"),
     403: errorResponse(
       "Missing task:assign permission, or the person cannot be assigned to this task",
     ),

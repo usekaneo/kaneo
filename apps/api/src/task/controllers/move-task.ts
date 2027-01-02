@@ -187,7 +187,7 @@ async function moveTask({
       assignees: staying,
     };
     if (staying.length < assignees.length) {
-      await writeTaskAssignees(
+      movedTask.updatedAt = await writeTaskAssignees(
         tx,
         new Map([[taskId, staying.map(({ id }) => id)]]),
       );

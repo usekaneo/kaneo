@@ -249,6 +249,8 @@ export function initializeEventSubscriptions(): void {
       projectId: data.projectId,
       userId: data.userId,
       title: data.title,
+      oldAssigneeIds: data.oldAssigneeIds,
+      newAssigneeIds: data.newAssigneeIds,
     }),
   );
 

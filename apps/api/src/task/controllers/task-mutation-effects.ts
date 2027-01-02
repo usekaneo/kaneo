@@ -152,16 +152,19 @@ async function publishAssigneeChange(
   before: TaskAssignee[],
   after: TaskAssignee[],
 ) {
+  const oldAssigneeIds = before.map(({ id }) => id);
+  const newAssigneeIds = after.map(({ id }) => id);
+  // A new order alone can change who is first.
+  if (oldAssigneeIds.join() === newAssigneeIds.join()) return;
   const { added, removed } = assigneeDiff(before, after);
-  if (added.length === 0 && removed.length === 0) return;
   const current = added[0] ?? after[0];
   await publishEvent(current ? "task.assignee_changed" : "task.unassigned", {
     ...common,
     oldAssignee: (removed[0] ?? before[0])?.id ?? null,
     newAssignee: current?.name,
     newAssigneeId: current?.id ?? null,
-    oldAssigneeIds: before.map(({ id }) => id),
-    newAssigneeIds: after.map(({ id }) => id),
+    oldAssigneeIds,
+    newAssigneeIds,
     type: current ? "assignee_changed" : "unassigned",
   });
 }

@@ -1,14 +1,18 @@
 import { inArray } from "drizzle-orm";
+import { HTTPException } from "hono/http-exception";
 import { userTable } from "../../database/schema";
 import type { DbOrTx } from "../../project-access/db-or-tx";
 import { assertAssignableUser } from "../../utils/assert-assignable-user";
 import { loadTaskAssignees, type TaskAssignee } from "./load-task-assignees";
 import { type AssigneeChange, nextAssigneeIds } from "./next-assignee-ids";
+import { MAX_ASSIGNEES } from "./schema";
 import { writeTaskAssignees } from "./write-task-assignees";
 
 export type AssigneesBeforeAfter = {
   before: TaskAssignee[];
   after: TaskAssignee[];
+  /** Set when the change was saved. */
+  updatedAt?: Date;
 };
 
 /**
@@ -34,6 +38,10 @@ export async function changeTaskAssignees(
     for (const person of before) people.set(person.id, person);
     const beforeIds = before.map((person) => person.id);
     const ids = nextAssigneeIds(beforeIds, change);
+    if (ids.length > MAX_ASSIGNEES && ids.length > before.length)
+      throw new HTTPException(400, {
+        message: `A task can have at most ${MAX_ASSIGNEES} assignees`,
+      });
     nextIds.set(task.id, ids);
     for (const id of ids) {
       if (beforeIds.includes(id)) continue;
@@ -67,6 +75,10 @@ export async function changeTaskAssignees(
     if (before.map((person) => person.id).join() !== ids.join())
       writes.set(taskId, ids);
   }
-  await writeTaskAssignees(tx, writes);
+  const updatedAt = await writeTaskAssignees(tx, writes);
+  for (const taskId of writes.keys()) {
+    const change = result.get(taskId);
+    if (change) change.updatedAt = updatedAt;
+  }
   return result;
 }

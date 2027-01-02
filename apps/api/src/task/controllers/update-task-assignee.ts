@@ -25,7 +25,11 @@ async function updateTaskAssignee({
         await getProjectWorkspaceId(task.projectId, tx),
         change,
       );
-      const { before, after } = changes.get(id) ?? { before: [], after: [] };
+      const {
+        before,
+        after,
+        updatedAt = task.updatedAt,
+      } = changes.get(id) ?? { before: [], after: [] };
       await recordTaskMutation(
         tx,
         { ...task, assignees: before },
@@ -35,6 +39,7 @@ async function updateTaskAssignee({
       return {
         ...task,
         userId: after[0]?.id ?? null,
+        updatedAt,
         assignees: after,
         previousAssignees: before,
       };

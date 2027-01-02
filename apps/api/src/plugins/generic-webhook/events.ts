@@ -242,6 +242,8 @@ export const handleTaskUnassigned = taskWebhook<TaskUnassignedEvent>(
   "task.unassigned",
   (event) => ({
     title: event.title,
+    oldAssigneeIds: event.oldAssigneeIds,
+    newAssigneeIds: event.newAssigneeIds,
   }),
 );
 

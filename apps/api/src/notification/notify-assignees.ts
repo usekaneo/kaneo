@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import db from "../database";
+import { safeErrorCode } from "../admin/system/safe-error-code";
 import { projectTable, taskTable } from "../database/schema";
 import createNotification from "./controllers/create-notification";
 
@@ -43,7 +44,12 @@ export async function notifyAssignees({
         resourceType: "task",
       });
     } catch (error) {
-      console.error("Failed to notify assignee", { taskId, type, error });
+      // A failed insert carries the task title in its error.
+      console.error("Failed to notify assignee", {
+        taskId,
+        type,
+        error: safeErrorCode(error),
+      });
     }
   }
 }
