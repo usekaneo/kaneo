@@ -2514,6 +2514,7 @@
 			"webhookUrlLabel": "वेबहुक URL"
 		},
 		"codeHosting": {
+			"addRepository": "रिपॉज़िटरी जोड़ें",
 			"browse": "ब्राउज़ करें",
 			"changeToken": "टोकन बदलें",
 			"checking": "पहुँच जाँची जा रही है…",
@@ -2521,6 +2522,10 @@
 			"chooseRepositoryTitle": "रिपॉज़िटरी चुनें",
 			"connectProject": "प्रोजेक्ट कनेक्ट करें",
 			"connectRepository": "रिपॉज़िटरी कनेक्ट करें",
+			"createIssuesDisabled": "नए कार्य अब इस रिपॉज़िटरी में इश्यू नहीं बनाते।",
+			"createIssuesEnabled": "नए कार्य अब इस रिपॉज़िटरी में इश्यू बनाते हैं।",
+			"createIssuesHint": "नए कार्य यहाँ एक इश्यू खोलते हैं। लिंक किए गए इश्यू हर स्थिति में सिंक रहते हैं।",
+			"createIssuesTitle": "नए कार्यों के लिए इश्यू बनाएँ",
 			"copied": "कॉपी किया",
 			"copyFailed": "क्लिपबोर्ड पर कॉपी नहीं हो सका।",
 			"copySecret": "सीक्रेट कॉपी करें",

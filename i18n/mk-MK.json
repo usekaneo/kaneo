@@ -2514,6 +2514,7 @@
 			"webhookUrlLabel": "Webhook URL"
 		},
 		"codeHosting": {
+			"addRepository": "Додади репозиториум",
 			"browse": "Прелистај",
 			"changeToken": "Смени токен",
 			"checking": "Се проверува пристапот…",
@@ -2521,6 +2522,10 @@
 			"chooseRepositoryTitle": "Избери репозиториум",
 			"connectProject": "Поврзи проект",
 			"connectRepository": "Поврзи репозиториум",
+			"createIssuesDisabled": "Новите задачи веќе не создаваат issues во овој репозиториум.",
+			"createIssuesEnabled": "Новите задачи сега создаваат issues во овој репозиториум.",
+			"createIssuesHint": "Новите задачи отвораат issue тука. Поврзаните issues остануваат синхронизирани во секој случај.",
+			"createIssuesTitle": "Создавај issues за нови задачи",
 			"copied": "Копирано",
 			"copyFailed": "Не може да се копира во клипбордот.",
 			"copySecret": "Копирај тајна",

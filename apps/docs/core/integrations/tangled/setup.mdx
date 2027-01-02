@@ -3,7 +3,8 @@ title: Connect Tangled
 description: Link Tangled branches to Kaneo tasks and configure branch-push workflow rules.
 ---
 
-Connect one Tangled repository to a Kaneo project.
+Connect a Tangled repository to a Kaneo project.
+Select **Add repository** to connect more of them, each with its own webhook.
 Matching branches appear on tasks, and an optional workflow rule moves tasks when a matching branch is processed.
 Pull request links can be added manually; automatic PR linking and issue synchronization are not available.
 
@@ -65,7 +66,7 @@ Disconnecting the integration clears that ownership record; reconnecting establi
 
 The Tangled settings panel shows the most recent sanitized processing result.
 If the webhook repository identity changes after a rename or transfer, verify that the repository DID is the same before updating the connection.
-To switch to a different repository DID, disconnect and connect the new repository.
+To use a different repository DID, add it as another repository. Disconnect the old one if you no longer need it.
 If the read API is unavailable, Kaneo leaves task data unchanged and retries through periodic reconciliation.
 Tangled's **Deliveries** page can also retry failed webhook deliveries.
 

@@ -20,13 +20,15 @@ const m = vi.hoisted(() => ({
   create: vi.fn(),
   importIssues: vi.fn(),
   query: {
-    current: { data: null, isLoading: false, error: null } as Record<
+    current: { data: [], isLoading: false, error: null } as Record<
       string,
       unknown
     >,
   },
 }));
 const saved = {
+  id: "integration-1",
+  createIssues: true,
   baseUrl: "https://gitlab.example",
   projectPath: "group/sub/project",
   tokenType: "private",
@@ -42,12 +44,9 @@ vi.mock("@/hooks/use-workspace-permission", () => ({
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
-vi.mock(
-  "@/hooks/queries/gitlab-integration/use-get-gitlab-integration",
-  () => ({
-    default: () => m.query.current,
-  }),
-);
+vi.mock("@/hooks/queries/gitlab-integration/use-gitlab-integrations", () => ({
+  default: () => m.query.current,
+}));
 vi.mock(
   "@/hooks/mutations/gitlab-integration/use-create-gitlab-integration",
   () => ({
@@ -86,7 +85,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 beforeEach(() => {
-  m.query.current = { data: null, isLoading: false, error: null };
+  m.query.current = { data: [], isLoading: false, error: null };
   m.verify.mockResolvedValue({
     isInstalled: true,
     hasRequiredPermissions: true,
@@ -134,7 +133,7 @@ describe("GitLab setup", () => {
 describe("connected GitLab project", () => {
   it("reconnects a paused project and imports with the stored token", async () => {
     m.query.current = {
-      data: { ...saved, isActive: false },
+      data: [{ ...saved, isActive: false }],
       isLoading: false,
       error: null,
     };
@@ -159,13 +158,18 @@ describe("connected GitLab project", () => {
       }),
     );
 
-    m.query.current = { data: saved, isLoading: false, error: null };
+    m.query.current = { data: [saved], isLoading: false, error: null };
     m.importIssues.mockResolvedValue({});
     rerender(<GitlabIntegrationSettings projectId="project" />);
     fireEvent.click(
       screen.getByRole("button", { name: "settings:codeHosting.importIssues" }),
     );
-    await waitFor(() => expect(m.importIssues).toHaveBeenCalledWith("project"));
+    await waitFor(() =>
+      expect(m.importIssues).toHaveBeenCalledWith({
+        projectId: "project",
+        integrationId: "integration-1",
+      }),
+    );
     expect(m.verify).not.toHaveBeenCalled();
   });
 });

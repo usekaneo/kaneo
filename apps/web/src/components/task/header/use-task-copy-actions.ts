@@ -7,9 +7,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import useGetGiteaIntegration from "@/hooks/queries/gitea-integration/use-get-gitea-integration";
-import useGetGithubIntegration from "@/hooks/queries/github-integration/use-get-github-integration";
-import useGetGitlabIntegration from "@/hooks/queries/gitlab-integration/use-get-gitlab-integration";
+import useGiteaIntegrations from "@/hooks/queries/gitea-integration/use-gitea-integrations";
+import useGithubIntegrations from "@/hooks/queries/github-integration/use-github-integrations";
+import useGitlabIntegrations from "@/hooks/queries/gitlab-integration/use-gitlab-integrations";
 import useGetProject from "@/hooks/queries/project/use-get-project";
 import useGetProjects from "@/hooks/queries/project/use-get-projects";
 import useGetTask from "@/hooks/queries/task/use-get-task";
@@ -35,9 +35,9 @@ export function useTaskCopyActions({
   const { data: project } = useGetProject({ id: projectId, workspaceId });
   const workspace = useWorkspaceById(workspaceId);
   const { data: workspaceProjects = [] } = useGetProjects({ workspaceId });
-  const { data: github } = useGetGithubIntegration(projectId);
-  const { data: gitea } = useGetGiteaIntegration(projectId);
-  const { data: gitlab } = useGetGitlabIntegration(projectId);
+  const { data: github } = useGithubIntegrations(projectId);
+  const { data: gitea } = useGiteaIntegrations(projectId);
+  const { data: gitlab } = useGitlabIntegrations(projectId);
 
   const copy = async (text: string, message: string, icon: LucideIcon) => {
     if (!text) return;
@@ -88,7 +88,9 @@ export function useTaskCopyActions({
     },
     copyBranch: () => {
       const pattern =
-        github?.branchPattern || gitea?.branchPattern || gitlab?.branchPattern;
+        github?.[0]?.branchPattern ||
+        gitea?.[0]?.branchPattern ||
+        gitlab?.[0]?.branchPattern;
       void copy(
         generateBranchName(pattern, project?.slug, task?.number, task?.title),
         t("tasks:properties.taskBranchCopied"),

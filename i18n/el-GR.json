@@ -2514,6 +2514,7 @@
 			"webhookUrlLabel": "URL webhook"
 		},
 		"codeHosting": {
+			"addRepository": "Προσθήκη αποθετηρίου",
 			"browse": "Περιήγηση",
 			"changeToken": "Αλλαγή token",
 			"checking": "Γίνεται έλεγχος πρόσβασης…",
@@ -2521,6 +2522,10 @@
 			"chooseRepositoryTitle": "Επιλέξτε αποθετήριο",
 			"connectProject": "Σύνδεση έργου",
 			"connectRepository": "Σύνδεση αποθετηρίου",
+			"createIssuesDisabled": "Οι νέες εργασίες δεν δημιουργούν πλέον issues σε αυτό το αποθετήριο.",
+			"createIssuesEnabled": "Οι νέες εργασίες δημιουργούν τώρα issues σε αυτό το αποθετήριο.",
+			"createIssuesHint": "Οι νέες εργασίες ανοίγουν ένα issue εδώ. Τα συνδεδεμένα issues παραμένουν συγχρονισμένα σε κάθε περίπτωση.",
+			"createIssuesTitle": "Δημιουργία issues για νέες εργασίες",
 			"copied": "Αντιγράφηκε",
 			"copyFailed": "Δεν ήταν δυνατή η αντιγραφή στο πρόχειρο.",
 			"copySecret": "Αντιγραφή μυστικού",

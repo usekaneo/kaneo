@@ -35,13 +35,6 @@ export function getIntegrationStatus({
   };
 }
 
-export function formatRepository(
-  owner: string | null | undefined,
-  name: string | null | undefined,
-) {
-  return owner && name ? `${owner}/${name}` : undefined;
-}
-
 export function formatChannel(channel: string | null | undefined) {
   const trimmed = channel?.trim().replace(/^#/, "");
   return trimmed ? `#${trimmed}` : undefined;

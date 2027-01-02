@@ -1,32 +1,34 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   deleteTangledConnection,
-  getTangledConnection,
   saveTangledConnection,
   type TangledConnectionInput,
 } from "@/fetchers/tangled-integration/connection";
 
-export function useTangledIntegration(projectId: string) {
+/** Without an integrationId, saving connects another repository. */
+export function useEditTangledConnection(
+  projectId: string,
+  integrationId?: string,
+) {
   const queryClient = useQueryClient();
-  const queryKey = ["tangled-integration", projectId];
-  const query = useQuery({
-    queryKey,
-    queryFn: () => getTangledConnection(projectId),
-    enabled: Boolean(projectId),
-  });
   const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey });
+    await queryClient.invalidateQueries({
+      queryKey: ["tangled-integration", projectId],
+    });
     await queryClient.invalidateQueries({
       queryKey: ["tangled-outcome", projectId],
     });
   };
   const save = useMutation({
     mutationFn: (input: Partial<TangledConnectionInput>) =>
-      saveTangledConnection(projectId, input, Boolean(query.data)),
+      saveTangledConnection(projectId, input, integrationId),
     onSuccess: refresh,
   });
   const disconnect = useMutation({
-    mutationFn: () => deleteTangledConnection(projectId),
+    mutationFn: async () => {
+      if (integrationId)
+        await deleteTangledConnection(projectId, integrationId);
+    },
     onSuccess: async () => {
       await Promise.all([
         refresh(),
@@ -35,7 +37,6 @@ export function useTangledIntegration(projectId: string) {
     },
   });
   return {
-    ...query,
     save: save.mutateAsync,
     disconnect: disconnect.mutateAsync,
     isPending: save.isPending || disconnect.isPending,

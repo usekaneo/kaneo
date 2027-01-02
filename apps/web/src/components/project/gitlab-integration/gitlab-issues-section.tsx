@@ -8,11 +8,13 @@ import { toast } from "@/lib/toast";
 
 type GitlabIssuesSectionProps = {
   projectId: string;
+  integrationId: string;
   isConnected: boolean;
 };
 
 export function GitlabIssuesSection({
   projectId,
+  integrationId,
   isConnected,
 }: GitlabIssuesSectionProps) {
   const { t } = useTranslation();
@@ -28,7 +30,7 @@ export function GitlabIssuesSection({
   const handleImport = async () => {
     if (!canImport) return;
     try {
-      const result = await importIssues(projectId);
+      const result = await importIssues({ projectId, integrationId });
       if (result.errors?.length) {
         toast.warning(t("settings:gitlabIntegration.toast.importError"), {
           description: result.errors[0],

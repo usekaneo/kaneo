@@ -2472,6 +2472,7 @@
 			"webhookUrlLabel": "웹훅 URL"
 		},
 		"codeHosting": {
+			"addRepository": "저장소 추가",
 			"browse": "찾아보기",
 			"changeToken": "토큰 변경",
 			"checking": "접근 권한 확인 중…",
@@ -2479,6 +2480,10 @@
 			"chooseRepositoryTitle": "저장소 선택",
 			"connectProject": "프로젝트 연결",
 			"connectRepository": "저장소 연결",
+			"createIssuesDisabled": "이제 새 작업이 이 저장소에 이슈를 만들지 않습니다.",
+			"createIssuesEnabled": "이제 새 작업이 이 저장소에 이슈를 만듭니다.",
+			"createIssuesHint": "새 작업을 만들면 여기에 이슈가 열립니다. 연결된 이슈는 이 설정과 관계없이 계속 동기화됩니다.",
+			"createIssuesTitle": "새 작업에 대한 이슈 만들기",
 			"copied": "복사됨",
 			"copyFailed": "클립보드에 복사하지 못했습니다.",
 			"copySecret": "시크릿 복사",

@@ -2514,6 +2514,7 @@
 			"webhookUrlLabel": "Webhook-URL"
 		},
 		"codeHosting": {
+			"addRepository": "Repository hinzufügen",
 			"browse": "Durchsuchen",
 			"changeToken": "Token ändern",
 			"checking": "Zugriff wird geprüft…",
@@ -2521,6 +2522,10 @@
 			"chooseRepositoryTitle": "Repository auswählen",
 			"connectProject": "Projekt verbinden",
 			"connectRepository": "Repository verbinden",
+			"createIssuesDisabled": "Neue Aufgaben erstellen keine Issues mehr in diesem Repository.",
+			"createIssuesEnabled": "Neue Aufgaben erstellen jetzt Issues in diesem Repository.",
+			"createIssuesHint": "Neue Aufgaben öffnen hier ein Issue. Verknüpfte Issues bleiben in jedem Fall synchron.",
+			"createIssuesTitle": "Issues für neue Aufgaben erstellen",
 			"copied": "Kopiert",
 			"copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen.",
 			"copySecret": "Secret kopieren",

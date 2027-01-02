@@ -2472,6 +2472,7 @@
 			"webhookUrlLabel": "URL webhook"
 		},
 		"codeHosting": {
+			"addRepository": "Tambah repositori",
 			"browse": "Jelajahi",
 			"changeToken": "Ganti token",
 			"checking": "Memeriksa akses…",
@@ -2479,6 +2480,10 @@
 			"chooseRepositoryTitle": "Pilih repositori",
 			"connectProject": "Hubungkan proyek",
 			"connectRepository": "Hubungkan repositori",
+			"createIssuesDisabled": "Tugas baru tidak lagi membuat issue di repositori ini.",
+			"createIssuesEnabled": "Tugas baru sekarang membuat issue di repositori ini.",
+			"createIssuesHint": "Tugas baru membuka issue di sini. Issue yang tertaut tetap tersinkron dalam kedua kondisi.",
+			"createIssuesTitle": "Buat issue untuk tugas baru",
 			"copied": "Disalin",
 			"copyFailed": "Tidak dapat menyalin ke papan klip.",
 			"copySecret": "Salin rahasia",

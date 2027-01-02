@@ -3,14 +3,14 @@ import { HttpError } from "@/lib/http-error";
 import type { SyncParams } from "./types";
 
 export default async function reviewSyncResume(
-  param: SyncParams,
+  { projectId, provider }: SyncParams,
   linkId: string,
   signal?: AbortSignal,
 ) {
   const response = await client["integration-sync"].project[":projectId"][
     ":provider"
   ].links[":linkId"].review.$get(
-    { param: { ...param, linkId } },
+    { param: { projectId, provider, linkId } },
     { init: { signal } },
   );
   if (!response.ok) throw await HttpError.fromResponse(response);

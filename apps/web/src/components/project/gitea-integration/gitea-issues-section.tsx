@@ -8,6 +8,7 @@ import { toast } from "@/lib/toast";
 
 type GiteaIssuesSectionProps = {
   projectId: string;
+  integrationId: string;
   isConnected: boolean;
   verified: boolean;
   checking: boolean;
@@ -15,6 +16,7 @@ type GiteaIssuesSectionProps = {
 
 export function GiteaIssuesSection({
   projectId,
+  integrationId,
   isConnected,
   verified,
   checking,
@@ -32,7 +34,7 @@ export function GiteaIssuesSection({
   const handleImport = async () => {
     if (!canImport) return;
     try {
-      const result = await importIssues(projectId);
+      const result = await importIssues({ projectId, integrationId });
       if (result.errors?.length) {
         toast.warning(t("settings:giteaIntegration.toast.importError"), {
           description: result.errors[0],
