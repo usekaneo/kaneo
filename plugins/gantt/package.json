@@ -9,7 +9,7 @@
 		"kaneo-plugin"
 	],
 	"engines": {
-		"kaneo": ">=2.29.0 <3"
+		"kaneo": ">=2.29.0"
 	},
 	"exports": {
 		".": {
