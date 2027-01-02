@@ -2648,6 +2648,7 @@
 			"disconnectDescription": "Kaneo stopper med at sende til {{provider}} og fjerner de gemte indstillinger."
 		},
 		"codeHosting": {
+			"addRepository": "Tilføj repository",
 			"browse": "Gennemse",
 			"changeToken": "Skift token",
 			"checking": "Tjekker adgang…",
@@ -2655,6 +2656,10 @@
 			"chooseRepositoryTitle": "Vælg et repository",
 			"connectProject": "Forbind projekt",
 			"connectRepository": "Forbind repository",
+			"createIssuesDisabled": "Nye opgaver opretter ikke længere issues i dette repository.",
+			"createIssuesEnabled": "Nye opgaver opretter nu issues i dette repository.",
+			"createIssuesHint": "Nye opgaver åbner et issue her. Tilknyttede issues forbliver synkroniseret uanset hvad.",
+			"createIssuesTitle": "Opret issues for nye opgaver",
 			"copied": "Kopieret",
 			"copyFailed": "Kunne ikke kopiere til udklipsholderen.",
 			"copySecret": "Kopiér secret",
@@ -3269,6 +3274,7 @@
 	"activity": {
 		"assignedToSelf": "tildelte opgaven til sig selv",
 		"unassigned": "fjernede tildelingen af opgaven",
+		"unassignedPerson": "fjernede {{name}} som ansvarlig",
 		"assignedTo": "tildelte opgaven til {{name}}",
 		"changedStatus": "ændrede status fra {{from}} til {{to}}",
 		"changedPriority": "ændrede prioritet fra {{from}} til {{to}}",
@@ -3595,7 +3601,13 @@
 			"searchError": "Kunne ikke indlæse opgaver",
 			"searchPlaceholder": "Søg efter opgaver...",
 			"searchPrompt": "Skriv for at søge efter opgaver",
-			"parentIndicator": "Underopgave til {{title}}"
+			"parentIndicator": "Underopgave til {{title}}",
+			"nestedCount_one": "{{count}} underopgave",
+			"nestedCount_other": "{{count}} underopgaver",
+			"moveTitle": "Flyt også underopgaverne?",
+			"moveDescription": "Disse underopgaver kan flyttes til {{status}} sammen med deres overordnede opgave.",
+			"moveKeep": "Lad underopgaverne blive",
+			"moveConfirm": "Flyt underopgaver"
 		},
 		"properties": {
 			"title": "Egenskaber",
@@ -3723,7 +3735,9 @@
 			"fields": {
 				"position": "Manuel (position)",
 				"createdAt": "Oprettelsesdato",
+				"updatedAt": "Sidst opdateret",
 				"priority": "Prioritet",
+				"startDate": "Startdato",
 				"dueDate": "Forfaldsdato",
 				"title": "Titel",
 				"number": "Opgavenummer"
@@ -3976,6 +3990,20 @@
 			"layout": "Layout",
 			"includeSubtasks": "Medtag underopgaver",
 			"useProjectDefault": "Brug projektets standard"
+		},
+		"savedViews": {
+			"title": "Gemte visninger",
+			"empty": "Gem de aktuelle filtre, sorteringen og layoutet, så du kan åbne dem igen senere.",
+			"saveCurrent": "Gem aktuel visning",
+			"name": "Navn på visning",
+			"save": "Gem",
+			"actions": "Handlinger for {{name}}",
+			"rename": "Omdøb",
+			"update": "Opdater til aktuel visning",
+			"updated": "Visning opdateret",
+			"deleteTitle": "Slet “{{name}}”?",
+			"deleteDescription": "Kun den gemte visning slettes. Dine opgaver forbliver uændrede.",
+			"loadError": "Gemte visninger kunne ikke indlæses."
 		},
 		"filterBar": {
 			"label": "Aktive filtre",

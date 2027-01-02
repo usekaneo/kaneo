@@ -4,7 +4,7 @@ import db from "../../database";
 import { projectTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { findInaccessibleProjectIds } from "../../project-access/find-inaccessible-project-ids";
-import { assertAssignableUser } from "../../utils/assert-assignable-user";
+import { changeTaskAssignees } from "../assignees/change-task-assignees";
 import { validateAndParseDate } from "../../utils/validate-dates";
 import type { z } from "../../openapi";
 import { boardDescription, descriptionDeferred } from "../description-pages";
@@ -24,7 +24,14 @@ export async function patchTask(
   actorId: string,
   input: z.infer<typeof patchTaskBody>,
 ) {
-  const { startDate, dueDate, dueDateTimeZone, userId, ...fields } = input;
+  const {
+    startDate,
+    dueDate,
+    dueDateTimeZone,
+    userId,
+    assigneeIds,
+    ...fields
+  } = input;
   const due =
     dueDate !== undefined || dueDateTimeZone !== undefined
       ? parseDueDate(dueDate, dueDateTimeZone)
@@ -37,9 +44,14 @@ export async function patchTask(
         : startDate,
     dueDate: due?.dueDate,
     dueDateTimeZone: due?.dueDateTimeZone,
-    userId: userId === undefined ? undefined : userId?.trim() || null,
     columnId: undefined as string | null | undefined,
   };
+
+  const assigneeChange = assigneeIds
+    ? { replace: assigneeIds }
+    : userId !== undefined
+      ? { single: userId }
+      : undefined;
 
   const datesOnly = Object.keys(input).every(
     (field) =>
@@ -56,7 +68,7 @@ export async function patchTask(
         descriptionDeferred,
       }
     : getTableColumns(taskTable);
-  const { before, after } = await db.transaction(async (tx) => {
+  const { before, after, assignees } = await db.transaction(async (tx) => {
     await lockTaskUpdateAccess(tx, workspaceId, actorId);
     // Lock the project before the task, matching the order used by moves.
     const [project] = await tx
@@ -110,22 +122,40 @@ export async function patchTask(
         changes.status,
       );
     }
-    if (changes.userId && changes.userId !== before.userId) {
-      await assertAssignableUser(changes.userId, workspaceId, project.id, tx);
-    }
+    const assignees = assigneeChange
+      ? (
+          await changeTaskAssignees(
+            tx,
+            [{ id, projectId: project.id }],
+            workspaceId,
+            assigneeChange,
+          )
+        ).get(id)
+      : undefined;
 
     const [after] = await tx
       .update(taskTable)
-      .set(changes)
+      // An edit of the assignees alone leaves no column to set here.
+      .set({ ...changes, updatedAt: new Date() })
       .where(eq(taskTable.id, id))
       .returning(columns);
     if (!after)
       throw new HTTPException(500, { message: "Failed to update task" });
-    await recordTaskMutation(tx, before, changes, actorId);
-    return { before, after };
+    await recordTaskMutation(
+      tx,
+      { ...before, assignees: assignees?.before },
+      { ...changes, assignees: assignees?.after },
+      actorId,
+    );
+    return { before, after, assignees };
   });
 
-  await publishTaskMutation(before, after, actorId, { workspaceId });
+  await publishTaskMutation(
+    { ...before, assignees: assignees?.before },
+    { ...after, assignees: assignees?.after },
+    actorId,
+    { workspaceId },
+  );
   await publishEvent("task.updated", {
     taskId: id,
     projectId: after.projectId,
@@ -134,5 +164,5 @@ export async function patchTask(
     userId: actorId,
     ...(datesOnly ? { skipRecurrence: true } : {}),
   });
-  return after;
+  return { ...after, ...(assignees && { assignees: assignees.after }) };
 }

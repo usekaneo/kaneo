@@ -9,6 +9,7 @@ import {
 import {
   assertCustomOAuthEnv,
   parseCustomOAuthAccountUrl,
+  parseEmailVerifiedClaim,
   parseManagedProfileFields,
 } from "../../../apps/api/src/utils/custom-oauth-env";
 
@@ -49,6 +50,16 @@ describe("parseCustomOAuthAccountUrl", () => {
     expect(() => parseCustomOAuthAccountUrl("javascript:alert(1)")).toThrow(
       "CUSTOM_OAUTH_ACCOUNT_URL",
     );
+  });
+});
+
+describe("parseEmailVerifiedClaim", () => {
+  it("treats whitespace as unset", () => {
+    expect(parseEmailVerifiedClaim("  ")).toBeNull();
+  });
+
+  it("trims the claim name", () => {
+    expect(parseEmailVerifiedClaim(" xms_edov ")).toBe("xms_edov");
   });
 });
 

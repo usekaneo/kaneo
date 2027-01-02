@@ -2556,6 +2556,7 @@
 			"webhookUrlLabel": "URL webhook"
 		},
 		"codeHosting": {
+			"addRepository": "Aggiungi repository",
 			"browse": "Sfoglia",
 			"changeToken": "Cambia token",
 			"checking": "Verifica dell'accesso…",
@@ -2563,6 +2564,10 @@
 			"chooseRepositoryTitle": "Scegli un repository",
 			"connectProject": "Collega progetto",
 			"connectRepository": "Collega repository",
+			"createIssuesDisabled": "Le nuove attività non creano più issue in questo repository.",
+			"createIssuesEnabled": "Le nuove attività ora creano issue in questo repository.",
+			"createIssuesHint": "Le nuove attività aprono una issue qui. Le issue collegate restano sincronizzate in ogni caso.",
+			"createIssuesTitle": "Crea issue per le nuove attività",
 			"copied": "Copiato",
 			"copyFailed": "Impossibile copiare negli appunti.",
 			"copySecret": "Copia segreto",
@@ -3323,6 +3328,7 @@
 	"activity": {
 		"assignedToSelf": "ha assegnato l'attività a sé stesso",
 		"unassigned": "ha rimosso l'assegnazione dell'attività",
+		"unassignedPerson": "ha rimosso {{name}} dagli assegnatari",
 		"assignedTo": "ha assegnato l'attività a {{name}}",
 		"changedStatus": "ha cambiato lo stato da {{from}} a {{to}}",
 		"changedPriority": "ha cambiato la priorità da {{from}} a {{to}}",
@@ -3662,7 +3668,14 @@
 			"searchError": "Impossibile caricare le attività",
 			"searchPlaceholder": "Cerca attività...",
 			"searchPrompt": "Digita per cercare attività",
-			"parentIndicator": "Sottoattività di {{title}}"
+			"parentIndicator": "Sottoattività di {{title}}",
+			"nestedCount_one": "{{count}} sottoattività",
+			"nestedCount_many": "{{count}} sottoattività",
+			"nestedCount_other": "{{count}} sottoattività",
+			"moveTitle": "Spostare anche le sottoattività?",
+			"moveDescription": "Queste sottoattività possono passare a {{status}} insieme all’attività principale.",
+			"moveKeep": "Lascia le sottoattività",
+			"moveConfirm": "Sposta le sottoattività"
 		},
 		"properties": {
 			"title": "Proprietà",
@@ -3794,7 +3807,9 @@
 			"fields": {
 				"position": "Manuale (posizione)",
 				"createdAt": "Data creazione",
+				"updatedAt": "Ultimo aggiornamento",
 				"priority": "Priorità",
+				"startDate": "Data di inizio",
 				"dueDate": "Data scadenza",
 				"title": "Titolo",
 				"number": "Numero attività"
@@ -4060,6 +4075,20 @@
 			"layout": "Layout",
 			"includeSubtasks": "Includi sottoattività",
 			"useProjectDefault": "Usa il valore predefinito del progetto"
+		},
+		"savedViews": {
+			"title": "Viste salvate",
+			"empty": "Salva i filtri, l'ordinamento e il layout attuali per riaprirli in seguito.",
+			"saveCurrent": "Salva vista attuale",
+			"name": "Nome della vista",
+			"save": "Salva",
+			"actions": "Azioni per {{name}}",
+			"rename": "Rinomina",
+			"update": "Aggiorna alla vista attuale",
+			"updated": "Vista aggiornata",
+			"deleteTitle": "Eliminare “{{name}}”?",
+			"deleteDescription": "Viene eliminata solo la vista salvata. Le attività restano invariate.",
+			"loadError": "Impossibile caricare le viste salvate."
 		},
 		"filterBar": {
 			"label": "Filtri attivi",

@@ -29,6 +29,7 @@ import {
   taskTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { findRepositoryIntegration } from "../../integrations/repositories/find-repository-integration";
 import type { GiteaConfig } from "../../plugins/gitea/config";
 import { isKaneoComment } from "../../plugins/gitea/utils/comment-origin";
 import {
@@ -65,6 +66,7 @@ function toPriorityLabels(labels: GiteaLabel[]): LabelLike[] {
 export async function importGiteaIssues(
   projectId: string,
   currentUserId?: string,
+  integrationId?: string,
 ): Promise<ProviderImportResult> {
   const project = await db.query.projectTable.findFirst({
     where: eq(projectTable.id, projectId),
@@ -74,12 +76,11 @@ export async function importGiteaIssues(
     throw new HTTPException(404, { message: "Project not found" });
   }
 
-  const integration = await db.query.integrationTable.findFirst({
-    where: and(
-      eq(integrationTable.projectId, projectId),
-      eq(integrationTable.type, "gitea"),
-    ),
-  });
+  const integration = await findRepositoryIntegration(
+    projectId,
+    "gitea",
+    integrationId,
+  );
 
   if (!integration) {
     throw new HTTPException(404, { message: "Gitea integration not found" });

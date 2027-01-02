@@ -59,6 +59,11 @@ export const BoardLabel = Schema.Struct({
 });
 export type BoardLabel = typeof BoardLabel.Type;
 
+const TaskAssignee = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+});
+
 export const BoardTask = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
@@ -71,6 +76,8 @@ export const BoardTask = Schema.Struct({
   createdAt: Schema.String,
   assigneeId: NullableString,
   assigneeName: NullableString,
+  // Servers that keep one assignee per task leave this out.
+  assignees: Schema.optionalKey(Schema.Array(TaskAssignee)),
   projectId: Schema.String,
   position: Schema.optionalKey(Schema.NullOr(Schema.Number)),
   labels: Schema.optionalKey(Schema.Array(BoardLabel)),
@@ -146,6 +153,8 @@ export const TaskDetail = Schema.Struct({
   createdAt: Schema.String,
   assigneeId: NullableString,
   assigneeName: NullableString,
+  // Servers that keep one assignee per task leave this out.
+  assignees: Schema.optionalKey(Schema.Array(TaskAssignee)),
   // Servers without repeating tasks leave this out.
   recurrence: Schema.optionalKey(Schema.NullOr(TaskRecurrence)),
 });

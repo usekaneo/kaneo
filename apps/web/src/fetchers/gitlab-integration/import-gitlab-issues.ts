@@ -1,9 +1,10 @@
 import { client } from "@kaneo/libs";
 import { HttpError } from "@/lib/http-error";
+import type { ImportIssuesTarget } from "@/types/import-issues-target";
 
-async function importGitlabIssues(projectId: string) {
+async function importGitlabIssues(json: ImportIssuesTarget) {
   const response = await client["gitlab-integration"]["import-issues"].$post({
-    json: { projectId },
+    json,
   });
 
   if (!response.ok) {

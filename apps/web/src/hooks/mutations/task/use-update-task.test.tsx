@@ -134,6 +134,11 @@ it.each(["title", "priority", "status", "assignee", "full", "plugin"] as const)(
           taskId: task.id,
           changes: { title: task.title },
         });
+      } else if (field === "assignee") {
+        await result.current.assignee.mutateAsync({
+          task,
+          change: { clear: true },
+        });
       } else {
         await result.current[field].mutateAsync(task);
       }

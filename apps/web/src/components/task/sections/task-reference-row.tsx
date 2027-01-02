@@ -5,6 +5,7 @@ import { sectionIdClass, sectionRowClass } from "./section-row-class";
 type TaskReferenceRowProps = ComponentProps<"div"> & {
   status: ReactNode;
   displayId: string | null;
+  projectName?: string;
   title: string;
   done: boolean;
   onOpen: () => void;
@@ -16,6 +17,7 @@ type TaskReferenceRowProps = ComponentProps<"div"> & {
 export function TaskReferenceRow({
   status,
   displayId,
+  projectName,
   title,
   done,
   onOpen,
@@ -44,6 +46,16 @@ export function TaskReferenceRow({
       >
         {title}
       </button>
+      {projectName && (
+        <span
+          title={projectName}
+          className="flex max-w-1/3 shrink-0 flex-col text-muted-foreground text-xs"
+        >
+          {/* The key column is hidden on phones. */}
+          <span className="truncate font-mono sm:hidden">{displayId}</span>
+          <span className="truncate">{projectName}</span>
+        </span>
+      )}
       {tag}
       {assignee}
       {action}

@@ -1,12 +1,12 @@
 import { Effect, Option } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { listMembers } from "../../api/endpoints.js";
-import { updateTaskAssignee } from "../../api/task-actions.js";
 import { InvalidArgument } from "../../errors/errors.js";
 import { emit } from "../../output/emit.js";
 import { Output } from "../../output/output.js";
 import { withSpinner } from "../../output/spinner.js";
 import { pick } from "../../prompts/pick.js";
+import { replaceAssignee } from "../../tasks/replace-assignee.js";
 import { renderAssignment } from "../../tasks/render-assignment.js";
 import {
   type Assignee,
@@ -77,7 +77,7 @@ const runTaskAssign = Effect.fn("command.task.assign")(function* (options: {
       });
 
   yield* withSpinner(assignee ? `Assigning ${label}` : `Unassigning ${label}`)(
-    updateTaskAssignee(resolved.task.id, assignee?.id ?? null),
+    replaceAssignee(resolved.task, assignee?.id ?? null),
   );
 
   yield* emit(
@@ -102,14 +102,14 @@ export const taskAssign = Command.make(
       Argument.optional,
     ),
     unassign: Flag.Boolean("unassign").pipe(
-      Flag.withDescription("Remove the assignee"),
+      Flag.withDescription("Remove everyone assigned"),
       Flag.withDefault(false),
     ),
   },
   runTaskAssign,
 ).pipe(
   Command.withDescription(
-    "Assign a task to a workspace member, or unassign it",
+    "Assign a task to one workspace member, replacing its assignees, or unassign it",
   ),
   Command.provide(ApiLayer),
 );

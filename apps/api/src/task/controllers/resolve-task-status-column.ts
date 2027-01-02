@@ -13,18 +13,23 @@ export async function resolveTaskStatusColumn(
   tx: Transaction,
   projectId: string,
   status: string,
+  { requireUnique = false }: { requireUnique?: boolean } = {},
 ): Promise<string | null> {
-  const [column] = await tx
+  const [column, duplicate] = await tx
     .select({ id: columnTable.id })
     .from(columnTable)
     .where(
       and(eq(columnTable.projectId, projectId), eq(columnTable.slug, status)),
     )
-    .limit(1)
+    .limit(requireUnique ? 2 : 1)
     .for("key share");
+  const isVirtual = VIRTUAL_STATUSES.some((slug) => slug === status);
+  if (requireUnique && column && (duplicate || isVirtual))
+    throw new HTTPException(409, {
+      message: "The requested status matches more than one destination",
+    });
   if (column) return column.id;
-  if (status === VIRTUAL_STATUSES[0] || status === VIRTUAL_STATUSES[1])
-    return null;
+  if (isVirtual) return null;
 
   const validStatuses = await getValidTaskStatuses(projectId, tx);
   throw new HTTPException(400, {

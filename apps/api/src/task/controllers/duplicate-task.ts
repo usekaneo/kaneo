@@ -17,7 +17,6 @@ import {
   projectTable,
   taskRelationTable,
   taskTable,
-  userTable,
 } from "../../database/schema";
 import createActivities from "../../activity/controllers/create-activities";
 import { publishEvent } from "../../events";
@@ -30,6 +29,11 @@ import {
   filterAssignableUsers,
   NOT_ASSIGNABLE,
 } from "../../utils/assert-assignable-user";
+import {
+  loadTaskAssignees,
+  type TaskAssignee,
+} from "../assignees/load-task-assignees";
+import { insertCoAssignees } from "../assignees/write-task-assignees";
 import { canonicalTimeZone } from "../is-time-zone";
 import { OccurrenceProjectChangedError } from "../recurrence/occurrence-project-changed-error";
 import { taskIsCompleted } from "../task-is-completed";
@@ -152,6 +156,7 @@ class RuleAlreadyMovedError extends Error {}
 
 type DuplicatedTask = typeof taskTable.$inferSelect & {
   assigneeName: string | undefined;
+  assignees: TaskAssignee[];
 };
 
 function duplicateTask(options: DuplicateTaskOptions): Promise<DuplicatedTask>;
@@ -199,23 +204,21 @@ async function duplicateTask({
   await assertValidTaskStatus(status, sourceTask.projectId);
   // A manual copy reports a departed assignee; an occurrence goes unassigned
   // so the series keeps going.
-  let userId = sourceTask.userId;
-  if (userId) {
-    const members = await filterAssignableUsers([userId], project.workspaceId);
-    if (!members.has(userId)) {
-      if (!occurrence) {
-        throw new HTTPException(403, { message: NOT_ASSIGNABLE });
-      }
-      userId = null;
-    }
+  const sourceAssignees =
+    (await loadTaskAssignees(db, [sourceTask.id])).get(sourceTask.id) ?? [];
+  const sourceAssigneeIds = sourceAssignees.map(({ id }) => id);
+  const members = await filterAssignableUsers(
+    sourceAssigneeIds,
+    project.workspaceId,
+  );
+  if (!occurrence && sourceAssigneeIds.some((id) => !members.has(id))) {
+    throw new HTTPException(403, { message: NOT_ASSIGNABLE });
   }
-  if (userId) {
-    const permitted = await filterUsersWithProjectAccess(
-      [userId],
-      sourceTask.projectId,
-    );
-    if (!permitted.has(userId)) userId = null;
-  }
+  const permitted = await filterUsersWithProjectAccess(
+    members,
+    sourceTask.projectId,
+  );
+  const assignees = sourceAssignees.filter(({ id }) => permitted.has(id));
   const columns = await db.query.columnTable.findMany({
     columns: { id: true },
     where: and(
@@ -406,7 +409,7 @@ async function duplicateTask({
         .values({
           id: duplicatedTaskId,
           projectId: sourceTask.projectId,
-          userId,
+          userId: assignees[0]?.id ?? null,
           title: title?.trim() || sourceTask.title,
           status,
           columnId: column?.id ?? null,
@@ -431,6 +434,11 @@ async function duplicateTask({
           message: "Failed to duplicate task",
         });
       }
+
+      await insertCoAssignees(
+        tx,
+        new Map([[task.id, assignees.map(({ id }) => id)]]),
+      );
 
       if (customFields.length > 0) {
         await tx
@@ -483,13 +491,6 @@ async function duplicateTask({
 
   const duplicatedTask = duplicated.task;
 
-  const [assignee] = duplicatedTask.userId
-    ? await db
-        .select({ name: userTable.name })
-        .from(userTable)
-        .where(eq(userTable.id, duplicatedTask.userId))
-    : [];
-
   await publishEvent("task.created", {
     workspaceId: project.workspaceId,
     ...duplicatedTask,
@@ -515,7 +516,8 @@ async function duplicateTask({
 
   return {
     ...duplicatedTask,
-    assigneeName: assignee?.name,
+    assigneeName: assignees[0]?.name,
+    assignees,
   };
 }
 

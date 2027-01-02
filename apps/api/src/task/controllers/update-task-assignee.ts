@@ -1,70 +1,58 @@
-import { eq } from "drizzle-orm";
-import { HTTPException } from "hono/http-exception";
-import { withLockedTask } from "./with-locked-task";
-import { taskTable } from "../../database/schema";
+import { changeTaskAssignees } from "../assignees/change-task-assignees";
+import type { AssigneeChange } from "../assignees/next-assignee-ids";
+import { getProjectWorkspaceId } from "../../utils/assert-assignable-user";
 import {
   publishTaskMutation,
   recordTaskMutation,
 } from "./task-mutation-effects";
-import {
-  assertAssignableUser,
-  getProjectWorkspaceId,
-} from "../../utils/assert-assignable-user";
+import { withLockedTask } from "./with-locked-task";
 
 async function updateTaskAssignee({
   id,
-  userId,
+  change,
   currentUserId,
 }: {
   id: string;
-  userId: string | null;
+  change: AssigneeChange;
   currentUserId: string;
 }) {
-  const {
-    before: existingTask,
-    after: updatedTask,
-    workspaceId,
-  } = await withLockedTask(id, async (tx, existingTask) => {
-    const nextAssigneeId = userId?.trim() || null;
-    if (existingTask.userId === nextAssigneeId) {
-      return existingTask;
-    }
-
-    if (nextAssigneeId) {
-      await assertAssignableUser(
-        nextAssigneeId,
-        await getProjectWorkspaceId(existingTask.projectId, tx),
-        existingTask.projectId,
+  const { before, after, workspaceId } = await withLockedTask(
+    id,
+    async (tx, task) => {
+      const changes = await changeTaskAssignees(
         tx,
+        [task],
+        await getProjectWorkspaceId(task.projectId, tx),
+        change,
       );
-    }
+      const {
+        before,
+        after,
+        updatedAt = task.updatedAt,
+      } = changes.get(id) ?? { before: [], after: [] };
+      await recordTaskMutation(
+        tx,
+        { ...task, assignees: before },
+        { assignees: after },
+        currentUserId,
+      );
+      return {
+        ...task,
+        userId: after[0]?.id ?? null,
+        updatedAt,
+        assignees: after,
+        previousAssignees: before,
+      };
+    },
+  );
+  const { previousAssignees, ...updatedTask } = after;
 
-    const [updatedTask] = await tx
-      .update(taskTable)
-      .set({ userId: nextAssigneeId })
-      .where(eq(taskTable.id, id))
-      .returning();
-
-    if (!updatedTask) {
-      throw new HTTPException(500, {
-        message: "Failed to update task assignee",
-      });
-    }
-
-    await recordTaskMutation(
-      tx,
-      existingTask,
-      { userId: nextAssigneeId },
-      currentUserId,
-    );
-
-    return updatedTask;
-  });
-
-  await publishTaskMutation(existingTask, updatedTask, currentUserId, {
-    workspaceId,
-    fields: ["userId"],
-  });
+  await publishTaskMutation(
+    { ...before, assignees: previousAssignees },
+    updatedTask,
+    currentUserId,
+    { workspaceId, fields: ["assignees"] },
+  );
 
   return updatedTask;
 }

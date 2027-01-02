@@ -1,13 +1,14 @@
 import { MessageSquareIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { CommentLinkRow } from "@/components/project/code-hosting/comment-link-row";
+import { CreateIssuesRow } from "@/components/project/code-hosting/create-issues-row";
 import { RepositoryLink } from "@/components/project/code-hosting/repository-link";
 import { GithubAppStatus } from "@/components/project/github-integration/github-app-status";
 import { GithubReconnectAction } from "@/components/project/github-integration/github-reconnect-action";
 import { IntegrationCheckLine } from "@/components/project/integrations/panel/integration-check-line";
 import { IntegrationPanelSection } from "@/components/project/integrations/panel/integration-panel-section";
 import type { GitHubAppInfo } from "@/fetchers/github-integration/get-app-info";
-import type { GithubIntegration } from "@/fetchers/github-integration/get-github-integration";
+import type { GithubIntegration } from "@/fetchers/github-integration/list-github-integrations";
 import type { VerifyGithubInstallationResponse } from "@/fetchers/github-integration/verify-github-installation";
 import { useUpdateGithubIntegration } from "@/hooks/mutations/github-integration/use-update-github-integration";
 import { toast } from "@/lib/toast";
@@ -38,6 +39,7 @@ export function GithubRepositorySection({
     try {
       await update({
         projectId,
+        integrationId: integration.id,
         json: { commentTaskLinkOnGitHubIssue: checked },
       });
       toast.success(
@@ -85,13 +87,26 @@ export function GithubRepositorySection({
         </IntegrationCheckLine>
       )}
       {isConnected ? (
-        <CommentLinkRow
-          title={t("settings:githubIntegration.commentTaskLinkTitle")}
-          description={t("settings:githubIntegration.commentTaskLinkHint")}
-          checked={integration.commentTaskLinkOnGitHubIssue !== false}
-          disabled={isPending}
-          onCheckedChange={toggleComment}
-        />
+        <>
+          <CreateIssuesRow
+            checked={integration.createIssues}
+            disabled={isPending}
+            onSave={(createIssues) =>
+              update({
+                projectId,
+                integrationId: integration.id,
+                json: { createIssues },
+              })
+            }
+          />
+          <CommentLinkRow
+            title={t("settings:githubIntegration.commentTaskLinkTitle")}
+            description={t("settings:githubIntegration.commentTaskLinkHint")}
+            checked={integration.commentTaskLinkOnGitHubIssue !== false}
+            disabled={isPending}
+            onCheckedChange={toggleComment}
+          />
+        </>
       ) : null}
     </IntegrationPanelSection>
   );

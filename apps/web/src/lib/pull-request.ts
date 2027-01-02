@@ -38,7 +38,3 @@ export function getPullRequestsStatus(
   if (statuses.includes("draft")) return "draft";
   return "closed";
 }
-
-export function getPullRequestRepoName(url: string) {
-  return url.match(/github\.com\/([^/]+\/[^/]+)\/pull/)?.[1] ?? null;
-}

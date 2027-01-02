@@ -18,6 +18,7 @@ const task: TaskViewJson = {
   statusName: "In Progress",
   priority: "urgent",
   assignee: { id: "user-1", name: "Ada Lovelace" },
+  assignees: [{ id: "user-1", name: "Ada Lovelace" }],
   dueDate: new Date(2026, 9, 6, 12).toISOString(),
   startDate: new Date(2026, 9, 1, 12).toISOString(),
   recurrence: null,

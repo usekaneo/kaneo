@@ -18,6 +18,7 @@ import {
   exportTextKey,
   issueCreationScope,
 } from "./issue-creation-scope";
+import { canCreateIssue } from "./issue-repository";
 import { issueTextReceipt, recoveredIssueText } from "./issue-text-receipt";
 
 function definitelyRejected(error: unknown) {
@@ -149,6 +150,14 @@ export async function createIssueOnce<T>(
       await clearText();
       return { name, claimed };
     }
+    // Two repositories of this project must not both claim the same task.
+    await tx
+      .select({ id: taskTable.id })
+      .from(taskTable)
+      .where(eq(taskTable.id, taskId))
+      .for("no key update");
+    if (!(await canCreateIssue(taskId, context.integrationId, tx)))
+      throw new Error("Task belongs to another repository");
     const [claimed] = await tx
       .insert(jobLeaseTable)
       .values({

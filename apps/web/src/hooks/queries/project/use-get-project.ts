@@ -15,6 +15,8 @@ function useGetProject({
     queryFn: () => getProject({ id, workspaceId }),
     queryKey: ["projects", workspaceId, id],
     enabled: !!id,
+    // A rename only marks a project without mounted readers as invalidated.
+    refetchOnMount: ({ state }) => state.isInvalidated,
     placeholderData: () =>
       queryClient
         .getQueryData<Awaited<ReturnType<typeof getProjects>>>([

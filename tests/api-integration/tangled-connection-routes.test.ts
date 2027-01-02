@@ -10,10 +10,10 @@ import {
 
 const upstream = vi.hoisted(() => ({ available: true, renamed: false }));
 vi.mock("../../apps/api/src/plugins/tangled/request-json", () => ({
-  requestTangledJson: async () => {
+  requestTangledJson: async (url: URL) => {
     if (!upstream.available) throw new Error("upstream-unavailable");
     return {
-      uri: "at://did:plc:sjazesp3pinxlmgju2va46jd/org.tangled.repo.manifest/self",
+      uri: `at://${url.searchParams.get("repoDid")}/org.tangled.repo.manifest/self`,
       value: {
         $type: "org.tangled.repo.manifest",
         declaration: {
@@ -176,6 +176,39 @@ describe("Tangled project connection routes", () => {
     expect(await db.query.integrationTable.findFirst()).toMatchObject({
       isActive: false,
     });
+  });
+
+  it("connects, updates and disconnects several repositories independently", async () => {
+    const manager = await fixture("admin");
+    mockAuthenticatedSession(manager.user);
+    const { app } = createApp();
+    const projectId = manager.project.id;
+    const connect = async (repositoryDid: string) =>
+      request(app, projectId, "POST", {
+        ...connection,
+        repositoryDid,
+      });
+    const first = await (await connect(connection.repositoryDid)).json();
+    const second = await (
+      await connect("did:plc:ewvi7nxzyoun6zhxrhs64oiz")
+    ).json();
+    expect((await connect(connection.repositoryDid)).status).toBe(409);
+    const list = async () => {
+      const response = await request(app, `${projectId}/integrations`, "GET");
+      const body = await response.text();
+      expect(body).not.toContain(connection.webhookSecret);
+      return JSON.parse(body);
+    };
+    expect(await list()).toEqual([first, second]);
+
+    const change = { isActive: false };
+    expect((await request(app, projectId, "PATCH", change)).status).toBe(409);
+    expect((await request(app, projectId, "DELETE")).status).toBe(409);
+    const only = `${projectId}?integrationId=${second.integrationId}`;
+    expect((await request(app, only, "PATCH", change)).status).toBe(200);
+    expect(await list()).toEqual([first, { ...second, isActive: false }]);
+    expect((await request(app, only, "DELETE")).status).toBe(200);
+    expect(await list()).toEqual([first]);
   });
 
   it("rejects invalid create and update request bodies", async () => {

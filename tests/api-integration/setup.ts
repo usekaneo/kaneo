@@ -111,6 +111,7 @@ process.env.CUSTOM_OAUTH_AUTO_LOGIN = "";
 process.env.CUSTOM_OAUTH_NAME = "";
 process.env.CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS = "";
 process.env.CUSTOM_OAUTH_ACCOUNT_URL = "";
+process.env.CUSTOM_OAUTH_EMAIL_VERIFIED_CLAIM = "";
 process.env.DEVICE_AUTH_CLIENT_IDS = "kaneo-cli";
 
 afterEach(() => {

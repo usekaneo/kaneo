@@ -9,8 +9,10 @@ import {
 import { useUpdateTaskAssignee } from "@/hooks/mutations/task/use-update-task-assignee";
 import useGetMembersOfProjects from "@/hooks/queries/workspace-users/use-get-members-of-projects";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
+import { getTaskAssigneeIds } from "@/lib/task-assignees";
 import { toast } from "@/lib/toast";
 import type Task from "@/types/task";
+import { assigneeChange } from "./menus/assignee-change";
 import { assigneeMenuOptions } from "./menus/assignee-menu-options";
 
 type SubtaskAssigneePopoverProps = {
@@ -35,15 +37,17 @@ export default function SubtaskAssigneePopover({
 
   if (!canAssignTasks()) return <>{children}</>;
 
-  const current = tasks.every((task) => task.userId === tasks[0]?.userId)
-    ? (tasks[0]?.userId ?? null)
-    : undefined;
+  const idsByTask = tasks.map(getTaskAssigneeIds);
+  const selectedIds = (idsByTask[0] ?? []).filter((id) =>
+    idsByTask.every((ids) => ids.includes(id)),
+  );
 
-  const changeAssignee = async (userId: string) => {
-    setOpen(false);
+  const changeAssignee = async (value: string) => {
+    if (!value) setOpen(false);
+    const change = assigneeChange(value, selectedIds);
     try {
       await Promise.all(
-        tasks.map((task) => updateTaskAssignee({ ...task, userId })),
+        tasks.map((task) => updateTaskAssignee({ task, change })),
       );
     } catch (error) {
       toast.error(
@@ -63,7 +67,8 @@ export default function SubtaskAssigneePopover({
           placeholder={t("tasks:bulk.assigneePlaceholder")}
           options={assigneeMenuOptions(
             members,
-            current,
+            selectedIds,
+            idsByTask.every((ids) => ids.length === 0),
             t("tasks:popover.assignee.unassigned"),
           )}
           onSelect={changeAssignee}

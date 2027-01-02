@@ -63,7 +63,7 @@ export function mapIssue(
     priority: mapPriority(issue.priority),
     ...mapDueDate(issue.dueDate),
     ...(createdAt ? { createdAt } : {}),
-    ...(assignee ? { assignee } : {}),
+    assignees: assignee ? [assignee] : [],
     labelKeys: issue.labels.nodes.map((label) => label.id),
     comments,
   };

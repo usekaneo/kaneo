@@ -18,6 +18,8 @@ import { resolveImportTaskStatus } from "../resolve-import-task-status";
 import { claimTaskNumber } from "./claim-task-numbers";
 import { nextTaskPosition } from "./next-task-position";
 import { resolveImportAssignees } from "../resolve-import-assignees";
+import { normalizeAssigneeIds } from "../assignees/next-assignee-ids";
+import { insertCoAssignees } from "../assignees/write-task-assignees";
 
 type ImportTask = {
   title: string;
@@ -28,7 +30,11 @@ type ImportTask = {
   dueDate?: string | null;
   dueDateTimeZone?: string | null;
   userId?: string | null;
+  assigneeIds?: string[];
 };
+
+const assigneeReferences = (task: ImportTask) =>
+  normalizeAssigneeIds(task.assigneeIds ?? (task.userId ? [task.userId] : []));
 
 async function importTasks(
   projectId: string,
@@ -45,16 +51,8 @@ async function importTasks(
     });
   }
 
-  const assigneeIds = [
-    ...new Set(
-      tasksToImport
-        .map((task) => task.userId?.trim())
-        .filter((id): id is string => Boolean(id)),
-    ),
-  ];
-
   const assignees = await resolveImportAssignees(
-    assigneeIds,
+    [...new Set(tasksToImport.flatMap(assigneeReferences))],
     project.workspaceId,
   );
   const assignableIds = await filterUsersWithProjectAccess(
@@ -70,17 +68,27 @@ async function importTasks(
   const results = [];
 
   for (const taskData of tasksToImport) {
-    const reference = taskData.userId?.trim() || null;
-    const assigneeId = reference ? assignees.get(reference) : null;
+    const resolvedAssignees = assigneeReferences(taskData).map((reference) =>
+      assignees.get(reference),
+    );
+    const invalidAssignee = resolvedAssignees.findIndex(
+      (id) => !id || !assignableIds.has(id),
+    );
 
-    if (reference && (!assigneeId || !assignableIds.has(assigneeId))) {
+    if (invalidAssignee !== -1) {
       results.push({
         success: false,
-        error: assigneeId ? NO_PROJECT_ACCESS : NOT_ASSIGNABLE,
+        error: resolvedAssignees[invalidAssignee]
+          ? NO_PROJECT_ACCESS
+          : NOT_ASSIGNABLE,
         task: taskData,
       });
       continue;
     }
+    // An ID and an email address can name the same person.
+    const assigneeIds = normalizeAssigneeIds(
+      resolvedAssignees.flatMap((id) => id ?? []),
+    );
 
     if (!taskData.title.trim()) {
       results.push({
@@ -162,7 +170,7 @@ async function importTasks(
           .insert(taskTable)
           .values({
             projectId,
-            userId: assigneeId ?? null,
+            userId: assigneeIds[0] ?? null,
             title: taskData.title,
             status,
             columnId: column?.id ?? null,
@@ -174,6 +182,9 @@ async function importTasks(
             position,
           })
           .returning();
+
+        if (task)
+          await insertCoAssignees(tx, new Map([[task.id, assigneeIds]]));
 
         if (task && currentUserId) {
           await createActivities(

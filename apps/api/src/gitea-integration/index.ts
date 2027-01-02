@@ -5,13 +5,19 @@ import db from "../database";
 import { publishEvent } from "../events";
 import { integrationTable } from "../database/schema";
 import { scopeToProjectFromBody } from "../integrations/middleware";
-import { projectIdBody, projectIdParam } from "../integrations/schema";
+import { findRepositoryIntegration } from "../integrations/repositories/find-repository-integration";
+import {
+  importIssuesBody,
+  projectIdParam,
+  repositoryQuery,
+} from "../integrations/schema";
 import {
   apiRouter,
   type BaseVariables,
   createRoute,
   errorResponse,
   jsonResponse,
+  z,
 } from "../openapi";
 import { type GiteaConfig, validateGiteaConfig } from "../plugins/gitea/config";
 import { handleGiteaWebhookRequest } from "../plugins/gitea/webhook-handler";
@@ -24,6 +30,7 @@ import createGiteaIntegration from "./controllers/create-gitea-integration";
 import deleteGiteaIntegration from "./controllers/delete-gitea-integration";
 import getGiteaIntegration from "./controllers/get-gitea-integration";
 import { importGiteaIssues } from "./controllers/import-gitea-issues";
+import { listGiteaIntegrations } from "./controllers/list-gitea-integrations";
 import listGiteaRepositories from "./controllers/list-gitea-repositories";
 import { resolveVerificationToken } from "./controllers/resolve-verification-token";
 import verifyGiteaAccess from "./controllers/verify-gitea-access";
@@ -105,7 +112,32 @@ const getIntegrationRoute = createRoute({
   tags: ["Gitea"],
   summary: "Get Gitea integration",
   description:
-    "Get the Gitea integration for a project, or null when none is configured. The webhook secret is included only for callers with workspace:manage_settings.",
+    "Get the Gitea integration for a project, or null when none is configured. Returns the first connected repository unless integrationId is set. The webhook secret is included only for callers with workspace:manage_settings.",
+  middleware: [
+    workspaceAccess.fromProject("projectId"),
+    requireWorkspacePermission({ project: ["read"] }),
+  ] as const,
+  request: { params: projectIdParam, query: repositoryQuery },
+  responses: {
+    200: jsonResponse(
+      "Gitea integration details, or null",
+      giteaIntegrationSchema.nullable(),
+    ),
+    403: errorResponse(
+      "No access to the project, or missing project:read permission",
+    ),
+    404: errorResponse("Project not found"),
+  },
+});
+
+const listIntegrationsRoute = createRoute({
+  method: "get",
+  operationId: "listGiteaIntegrations",
+  path: "/project/{projectId}/integrations",
+  tags: ["Gitea"],
+  summary: "List connected Gitea repositories",
+  description:
+    "List every Gitea repository connected to a project, oldest connection first. The webhook secret is included only for callers with workspace:manage_settings.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["read"] }),
@@ -113,8 +145,8 @@ const getIntegrationRoute = createRoute({
   request: { params: projectIdParam },
   responses: {
     200: jsonResponse(
-      "Gitea integration details, or null",
-      giteaIntegrationSchema.nullable(),
+      "Connected Gitea repositories",
+      z.array(giteaIntegrationSchema),
     ),
     403: errorResponse(
       "No access to the project, or missing project:read permission",
@@ -130,7 +162,7 @@ const createIntegrationRoute = createRoute({
   tags: ["Gitea"],
   summary: "Create Gitea integration",
   description:
-    "Link a project to a Gitea repository, creating the webhook Gitea will post events to. Use the verify route first to confirm the token really reaches the repository.",
+    "Connect a Gitea repository to a project. A repository that is already connected is updated and keeps its settings and links; any other repository is added next to the existing ones. Kaneo generates the secret Gitea must send with each webhook. Use the verify route first to confirm the token really reaches the repository.",
   middleware: manageAccess,
   request: {
     params: projectIdParam,
@@ -160,6 +192,7 @@ const updateIntegrationRoute = createRoute({
   middleware: manageAccess,
   request: {
     params: projectIdParam,
+    query: repositoryQuery,
     body: {
       required: true,
       content: { "application/json": { schema: updateGiteaBody } },
@@ -172,7 +205,9 @@ const updateIntegrationRoute = createRoute({
       "No access to the project, or missing workspace:manage_settings",
     ),
     404: errorResponse("Project or integration not found"),
-    409: errorResponse("Integration changed; refresh before updating settings"),
+    409: errorResponse(
+      "Integration changed, or several repositories are connected and integrationId is missing",
+    ),
   },
 });
 
@@ -182,15 +217,18 @@ const deleteIntegrationRoute = createRoute({
   path: "/project/{projectId}",
   tags: ["Gitea"],
   summary: "Delete Gitea integration",
-  description: "Unlink a project from its Gitea repository.",
+  description: "Disconnect one Gitea repository.",
   middleware: manageAccess,
-  request: { params: projectIdParam },
+  request: { params: projectIdParam, query: repositoryQuery },
   responses: {
     200: jsonResponse("The integration was removed", giteaDeleteResultSchema),
     403: errorResponse(
       "No access to the project, or missing workspace:manage_settings",
     ),
     404: errorResponse("Project or Gitea integration not found"),
+    409: errorResponse(
+      "Several repositories are connected and integrationId is missing",
+    ),
   },
 });
 
@@ -209,7 +247,7 @@ const importIssuesRoute = createRoute({
   request: {
     body: {
       required: true,
-      content: { "application/json": { schema: projectIdBody } },
+      content: { "application/json": { schema: importIssuesBody } },
     },
   },
   responses: {
@@ -219,6 +257,9 @@ const importIssuesRoute = createRoute({
       "No access to the project, or missing task:create or task:update permission",
     ),
     404: errorResponse("Project not found"),
+    409: errorResponse(
+      "Several repositories are connected and integrationId is missing",
+    ),
   },
 });
 
@@ -242,23 +283,35 @@ const giteaIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
     const integration = await getGiteaIntegration(
       projectId,
       includeWebhookSecret,
+      c.req.valid("query").integrationId,
     );
     if (!integration) {
       return c.json(null, 200);
     }
     return c.json(integration, 200);
   })
+  .openapi(listIntegrationsRoute, async (c) => {
+    const { projectId } = c.req.valid("param");
+    const includeWebhookSecret = await hasWorkspacePermission(c, {
+      workspace: ["manage_settings"],
+    });
+    const integrations = await listGiteaIntegrations(
+      projectId,
+      includeWebhookSecret,
+    );
+    return c.json(integrations, 200);
+  })
   .openapi(createIntegrationRoute, async (c) => {
     const { projectId } = c.req.valid("param");
     const body = c.req.valid("json");
-    await createGiteaIntegration({
+    const stored = await createGiteaIntegration({
       projectId,
       baseUrl: body.baseUrl,
       accessToken: body.accessToken,
       repositoryOwner: body.repositoryOwner,
       repositoryName: body.repositoryName,
     });
-    const integration = await getGiteaIntegration(projectId, true);
+    const integration = await getGiteaIntegration(projectId, true, stored.id);
     if (!integration) {
       throw new HTTPException(500, { message: "Failed to load integration" });
     }
@@ -273,12 +326,11 @@ const giteaIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
     const { projectId } = c.req.valid("param");
     const body = c.req.valid("json");
 
-    const row = await db.query.integrationTable.findFirst({
-      where: and(
-        eq(integrationTable.projectId, projectId),
-        eq(integrationTable.type, "gitea"),
-      ),
-    });
+    const row = await findRepositoryIntegration(
+      projectId,
+      "gitea",
+      c.req.valid("query").integrationId,
+    );
 
     if (!row) {
       throw new HTTPException(404, { message: "Integration not found" });
@@ -297,6 +349,9 @@ const giteaIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
         commentTaskLinkOnGiteaIssue: body.commentTaskLinkOnGiteaIssue,
       };
     }
+
+    if (body.createIssues !== undefined)
+      config = { ...config, createIssues: body.createIssues };
 
     const validation = await validateGiteaConfig(config);
     if (!validation.valid) {
@@ -325,7 +380,7 @@ const giteaIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
         message: "Integration changed; refresh before updating settings",
       });
 
-    const updated = await getGiteaIntegration(projectId, true);
+    const updated = await getGiteaIntegration(projectId, true, row.id);
     if (!updated) {
       throw new HTTPException(500, { message: "Failed to load integration" });
     }
@@ -339,12 +394,19 @@ const giteaIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
   })
   .openapi(deleteIntegrationRoute, async (c) => {
     const { projectId } = c.req.valid("param");
-    const result = await deleteGiteaIntegration(projectId);
+    const result = await deleteGiteaIntegration(
+      projectId,
+      c.req.valid("query").integrationId,
+    );
     return c.json(result, 200);
   })
   .openapi(importIssuesRoute, async (c) => {
-    const { projectId } = c.req.valid("json");
-    const result = await importGiteaIssues(projectId, c.get("userId"));
+    const { projectId, integrationId } = c.req.valid("json");
+    const result = await importGiteaIssues(
+      projectId,
+      c.get("userId"),
+      integrationId,
+    );
     return c.json(result, 200);
   });
 

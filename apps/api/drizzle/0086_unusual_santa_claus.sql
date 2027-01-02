@@ -1,0 +1,2 @@
+ALTER TABLE "integration" DROP CONSTRAINT "integration_project_type_unique";--> statement-breakpoint
+CREATE UNIQUE INDEX "integration_project_single_type_unique" ON "integration" USING btree ("project_id","type") WHERE "integration"."type" not in ('github', 'gitea', 'gitlab', 'tangled');

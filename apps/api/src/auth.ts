@@ -116,9 +116,13 @@ import { checkWorkspaceName } from "./utils/check-workspace-name";
 import { checkWorkspaceRoleName } from "./utils/check-workspace-role-name";
 import {
   assertCustomOAuthEnv,
+  parseEmailVerifiedClaim,
   parseManagedProfileFields,
 } from "./utils/custom-oauth-env";
-import { mapCustomOAuthProfileToUser } from "./utils/custom-oauth-profile";
+import {
+  isCustomOAuthEmailVerified,
+  mapCustomOAuthProfileToUser,
+} from "./utils/custom-oauth-profile";
 import {
   isCustomOAuthCallback,
   rememberCustomOAuthProfile,
@@ -692,10 +696,21 @@ export const auth = betterAuth({
           pkce: process.env.CUSTOM_AUTH_PKCE !== "false",
           mapProfileToUser: (profile) => {
             rememberCustomOAuthProfile(profile);
-            return mapCustomOAuthProfileToUser(
-              profile,
-              parseManagedProfileFields(),
-            );
+            const verifiedClaim = parseEmailVerifiedClaim();
+            return {
+              ...mapCustomOAuthProfileToUser(
+                profile,
+                parseManagedProfileFields(),
+              ),
+              ...(verifiedClaim
+                ? {
+                    emailVerified: isCustomOAuthEmailVerified(
+                      profile,
+                      verifiedClaim,
+                    ),
+                  }
+                : {}),
+            };
           },
         },
       ],

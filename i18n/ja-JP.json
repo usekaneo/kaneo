@@ -2472,6 +2472,7 @@
 			"webhookUrlLabel": "Webhook URL"
 		},
 		"codeHosting": {
+			"addRepository": "リポジトリを追加",
 			"browse": "参照",
 			"changeToken": "トークンを変更",
 			"checking": "アクセスを確認しています…",
@@ -2479,6 +2480,10 @@
 			"chooseRepositoryTitle": "リポジトリを選択",
 			"connectProject": "プロジェクトを接続",
 			"connectRepository": "リポジトリを接続",
+			"createIssuesDisabled": "新しいタスクはこのリポジトリに Issue を作成しなくなりました。",
+			"createIssuesEnabled": "新しいタスクはこのリポジトリに Issue を作成するようになりました。",
+			"createIssuesHint": "新しいタスクごとに、ここに Issue を作成します。リンク済みの Issue は、この設定に関係なく同期されます。",
+			"createIssuesTitle": "新しいタスクの Issue を作成する",
 			"copied": "コピーしました",
 			"copyFailed": "クリップボードにコピーできませんでした。",
 			"copySecret": "シークレットをコピー",
@@ -3215,6 +3220,7 @@
 	"activity": {
 		"assignedToSelf": "がタスクを自分に割り当てました",
 		"unassigned": "が担当者の割り当てを解除しました",
+		"unassignedPerson": "{{name}}の割り当てを解除しました",
 		"assignedTo": "がタスクを {{name}} に割り当てました",
 		"changedStatus": "がステータスを {{from}} から {{to}} に変更しました",
 		"changedPriority": "が優先度を {{from}} から {{to}} に変更しました",
@@ -3554,7 +3560,12 @@
 			"searchError": "タスクを読み込めませんでした",
 			"searchPlaceholder": "タスクを検索...",
 			"searchPrompt": "入力してタスクを検索",
-			"parentIndicator": "{{title}} のサブタスク"
+			"parentIndicator": "{{title}} のサブタスク",
+			"nestedCount_other": "サブタスク {{count}} 件",
+			"moveTitle": "サブタスクも移動しますか？",
+			"moveDescription": "これらのサブタスクは、親タスクと一緒に {{status}} へ移動できます。",
+			"moveKeep": "サブタスクはそのまま",
+			"moveConfirm": "サブタスクを移動"
 		},
 		"properties": {
 			"title": "プロパティ",
@@ -3678,7 +3689,9 @@
 			"fields": {
 				"position": "手動 (位置)",
 				"createdAt": "作成日",
+				"updatedAt": "最終更新日",
 				"priority": "優先度",
+				"startDate": "開始日",
 				"dueDate": "期限",
 				"title": "タイトル",
 				"number": "タスク番号"
@@ -3920,6 +3933,20 @@
 			"layout": "レイアウト",
 			"includeSubtasks": "サブタスクを含める",
 			"useProjectDefault": "プロジェクトの既定値を使用"
+		},
+		"savedViews": {
+			"title": "保存済みビュー",
+			"empty": "現在のフィルター、並べ替え、レイアウトを保存すると、後で開き直せます。",
+			"saveCurrent": "現在のビューを保存",
+			"name": "ビュー名",
+			"save": "保存",
+			"actions": "{{name}} の操作",
+			"rename": "名前を変更",
+			"update": "現在のビューで更新",
+			"updated": "ビューを更新しました",
+			"deleteTitle": "「{{name}}」を削除しますか？",
+			"deleteDescription": "削除されるのは保存済みビューのみです。タスクは変わりません。",
+			"loadError": "保存済みビューを読み込めませんでした。"
 		},
 		"filterBar": {
 			"label": "適用中のフィルター",

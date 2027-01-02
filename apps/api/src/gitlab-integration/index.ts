@@ -5,13 +5,19 @@ import db from "../database";
 import { publishEvent } from "../events";
 import { integrationTable } from "../database/schema";
 import { scopeToProjectFromBody } from "../integrations/middleware";
-import { projectIdBody, projectIdParam } from "../integrations/schema";
+import { findRepositoryIntegration } from "../integrations/repositories/find-repository-integration";
+import {
+  importIssuesBody,
+  projectIdParam,
+  repositoryQuery,
+} from "../integrations/schema";
 import {
   apiRouter,
   type BaseVariables,
   createRoute,
   errorResponse,
   jsonResponse,
+  z,
 } from "../openapi";
 import {
   type GitlabConfig,
@@ -28,6 +34,7 @@ import createGitlabIntegration from "./controllers/create-gitlab-integration";
 import deleteGitlabIntegration from "./controllers/delete-gitlab-integration";
 import getGitlabIntegration from "./controllers/get-gitlab-integration";
 import { importGitlabIssues } from "./controllers/import-gitlab-issues";
+import { listGitlabIntegrations } from "./controllers/list-gitlab-integrations";
 import listGitlabProjects from "./controllers/list-gitlab-projects";
 import verifyGitlabAccess from "./controllers/verify-gitlab-access";
 import {
@@ -110,7 +117,32 @@ const getIntegrationRoute = createRoute({
   tags: ["GitLab"],
   summary: "Get GitLab integration",
   description:
-    "Get the GitLab integration for a project, or null when none is configured. The masked access token and the webhook secret are included only for callers with workspace:manage_settings.",
+    "Get the GitLab integration for a project, or null when none is configured. Returns the first connected repository unless integrationId is set. The masked access token and the webhook secret are included only for callers with workspace:manage_settings.",
+  middleware: [
+    workspaceAccess.fromProject("projectId"),
+    requireWorkspacePermission({ project: ["read"] }),
+  ] as const,
+  request: { params: projectIdParam, query: repositoryQuery },
+  responses: {
+    200: jsonResponse(
+      "GitLab integration details, or null",
+      gitlabIntegrationSchema.nullable(),
+    ),
+    403: errorResponse(
+      "No access to the project, or missing project:read permission",
+    ),
+    404: errorResponse("Project not found"),
+  },
+});
+
+const listIntegrationsRoute = createRoute({
+  method: "get",
+  operationId: "listGitlabIntegrations",
+  path: "/project/{projectId}/integrations",
+  tags: ["GitLab"],
+  summary: "List connected GitLab repositories",
+  description:
+    "List every GitLab repository connected to a project, oldest connection first. The masked access token and the webhook secret are included only for callers with workspace:manage_settings.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["read"] }),
@@ -118,8 +150,8 @@ const getIntegrationRoute = createRoute({
   request: { params: projectIdParam },
   responses: {
     200: jsonResponse(
-      "GitLab integration details, or null",
-      gitlabIntegrationSchema.nullable(),
+      "Connected GitLab repositories",
+      z.array(gitlabIntegrationSchema),
     ),
     403: errorResponse(
       "No access to the project, or missing project:read permission",
@@ -135,7 +167,7 @@ const createIntegrationRoute = createRoute({
   tags: ["GitLab"],
   summary: "Create GitLab integration",
   description:
-    "Link a project to a GitLab project. Kaneo generates the secret GitLab must send with each webhook; add the webhook in GitLab afterwards. Use the verify route first to confirm the token really reaches the project.",
+    "Connect a GitLab project to a Kaneo project. A GitLab project that is already connected is updated and keeps its settings and links; any other one is added next to the existing ones. Kaneo generates the secret GitLab must send with each webhook; add the webhook in GitLab afterwards. Use the verify route first to confirm the token really reaches the project.",
   middleware: manageAccess,
   request: {
     params: projectIdParam,
@@ -168,6 +200,7 @@ const updateIntegrationRoute = createRoute({
   middleware: manageAccess,
   request: {
     params: projectIdParam,
+    query: repositoryQuery,
     body: {
       required: true,
       content: { "application/json": { schema: updateGitlabBody } },
@@ -180,7 +213,9 @@ const updateIntegrationRoute = createRoute({
       "No access to the project, or missing workspace:manage_settings",
     ),
     404: errorResponse("Project or integration not found"),
-    409: errorResponse("Integration changed; refresh before updating settings"),
+    409: errorResponse(
+      "Integration changed, or several repositories are connected and integrationId is missing",
+    ),
   },
 });
 
@@ -190,15 +225,18 @@ const deleteIntegrationRoute = createRoute({
   path: "/project/{projectId}",
   tags: ["GitLab"],
   summary: "Delete GitLab integration",
-  description: "Unlink a project from its GitLab project.",
+  description: "Disconnect one GitLab project.",
   middleware: manageAccess,
-  request: { params: projectIdParam },
+  request: { params: projectIdParam, query: repositoryQuery },
   responses: {
     200: jsonResponse("The integration was removed", gitlabDeleteResultSchema),
     403: errorResponse(
       "No access to the project, or missing workspace:manage_settings",
     ),
     404: errorResponse("Project or GitLab integration not found"),
+    409: errorResponse(
+      "Several repositories are connected and integrationId is missing",
+    ),
   },
 });
 
@@ -217,7 +255,7 @@ const importIssuesRoute = createRoute({
   request: {
     body: {
       required: true,
-      content: { "application/json": { schema: projectIdBody } },
+      content: { "application/json": { schema: importIssuesBody } },
     },
   },
   responses: {
@@ -227,6 +265,9 @@ const importIssuesRoute = createRoute({
       "No access to the project, or missing task:create or task:update permission",
     ),
     404: errorResponse("Project not found"),
+    409: errorResponse(
+      "Several repositories are connected and integrationId is missing",
+    ),
   },
 });
 
@@ -253,23 +294,38 @@ const gitlabIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
     const includeSecrets = await hasWorkspacePermission(c, {
       workspace: ["manage_settings"],
     });
-    const integration = await getGitlabIntegration(projectId, includeSecrets);
+    const integration = await getGitlabIntegration(
+      projectId,
+      includeSecrets,
+      c.req.valid("query").integrationId,
+    );
     if (!integration) {
       return c.json(null, 200);
     }
     return c.json(integration, 200);
   })
+  .openapi(listIntegrationsRoute, async (c) => {
+    const { projectId } = c.req.valid("param");
+    const includeSecrets = await hasWorkspacePermission(c, {
+      workspace: ["manage_settings"],
+    });
+    const integrations = await listGitlabIntegrations(
+      projectId,
+      includeSecrets,
+    );
+    return c.json(integrations, 200);
+  })
   .openapi(createIntegrationRoute, async (c) => {
     const { projectId } = c.req.valid("param");
     const body = c.req.valid("json");
-    await createGitlabIntegration({
+    const stored = await createGitlabIntegration({
       projectId,
       baseUrl: body.baseUrl,
       accessToken: body.accessToken,
       tokenType: tokenTypeOf(body),
       projectPath: body.projectPath,
     });
-    const integration = await getGitlabIntegration(projectId, true);
+    const integration = await getGitlabIntegration(projectId, true, stored.id);
     if (!integration) {
       throw new HTTPException(500, { message: "Failed to load integration" });
     }
@@ -284,12 +340,11 @@ const gitlabIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
     const { projectId } = c.req.valid("param");
     const body = c.req.valid("json");
 
-    const row = await db.query.integrationTable.findFirst({
-      where: and(
-        eq(integrationTable.projectId, projectId),
-        eq(integrationTable.type, "gitlab"),
-      ),
-    });
+    const row = await findRepositoryIntegration(
+      projectId,
+      "gitlab",
+      c.req.valid("query").integrationId,
+    );
 
     if (!row) {
       throw new HTTPException(404, { message: "Integration not found" });
@@ -308,6 +363,9 @@ const gitlabIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
         commentTaskLinkOnGitlabIssue: body.commentTaskLinkOnGitlabIssue,
       };
     }
+
+    if (body.createIssues !== undefined)
+      config = { ...config, createIssues: body.createIssues };
 
     const validation = await validateGitlabConfig(config);
     if (!validation.valid) {
@@ -336,7 +394,7 @@ const gitlabIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
         message: "Integration changed; refresh before updating settings",
       });
 
-    const updated = await getGitlabIntegration(projectId, true);
+    const updated = await getGitlabIntegration(projectId, true, row.id);
     if (!updated) {
       throw new HTTPException(500, { message: "Failed to load integration" });
     }
@@ -350,12 +408,19 @@ const gitlabIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
   })
   .openapi(deleteIntegrationRoute, async (c) => {
     const { projectId } = c.req.valid("param");
-    const result = await deleteGitlabIntegration(projectId);
+    const result = await deleteGitlabIntegration(
+      projectId,
+      c.req.valid("query").integrationId,
+    );
     return c.json(result, 200);
   })
   .openapi(importIssuesRoute, async (c) => {
-    const { projectId } = c.req.valid("json");
-    const result = await importGitlabIssues(projectId, c.get("userId"));
+    const { projectId, integrationId } = c.req.valid("json");
+    const result = await importGitlabIssues(
+      projectId,
+      c.get("userId"),
+      integrationId,
+    );
     return c.json(result, 200);
   });
 

@@ -1,6 +1,6 @@
 import type { WorkspaceBoardQuery } from "@/fetchers/task/get-workspace-board";
 import { workspaceDueTime } from "./workspace-due-time";
-import { UNASSIGNED_ASSIGNEE_FILTER } from "@/lib/task-filters/unassigned-assignee-filter";
+import { assigneeFilterValues } from "@/lib/task-filters/assignee-filter-values";
 import type Task from "@/types/task";
 
 type QueryTask = Pick<
@@ -8,6 +8,7 @@ type QueryTask = Pick<
   "projectId" | "status" | "priority" | "dueDate" | "dueDateTimeZone"
 > & {
   userId?: string | null;
+  assignees?: Task["assignees"];
 };
 
 function listed(filter: string | undefined, value: string | null | undefined) {
@@ -27,7 +28,9 @@ export function matchesWorkspaceBoardQuery(
     !listed(query.projectIds, task.projectId) ||
     !listed(query.status, task.status) ||
     !listed(query.priority, task.priority) ||
-    !listed(query.assigneeIds, task.userId ?? UNASSIGNED_ASSIGNEE_FILTER)
+    !assigneeFilterValues(task).some((value) =>
+      listed(query.assigneeIds, value),
+    )
   ) {
     return false;
   }

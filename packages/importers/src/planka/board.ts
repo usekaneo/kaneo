@@ -77,20 +77,13 @@ export function mapBoard(
     }
   }
 
-  let extraMembers = 0;
   let hiddenEmails = 0;
   const usedLabelIds = new Set<string>();
 
   const tasks: ImportedTask[] = cards.map((card) => {
     const memberIds = memberIdsByCard.get(card.id) ?? [];
-    if (memberIds.length > 1) extraMembers++;
-
-    let assignee: ImportedPerson | undefined;
-    const firstMemberId = memberIds[0];
-    if (firstMemberId) {
-      assignee = toPerson(usersById.get(firstMemberId));
-      if (!assignee.email) hiddenEmails++;
-    }
+    const assignees = memberIds.map((id) => toPerson(usersById.get(id)));
+    if (assignees.some((assignee) => !assignee.email)) hiddenEmails++;
 
     const labelKeys = [
       ...new Set(
@@ -115,7 +108,7 @@ export function mapBoard(
       priority: DEFAULT_PRIORITY,
       ...mapDueDate(card.dueDate),
       ...(createdAt ? { createdAt } : {}),
-      ...(assignee ? { assignee } : {}),
+      assignees,
       labelKeys,
       comments: mapComments(commentsByCardId.get(card.id), usersById),
     };
@@ -166,14 +159,9 @@ export function mapBoard(
       `${count(attachments, "attachment")} ${attachments === 1 ? "was" : "were"} not imported.`,
     );
   }
-  if (extraMembers > 0) {
-    warnings.push(
-      `${count(extraMembers, "card")} had more than one member. Kaneo keeps one assignee per task, so only the first member was assigned.`,
-    );
-  }
   if (hiddenEmails > 0) {
     warnings.push(
-      `PLANKA hid the assignee email on ${count(hiddenEmails, "card")}. Connect with a PLANKA admin account so assignees can be matched by email.`,
+      `PLANKA hid an assignee email on ${count(hiddenEmails, "card")}. Connect with a PLANKA admin account so assignees can be matched by email.`,
     );
   }
   if (externalLinks > 0) {

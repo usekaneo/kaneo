@@ -9,7 +9,9 @@ const DEFAULT_SORT: SortConfig = {
 const SORT_FIELD_MAP: Record<SortField, true> = {
   position: true,
   createdAt: true,
+  updatedAt: true,
   priority: true,
+  startDate: true,
   dueDate: true,
   title: true,
   number: true,
@@ -34,7 +36,7 @@ function isSortDirection(value: unknown): value is SortDirection {
   return SORT_DIRECTIONS.includes(value as SortDirection);
 }
 
-function normalizeSort(value: unknown): SortConfig {
+export function normalizeSort(value: unknown): SortConfig {
   if (!value || typeof value !== "object") {
     return DEFAULT_SORT;
   }

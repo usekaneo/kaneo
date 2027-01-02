@@ -37,6 +37,8 @@ export type KaneoBoardTask = {
   createdAt?: string | null;
   userId: string | null;
   assigneeName?: string | null;
+  /** Missing on instances that keep one assignee per task. */
+  assignees?: { id: string; name?: string | null }[];
   labels?: KaneoLabel[];
   externalLinks?: KaneoExternalLink[];
 };

@@ -15,6 +15,7 @@ import { PriorityIcon, StatusIcon } from "@/components/icons";
 import { assigneeOptions, priorityOptions } from "@/components/picker-options";
 import { OptionSheet, Sheet } from "@/components/sheet";
 import { Txt } from "@/components/text";
+import { taskAssignees } from "@/lib/task-assignees";
 import {
   Button,
   Chip,
@@ -282,9 +283,8 @@ export function QuickActionsSheet({
     onClose();
   };
   const targets = lanes.filter((l) => l.status !== STATUS_ARCHIVED);
-  const assignee = members.find(
-    (m) => m.id === (task?.assigneeId ?? task?.userId),
-  );
+  const assignees = task ? taskAssignees(task) : [];
+  const assigneeIds = assignees.map((assignee) => assignee.id);
   const act = (fn: () => void) => () => {
     onClose();
     fn();
@@ -409,7 +409,7 @@ export function QuickActionsSheet({
               ) : null}
             </View>
             <View style={{ padding: 8 }}>
-              {task.assigneeId !== currentUserId
+              {!assigneeIds.includes(currentUserId)
                 ? row(
                     <UserRound size={18} color={c.ink2} />,
                     t("mobile:board.assignToMe"),
@@ -420,8 +420,7 @@ export function QuickActionsSheet({
                 <Users size={18} color={c.ink2} />,
                 t("mobile:board.assignee"),
                 () => setNextPicker("assignee"),
-                assignee?.name ??
-                  task.assigneeName ??
+                assignees.map((assignee) => assignee.name).join(", ") ||
                   t("mobile:board.unassigned"),
               )}
               {row(
@@ -466,7 +465,7 @@ export function QuickActionsSheet({
         title={t("mobile:board.assignee")}
         searchable
         searchPlaceholder={t("mobile:board.searchPeople")}
-        selected={task?.assigneeId ?? task?.userId ?? null}
+        selected={assigneeIds.length ? assigneeIds : null}
         options={assigneeOptions(
           members,
           currentUserId,
