@@ -3,6 +3,7 @@ type StorageErrorShape = {
   code?: unknown;
   Code?: unknown;
   cause?: { code?: unknown };
+  statusCode?: unknown;
   $metadata?: { httpStatusCode?: unknown };
   $response?: { statusCode?: unknown };
 };
@@ -12,7 +13,10 @@ export function describeStorageError(error: unknown) {
     return { name: typeof error };
   }
   const shape = error as StorageErrorShape;
-  const status = shape.$metadata?.httpStatusCode ?? shape.$response?.statusCode;
+  const status =
+    shape.$metadata?.httpStatusCode ??
+    shape.$response?.statusCode ??
+    shape.statusCode;
   const code = shape.Code ?? shape.code ?? shape.cause?.code;
   return {
     name: typeof shape.name === "string" ? shape.name : "Error",

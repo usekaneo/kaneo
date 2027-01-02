@@ -411,16 +411,24 @@ jobs:
             server /tmp/minio --address :9000
           curl --fail --retry 30 --retry-all-errors --retry-delay 1 --max-time 5 \
             http://127.0.0.1:59039/minio/health/ready
+      - name: Start disposable Azure storage
+        run: |
+          docker run -d --name kaneo-azurite-ci -p 127.0.0.1:59040:10000 \
+            -e AZURITE_ACCOUNTS=localtest:bG9jYWwtdGVzdC1zZWNyZXQtb25seQ== \
+            mcr.microsoft.com/azure-storage/azurite@sha256:c26024d62bf4a5b88a40968afd217234c00e1fc9a4790dc6105d1ca7979f6eec \
+            azurite-blob --blobHost 0.0.0.0 --inMemoryPersistence --skipApiVersionCheck
+          curl --silent --retry 30 --retry-all-errors --retry-delay 1 --max-time 5 \
+            http://127.0.0.1:59040/
       - name: Verify signed uploads against real storage
         env:
           KANEO_STORAGE_TEST_ENDPOINT: http://127.0.0.1:59039
         run: pnpm --filter @kaneo/api exec vp test run --config vitest.storage.config.ts
       - name: Storage logs
         if: failure()
-        run: docker logs kaneo-storage-ci
+        run: docker logs kaneo-storage-ci; docker logs kaneo-azurite-ci
       - name: Remove disposable storage
         if: always()
-        run: docker rm -f -v kaneo-storage-ci
+        run: docker rm -f -v kaneo-storage-ci kaneo-azurite-ci
 
   split-images:
     runs-on: blacksmith-4vcpu-ubuntu-2404
