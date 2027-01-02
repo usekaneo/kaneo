@@ -13,6 +13,15 @@ import {
 import useGlobalSearch from "@/hooks/queries/search/use-global-search";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 
+type LinkableTask = {
+  id: string;
+  title: string;
+  status?: string;
+  taskNumber?: number | null;
+  projectSlug?: string;
+  projectName?: string;
+};
+
 type TaskLinkPickerProps = {
   workspaceId: string;
   label: string;
@@ -22,6 +31,8 @@ type TaskLinkPickerProps = {
   isError: boolean;
   isLinking: boolean;
   footer?: ReactNode;
+  /** Read once on open and listed until the user types. */
+  getSuggestions?: () => LinkableTask[];
   onSelect: (taskId: string) => void;
   onClose: () => void;
 };
@@ -35,11 +46,13 @@ export function TaskLinkPicker({
   isError,
   isLinking,
   footer,
+  getSuggestions,
   onSelect,
   onClose,
 }: TaskLinkPickerProps) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
+  const [suggestions] = useState(() => getSuggestions?.() ?? []);
   const debouncedQuery = useDebouncedValue(query.trim(), 200);
   const search = useGlobalSearch({
     workspaceId,
@@ -49,12 +62,13 @@ export function TaskLinkPicker({
   });
   const waiting = query.trim() !== debouncedQuery || search.isFetching;
   const failed = search.isError || isError;
+  const candidates: LinkableTask[] = debouncedQuery
+    ? (search.data?.results ?? []).filter((item) => item.type === "task")
+    : suggestions;
   const items =
-    waiting || failed || !debouncedQuery
+    waiting || failed
       ? []
-      : (search.data?.results ?? []).filter(
-          (item) => item.type === "task" && !excludedIds.has(item.id),
-        );
+      : candidates.filter((item) => !excludedIds.has(item.id));
 
   return (
     <CommandDialog open onOpenChange={(open) => !open && onClose()}>
@@ -82,7 +96,7 @@ export function TaskLinkPicker({
               </CommandEmpty>
             )}
             <CommandList>
-              {(item: (typeof items)[number]) => (
+              {(item: LinkableTask) => (
                 <CommandItem
                   key={item.id}
                   value={item.id}
@@ -96,6 +110,11 @@ export function TaskLinkPicker({
                     </span>
                   )}
                   <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                  {item.status === "archived" && (
+                    <span className="shrink-0 text-muted-foreground text-xs">
+                      {t("tasks:status.archived")}
+                    </span>
+                  )}
                   {item.projectName && (
                     <span className="max-w-2/5 shrink-0 truncate text-muted-foreground text-xs">
                       {item.projectName}

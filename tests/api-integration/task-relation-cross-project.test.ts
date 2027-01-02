@@ -145,3 +145,29 @@ it("finds tasks by their bare number ahead of title matches", async () => {
     ((await search.json()) as SearchBody).results.map(({ id }) => id),
   ).toEqual(["numbered", "titled"]);
 });
+
+it("treats wildcard characters in a search as plain text", async () => {
+  const ctx = await createRestrictedWorkspace();
+  await db.insert(schema.taskTable).values([
+    {
+      id: "literal",
+      projectId: ctx.beta.id,
+      title: "Save 50%_\\ now",
+      number: 5,
+    },
+    { id: "similar", projectId: ctx.beta.id, title: "Save 500 now", number: 6 },
+  ]);
+  mockAuthenticatedSession(ctx.owner);
+
+  for (const query of ["50%", "%_", "_\\"]) {
+    const params = new URLSearchParams({
+      workspaceId: ctx.workspace.id,
+      q: query,
+      type: "tasks",
+    });
+    const search = await projectAccessApi()(`/search?${params}`);
+    expect(
+      ((await search.json()) as SearchBody).results.map(({ id }) => id),
+    ).toEqual(["literal"]);
+  }
+});

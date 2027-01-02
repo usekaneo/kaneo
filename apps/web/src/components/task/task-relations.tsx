@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Ban, Link2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,6 +13,7 @@ import { toast } from "@/lib/toast";
 import type { RelationKind } from "./sections/relation-tag";
 import { SectionAddButton } from "./sections/section-add-button";
 import { SectionHeader } from "./sections/section-header";
+import { boardLinkSuggestions } from "./board-link-suggestions";
 import { TaskLinkPicker } from "./task-link-picker";
 import {
   buildRelationLink,
@@ -42,6 +44,7 @@ export default function TaskRelations({
   workspaceId,
 }: TaskRelationsProps) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const [commandOpen, setCommandOpen] = useState(false);
   const [selectedRelationType, setSelectedRelationType] =
     useState<RelationPickerMode>("related");
@@ -117,6 +120,11 @@ export default function TaskRelations({
     return workspaceUsers.members.find((member) => member.userId === userId);
   };
 
+  const excludedIds = unpickableTaskIds(
+    selectedRelationType,
+    taskId,
+    relations,
+  );
   const totalCount = nonSubtaskRelations.length;
 
   return (
@@ -172,11 +180,10 @@ export default function TaskRelations({
               ? t("tasks:relations.parentPlaceholder")
               : t("tasks:relations.searchPlaceholder")
           }
-          excludedIds={unpickableTaskIds(
-            selectedRelationType,
-            taskId,
-            relations,
-          )}
+          excludedIds={excludedIds}
+          getSuggestions={() =>
+            boardLinkSuggestions(queryClient, projectId, excludedIds)
+          }
           isPending={relationsPending}
           isError={relationsFailed}
           isLinking={createRelation.isPending}

@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import TaskRelations from "./task-relations";
 
@@ -112,6 +113,7 @@ beforeEach(() => {
           projectSlug: "API",
           projectName: "Backend",
           taskNumber: 9,
+          status: "archived",
         },
         { type: "task", id: "remote", title: "Already linked" },
         { type: "task", id: "current", title: "Current task" },
@@ -126,10 +128,21 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const renderRelations = () =>
+function renderRelations() {
+  const client = new QueryClient();
+  client.setQueryData(["tasks", "web"], {
+    slug: "WEB",
+    name: "Website",
+    columns: [
+      { tasks: [linked("local", "web", 2), linked("nearby", "web", 3)] },
+    ],
+  });
   render(
-    <TaskRelations taskId="current" projectId="web" workspaceId="workspace" />,
+    <QueryClientProvider client={client}>
+      <TaskRelations taskId="current" projectId="web" workspaceId="workspace" />
+    </QueryClientProvider>,
   );
+}
 
 it("labels tasks from other projects and opens them in their own project", () => {
   renderRelations();
@@ -160,6 +173,9 @@ it.each([
       name: "tasks:subtasks.addAction tasks:relations.title",
     }),
   );
+  // The loaded board is offered until the user types, without linked tasks.
+  expect(await screen.findByText("WEB-3")).toBeVisible();
+  expect(screen.queryByRole("option", { name: /Linked local/ })).toBeNull();
   fireEvent.click(
     screen.getByRole("button", { name: `tasks:relations.${mode}` }),
   );
@@ -176,6 +192,8 @@ it.each([
   expect(screen.queryByText("Already linked")).toBeNull();
   expect(screen.queryByText("Current task")).toBeNull();
   expect(await screen.findByText("API-9")).toBeVisible();
+  expect(screen.getByText("tasks:status.archived")).toBeVisible();
+  expect(screen.queryByText("WEB-3")).toBeNull();
 
   fireEvent.click(screen.getByText("Found task"));
   await waitFor(() =>
