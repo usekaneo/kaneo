@@ -1,7 +1,18 @@
-import { useNavigate } from "@tanstack/react-router";
-import { Ban, Link2, Search, X } from "lucide-react";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Ban, Link2, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CommandFooter } from "@/components/ui/command";
+import useCreateTaskRelation from "@/hooks/mutations/task-relation/use-create-task-relation";
+import useDeleteTaskRelation from "@/hooks/mutations/task-relation/use-delete-task-relation";
+import useGetTaskRelations from "@/hooks/queries/task-relation/use-get-task-relations";
+import useWorkspaceById from "@/hooks/queries/workspace/use-workspace-by-id";
+import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
+import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
+import { toast } from "@/lib/toast";
+import type { RelationKind } from "./sections/relation-tag";
+import { SectionAddButton } from "./sections/section-add-button";
+import { SectionHeader } from "./sections/section-header";
+import { TaskLinkPicker } from "./task-link-picker";
 import {
   buildRelationLink,
   findParentRelation,
@@ -11,47 +22,7 @@ import {
   type RelationPickerMode,
   useRelationPickerStore,
 } from "./task-relation-picker-store";
-import {
-  Command,
-  CommandCollection,
-  CommandDialog,
-  CommandDialogPopup,
-  CommandEmpty,
-  CommandFooter,
-  CommandGroup,
-  CommandGroupLabel,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandPanel,
-  CommandSeparator,
-} from "@/components/ui/command";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
-import useCreateTaskRelation from "@/hooks/mutations/task-relation/use-create-task-relation";
-import useDeleteTaskRelation from "@/hooks/mutations/task-relation/use-delete-task-relation";
-import useGetProject from "@/hooks/queries/project/use-get-project";
-import { useGetTasks } from "@/hooks/queries/task/use-get-tasks";
-import useGetTaskRelations from "@/hooks/queries/task-relation/use-get-task-relations";
-import useWorkspaceById from "@/hooks/queries/workspace/use-workspace-by-id";
-import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
-import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
-import { getColumnIcon } from "@/lib/column";
-import { toast } from "@/lib/toast";
-import type Task from "@/types/task";
-import { ReferenceAssigneeButton } from "./sections/reference-assignee-button";
-import { ReferenceStatusButton } from "./sections/reference-status-button";
-import { type RelationKind, RelationTag } from "./sections/relation-tag";
-import { SectionAddButton } from "./sections/section-add-button";
-import { SectionHeader } from "./sections/section-header";
-import { TaskReferenceRow } from "./sections/task-reference-row";
-import { useProjectSlugs } from "./sections/use-project-slugs";
-import SubtaskStatusPopover from "./subtask-status-popover";
+import { TaskRelationRow } from "./task-relation-row";
 
 const relationOrder: Record<RelationKind, number> = {
   blocked_by: 0,
@@ -65,38 +36,23 @@ type TaskRelationsProps = {
   workspaceId: string;
 };
 
-type TaskItem = {
-  id: string;
-  title: string;
-  number: number | null;
-  status: string;
-};
-
-type TaskGroup = {
-  value: string;
-  label: string;
-  items: TaskItem[];
-};
-
 export default function TaskRelations({
   taskId,
   projectId,
   workspaceId,
 }: TaskRelationsProps) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const [commandOpen, setCommandOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
   const [selectedRelationType, setSelectedRelationType] =
     useState<RelationPickerMode>("related");
   const relationRequest = useRelationPickerStore((state) => state.request);
   const clearRelationRequest = useRelationPickerStore((state) => state.clear);
 
-  const { data: relations = [] } = useGetTaskRelations(taskId);
-  const { data: projectData } = useGetTasks(projectId, {
-    refetchOnMount: false,
-  });
-  const { data: project } = useGetProject({ id: projectId, workspaceId });
+  const {
+    data: relations = [],
+    isPending: relationsPending,
+    isError: relationsFailed,
+  } = useGetTaskRelations(taskId);
   const workspace = useWorkspaceById(workspaceId);
   const { data: workspaceUsers } = useGetActiveWorkspaceUsers(
     workspace?.id ?? "",
@@ -105,7 +61,6 @@ export default function TaskRelations({
   const deleteRelation = useDeleteTaskRelation(taskId);
   const { canUpdateTasks } = useWorkspacePermission();
   const canEdit = canUpdateTasks();
-  const displayIdOf = useProjectSlugs(workspaceId);
 
   useEffect(() => {
     if (!relationRequest || relationRequest.taskId !== taskId) return;
@@ -114,12 +69,6 @@ export default function TaskRelations({
     setSelectedRelationType(relationRequest.mode);
     setCommandOpen(true);
   }, [relationRequest, taskId, canEdit, clearRelationRequest]);
-
-  useEffect(() => {
-    if (!commandOpen) {
-      setSearchQuery("");
-    }
-  }, [commandOpen]);
 
   const nonSubtaskRelations = relations.filter(
     (rel) => rel.relationType !== "subtask",
@@ -140,72 +89,8 @@ export default function TaskRelations({
     })
     .sort((a, b) => relationOrder[a.kind] - relationOrder[b.kind]);
 
-  const existingRelatedTaskIds = unpickableTaskIds(
-    selectedRelationType,
-    taskId,
-    relations,
-  );
-
-  const allTasks = useMemo(() => {
-    if (!projectData) return [];
-    const tasks: TaskItem[] = [];
-
-    if ("columns" in projectData && Array.isArray(projectData.columns)) {
-      for (const col of projectData.columns as Array<{
-        tasks: TaskItem[];
-      }>) {
-        if (col.tasks) {
-          for (const t of col.tasks) {
-            tasks.push(t);
-          }
-        }
-      }
-    }
-
-    return tasks;
-  }, [projectData]);
-
-  const finalStatusSlugs = useMemo(() => {
-    if (!projectData) return new Set<string>();
-    if ("columns" in projectData && Array.isArray(projectData.columns)) {
-      return new Set(
-        (projectData.columns as Array<{ id: string; isFinal?: boolean }>)
-          .filter((col) => col.isFinal)
-          .map((col) => col.id),
-      );
-    }
-    return new Set<string>();
-  }, [projectData]);
-
-  const columnIconBySlug = useMemo(() => {
-    const icons = new Map<string, string | null | undefined>();
-    if (!projectData) return icons;
-    if ("columns" in projectData && Array.isArray(projectData.columns)) {
-      for (const col of projectData.columns as Array<{
-        id: string;
-        icon?: string | null;
-      }>) {
-        icons.set(col.id, col.icon);
-      }
-    }
-    return icons;
-  }, [projectData]);
-
-  const filteredTasks = allTasks.filter(
-    (t) => !existingRelatedTaskIds.has(t.id),
-  );
-
-  const commandGroups = useMemo<TaskGroup[]>(() => {
-    return [
-      {
-        value: "tasks",
-        label: t("tasks:relations.tasksInProject"),
-        items: filteredTasks,
-      },
-    ];
-  }, [filteredTasks, t]);
-
   const handleLinkTask = async (pickedTaskId: string) => {
+    if (createRelation.isPending) return;
     const previousParent =
       selectedRelationType === "parent"
         ? findParentRelation(taskId, relations)
@@ -218,7 +103,6 @@ export default function TaskRelations({
         await deleteRelation.mutateAsync(previousParent.id);
       }
       setCommandOpen(false);
-      setSearchQuery("");
     } catch {
       toast.error(t("tasks:relations.linkError"));
     }
@@ -228,38 +112,10 @@ export default function TaskRelations({
     deleteRelation.mutate(relationId);
   };
 
-  const handleNavigateToTask = (linkedTaskId: string) => {
-    navigate({
-      to: "/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId",
-      params: { workspaceId, projectId, taskId: linkedTaskId },
-    });
-  };
-
   const getAssignee = (userId: string | null) => {
     if (!userId || !workspaceUsers?.members) return null;
     return workspaceUsers.members.find((member) => member.userId === userId);
   };
-
-  const buildTaskObject = (item: {
-    task: NonNullable<(typeof nonSubtaskRelations)[number]["sourceTask"]>;
-  }): Task => ({
-    id: item.task.id,
-    title: item.task.title,
-    number: item.task.number,
-    description: null,
-    status: item.task.status,
-    priority: item.task.priority,
-    startDate: null,
-    dueDate: null,
-    position: null,
-    createdAt: "",
-    updatedAt: "",
-    userId: item.task.userId,
-    assigneeId: item.task.userId,
-    assigneeName: item.task.assigneeName,
-    assigneeImage: "",
-    projectId: item.task.projectId,
-  });
 
   const totalCount = nonSubtaskRelations.length;
 
@@ -286,71 +142,18 @@ export default function TaskRelations({
         />
 
         <div className="flex flex-col">
-          {linkedRelations.map((item) => {
-            const assignee = getAssignee(item.task.userId);
-            const taskObj = buildTaskObject(item);
-            const isFinal = finalStatusSlugs.has(item.task.status);
-
-            return (
-              <ContextMenu key={item.id}>
-                <ContextMenuTrigger asChild>
-                  <TaskReferenceRow
-                    status={
-                      <SubtaskStatusPopover
-                        tasks={[taskObj]}
-                        projectId={item.task.projectId}
-                      >
-                        <ReferenceStatusButton
-                          aria-label={t("tasks:status.label")}
-                        >
-                          {getColumnIcon(
-                            item.task.status,
-                            isFinal,
-                            columnIconBySlug.get(item.task.status),
-                          )}
-                        </ReferenceStatusButton>
-                      </SubtaskStatusPopover>
-                    }
-                    displayId={displayIdOf(
-                      item.task.projectId,
-                      item.task.number,
-                    )}
-                    title={item.task.title}
-                    done={isFinal}
-                    onOpen={() => handleNavigateToTask(item.task.id)}
-                    tag={<RelationTag kind={item.kind} />}
-                    assignee={
-                      <ReferenceAssigneeButton
-                        tasks={[taskObj]}
-                        workspaceId={workspaceId}
-                        name={assignee?.user?.name ?? item.task.assigneeName}
-                        image={assignee?.user?.image}
-                      />
-                    }
-                  />
-                </ContextMenuTrigger>
-
-                <ContextMenuContent className="w-40">
-                  <ContextMenuItem
-                    onClick={() => handleNavigateToTask(item.task.id)}
-                  >
-                    <span>{t("tasks:relations.openTask")}</span>
-                  </ContextMenuItem>
-                  {canEdit && (
-                    <>
-                      <ContextMenuSeparator />
-                      <ContextMenuItem
-                        className="text-destructive"
-                        onClick={() => handleRemoveRelation(item.id)}
-                      >
-                        <span>{t("tasks:relations.removeRelation")}</span>
-                      </ContextMenuItem>
-                    </>
-                  )}
-                </ContextMenuContent>
-              </ContextMenu>
-            );
-          })}
+          {linkedRelations.map((item) => (
+            <TaskRelationRow
+              key={item.id}
+              linkedTask={item.task}
+              kind={item.kind}
+              projectId={projectId}
+              workspaceId={workspaceId}
+              assignee={getAssignee(item.task.userId)?.user}
+              canEdit={canEdit}
+              onRemove={() => handleRemoveRelation(item.id)}
+            />
+          ))}
 
           {totalCount === 0 && (
             <p className="px-2 py-1 text-muted-foreground text-xs">
@@ -360,62 +163,26 @@ export default function TaskRelations({
         </div>
       </section>
 
-      <CommandDialog open={commandOpen} onOpenChange={setCommandOpen}>
-        <CommandDialogPopup>
-          <Command items={commandGroups}>
-            <CommandInput
-              placeholder={
-                selectedRelationType === "parent"
-                  ? t("tasks:relations.parentPlaceholder")
-                  : t("tasks:relations.searchPlaceholder")
-              }
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            <CommandPanel>
-              <CommandEmpty>
-                <div className="text-center py-6">
-                  <Search className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-                  <p className="text-sm text-muted-foreground">
-                    {t("tasks:relations.noTasksFound")}
-                  </p>
-                </div>
-              </CommandEmpty>
-              <CommandList>
-                {(group: TaskGroup, groupIndex: number) => (
-                  <Fragment key={group.value}>
-                    <CommandGroup items={group.items}>
-                      <CommandGroupLabel>{group.label}</CommandGroupLabel>
-                      <CommandCollection>
-                        {(item: TaskItem) => (
-                          <CommandItem
-                            key={item.id}
-                            value={`${project?.slug}-${item.number} ${item.title}`}
-                            onClick={() => handleLinkTask(item.id)}
-                            className="flex items-center gap-3 py-2"
-                          >
-                            {getColumnIcon(
-                              item.status,
-                              false,
-                              columnIconBySlug.get(item.status),
-                            )}
-                            <span className="text-xs text-muted-foreground shrink-0 font-mono">
-                              {project?.slug}-{item.number}
-                            </span>
-                            <span className="text-sm truncate flex-1">
-                              {item.title}
-                            </span>
-                          </CommandItem>
-                        )}
-                      </CommandCollection>
-                    </CommandGroup>
-                    {groupIndex < commandGroups.length - 1 && (
-                      <CommandSeparator />
-                    )}
-                  </Fragment>
-                )}
-              </CommandList>
-            </CommandPanel>
+      {commandOpen && (
+        <TaskLinkPicker
+          workspaceId={workspaceId}
+          label={t("tasks:relations.selectTask")}
+          placeholder={
+            selectedRelationType === "parent"
+              ? t("tasks:relations.parentPlaceholder")
+              : t("tasks:relations.searchPlaceholder")
+          }
+          excludedIds={unpickableTaskIds(
+            selectedRelationType,
+            taskId,
+            relations,
+          )}
+          isPending={relationsPending}
+          isError={relationsFailed}
+          isLinking={createRelation.isPending}
+          onSelect={(pickedTaskId) => void handleLinkTask(pickedTaskId)}
+          onClose={() => setCommandOpen(false)}
+          footer={
             <CommandFooter>
               <div
                 className={`flex items-center gap-3 ${selectedRelationType === "parent" ? "hidden" : ""}`}
@@ -449,9 +216,9 @@ export default function TaskRelations({
                 {t("tasks:relations.selectTask")}
               </span>
             </CommandFooter>
-          </Command>
-        </CommandDialogPopup>
-      </CommandDialog>
+          }
+        />
+      )}
     </>
   );
 }

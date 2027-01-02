@@ -17,7 +17,7 @@ const globalSearchRoute = createRoute({
   tags: ["Search"],
   summary: "Global search",
   description:
-    "Search across tasks, projects, workspaces, comments, and activities in one workspace. Results are ranked by relevance and returned as a single flat list, each entry tagged with its `type`.",
+    "Search across tasks, projects, workspaces, comments, and activities in one workspace. Results are ranked by relevance and returned as a single flat list, each entry tagged with its `type`. A query that is only a number also matches task numbers.",
   middleware: [workspaceAccess.fromQuery(), requireSearchPermission] as const,
   request: { query: searchQuery },
   responses: {
