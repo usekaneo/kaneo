@@ -18,6 +18,15 @@ import { resolveImportTaskStatus } from "../resolve-import-task-status";
 import { claimTaskNumber } from "./claim-task-numbers";
 import { nextTaskPosition } from "./next-task-position";
 import { resolveImportAssignees } from "../resolve-import-assignees";
+import {
+  attachImportLabels,
+  type ImportTaskLabel,
+  loadImportLabelDefinitions,
+  requestedImportLabels,
+  resolveImportLabels,
+} from "../import-task-labels";
+import { syncNewTaskLabel } from "../../label/sync-new-task-label";
+import { publishEvent as publishLabelEvent } from "../../events";
 import { normalizeAssigneeIds } from "../assignees/next-assignee-ids";
 import { insertCoAssignees } from "../assignees/write-task-assignees";
 
@@ -31,6 +40,11 @@ type ImportTask = {
   dueDateTimeZone?: string | null;
   userId?: string | null;
   assigneeIds?: string[];
+  labels?: ImportTaskLabel[];
+};
+
+type ImportOptions = {
+  canCreateLabel?: boolean;
 };
 
 const assigneeReferences = (task: ImportTask) =>
@@ -40,6 +54,7 @@ async function importTasks(
   projectId: string,
   tasksToImport: ImportTask[],
   currentUserId?: string,
+  options: ImportOptions = {},
 ) {
   const project = await db.query.projectTable.findFirst({
     where: eq(projectTable.id, projectId),
@@ -134,6 +149,7 @@ async function importTasks(
         taskData.priority || "low",
       );
       const warnings = [statusWarning, priorityWarning].filter(Boolean);
+      const requested = requestedImportLabels(taskData.labels ?? []);
 
       const createdTask = await db.transaction(async (tx) => {
         const taskNumber = await claimTaskNumber(projectId, tx);
@@ -201,23 +217,69 @@ async function importTasks(
           );
         }
 
-        return task;
+        const attached = [];
+        const createdLabelIds = [];
+        if (task) {
+          const resolved = await resolveImportLabels(
+            tx,
+            project.workspaceId,
+            requested,
+            options.canCreateLabel === true,
+          );
+          for (const label of resolved) {
+            if (!label.ok) {
+              warnings.push(label.warning);
+              continue;
+            }
+            attached.push(label.definition);
+            if (label.created) createdLabelIds.push(label.definition.id);
+          }
+          if (attached.length) {
+            await attachImportLabels(
+              tx,
+              { id: task.id, workspaceId: project.workspaceId },
+              attached,
+            );
+          }
+        }
+
+        return { task, createdLabelIds };
       });
 
-      if (createdTask) {
+      if (createdTask.task) {
+        const task = createdTask.task;
         await publishEvent("task.created", {
           workspaceId: project.workspaceId,
-          ...createdTask,
-          taskId: createdTask.id,
-          userId: createdTask.userId ?? "",
+          ...task,
+          taskId: task.id,
+          userId: task.userId ?? "",
           currentUserId: currentUserId ?? "",
           type: "create",
           content: "imported the task",
         });
 
+        const definitions = await db.transaction((tx) =>
+          loadImportLabelDefinitions(
+            tx,
+            project.workspaceId,
+            createdTask.createdLabelIds,
+          ),
+        );
+        const createdLabels = definitions.filter((label) =>
+          createdTask.createdLabelIds.includes(label.id),
+        );
+        if (createdLabels.length) {
+          await publishLabelEvent("workspace.labels_updated", {
+            workspaceId: project.workspaceId,
+          });
+          for (const label of createdLabels) {
+            syncNewTaskLabel(task.id, label);
+          }
+        }
+
         results.push({
           success: true,
-          task: createdTask,
+          task,
           ...(warnings.length > 0 && { warnings }),
         });
       } else {

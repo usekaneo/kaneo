@@ -10,6 +10,7 @@ export type TaskToImport = {
   dueDate?: string;
   dueDateTimeZone?: string | null;
   userId?: string | null;
+  labels?: { name: string; color?: string }[];
 };
 
 async function importTasks(projectId: string, tasks: TaskToImport[]) {

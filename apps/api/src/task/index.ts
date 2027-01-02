@@ -1292,8 +1292,13 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
     const { projectId } = c.req.valid("param");
     const { tasks } = c.req.valid("json");
     const currentUserId = c.get("userId");
+    const canCreateLabel = await hasWorkspacePermission(c, {
+      label: ["create"],
+    });
 
-    const result = await importTasks(projectId, tasks, currentUserId);
+    const result = await importTasks(projectId, tasks, currentUserId, {
+      canCreateLabel,
+    });
 
     return c.json(result, 200);
   })
