@@ -4,8 +4,10 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { AnimatePresence, useReducedMotion } from "motion/react";
-import { memo } from "react";
+import { memo, useContext, useMemo } from "react";
 import type { ProjectWithTasks } from "@/types/project";
+import { BoardNestingContext } from "../nesting/board-nesting-context";
+import { nestColumnTasks } from "../nesting/nest-column-tasks";
 import DropzoneCard from "./dropzone-card";
 import { VirtualCardList } from "./virtual-card-list";
 
@@ -30,15 +32,23 @@ function ColumnDropzone({
   scrollElement,
 }: ColumnDropzoneProps) {
   const reduceMotion = Boolean(useReducedMotion());
+  const { isExpanded, hiddenIds } = useContext(BoardNestingContext);
+  const { tasks } = column;
+  const rows = useMemo(
+    () => nestColumnTasks(tasks, { isExpanded, hiddenIds, activeTaskId }),
+    [tasks, isExpanded, hiddenIds, activeTaskId],
+  );
+  const shownIds = useMemo(() => rows.map((row) => row.task.id), [rows]);
 
   return (
     <SortableContext
-      items={column.tasks}
+      items={shownIds}
       strategy={disableSorting ? keepOrder : verticalListSortingStrategy}
     >
-      {column.tasks.length > VIRTUALIZE_AFTER ? (
+      {rows.length > VIRTUALIZE_AFTER ? (
         <VirtualCardList
-          column={column}
+          rows={rows}
+          isFinalColumn={column.isFinal}
           activeTaskId={activeTaskId}
           disableDragDrop={disableDragDrop}
           scrollElement={scrollElement}
@@ -46,10 +56,13 @@ function ColumnDropzone({
       ) : (
         <div className="flex flex-col gap-1.5">
           <AnimatePresence initial={false} mode="popLayout">
-            {column.tasks.map((task) => (
+            {rows.map(({ task, depth, nestedCount, isExpanded }) => (
               <DropzoneCard
                 key={task.id}
                 task={task}
+                depth={depth}
+                nestedCount={nestedCount}
+                isExpanded={isExpanded}
                 isActive={task.id === activeTaskId}
                 animateEntry={animateEntries}
                 reduceMotion={reduceMotion}

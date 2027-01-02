@@ -5,7 +5,7 @@ description: Configure Kaneo with your custom OpenID Connect (OIDC) provider.
 
 ## Overview
 
-Kaneo supports custom OAuth 2.0 and OpenID Connect (OIDC) providers, allowing you to connect an identity provider such as Keycloak, Auth0, Okta, Azure AD, or self-hosted solutions like Pocket ID.
+Kaneo supports custom OAuth 2.0 and OpenID Connect (OIDC) providers, allowing you to connect an identity provider such as Keycloak, Auth0, Okta, Microsoft Entra ID (formerly Azure AD), or self-hosted solutions like Pocket ID.
 
 Use the public callback URL shown below. If `KANEO_API_URL` already ends in `/api`, do not add another `/api` segment.
 
@@ -39,6 +39,7 @@ If you use a discovery URL, the provider can supply the authorization, token, an
 | `CUSTOM_OAUTH_AUTO_LOGIN` | Auto-redirect to the custom OAuth provider, bypassing the login page | `false` |
 | `CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS` | Comma-separated profile fields the provider manages: `name`, `image`, `locale`. See [managed profile fields](#managed-profile-fields) | Unset |
 | `CUSTOM_OAUTH_ACCOUNT_URL` | Provider account page, linked next to managed profile fields | Unset |
+| `CUSTOM_OAUTH_EMAIL_VERIFIED_CLAIM` | Claim that confirms the email address, for providers that do not send `email_verified`. See [account linking](#account-linking) | `email_verified` |
 
 ## Setup Steps
 
@@ -118,6 +119,41 @@ CUSTOM_OAUTH_TOKEN_URL=https://your-tenant.auth0.com/oauth/token
 CUSTOM_OAUTH_USER_INFO_URL=https://your-tenant.auth0.com/userinfo
 CUSTOM_OAUTH_SCOPES=openid,profile,email
 ```
+
+### Microsoft Entra ID
+
+```bash
+CUSTOM_OAUTH_NAME=Microsoft
+CUSTOM_OAUTH_CLIENT_ID=your-application-client-id
+CUSTOM_OAUTH_CLIENT_SECRET=your-client-secret-value
+CUSTOM_OAUTH_DISCOVERY_URL=https://login.microsoftonline.com/your-tenant-id/v2.0/.well-known/openid-configuration
+CUSTOM_OAUTH_SCOPES=openid,profile,email
+CUSTOM_OAUTH_EMAIL_VERIFIED_CLAIM=xms_edov
+```
+
+Use your directory (tenant) ID in the discovery URL, not `common`, `organizations`, or `consumers`. This keeps sign-in limited to your tenant.
+
+Kaneo needs the optional `xms_edov` claim to link Entra ID users to existing accounts. It tells Kaneo that your tenant has verified the domain of the user's email address. To add it:
+
+1. In the [Microsoft Entra admin center](https://entra.microsoft.com), open **Entra ID** > **App registrations** and select your application.
+2. Open **Manifest**.
+3. Add `xms_edov` to the ID token claims. Keep any claims that are already listed:
+
+```json
+"optionalClaims": {
+  "idToken": [
+    { "name": "xms_edov", "essential": false }
+  ]
+}
+```
+
+4. Save the manifest.
+
+<Warning>
+  `xms_edov` confirms the email domain, not the individual mailbox. Anyone who can change users' email addresses in your tenant can link their identity to the Kaneo account with that address, including an instance administrator's account. Set `CUSTOM_OAUTH_EMAIL_VERIFIED_CLAIM=xms_edov` only if you trust everyone with that permission.
+</Warning>
+
+Guests and users whose email domain is not verified in your tenant can still create an account when registration is open. Kaneo does not link them to an existing account by email.
 
 ## Usage
 
@@ -227,6 +263,8 @@ If Kaneo reads the discovery document through an internal address, configure Key
 ## Account linking
 
 When a user signs in with this provider using an email that already belongs to a Kaneo account, Kaneo can link the OIDC identity to that account. The provider must return a verified email claim; being configured does not make an unverified email trusted. Configure your identity provider to return `email_verified: true` only after establishing ownership of the email address. An unverified claim cannot satisfy email-based invitation matching either.
+
+If your provider confirms email addresses with a different claim, set `CUSTOM_OAUTH_EMAIL_VERIFIED_CLAIM` to its name. Kaneo then reads only that claim and ignores `email_verified`. The values `true` and `1` count as verified. Only choose a claim that users cannot influence, because it decides who can sign in to an existing account.
 
 For safety, Kaneo only links to an existing local account if that account's email has already been verified. This prevents someone from pre-registering another person's email with a password account and retaining access after the real owner signs in through OIDC. If your instance allows password registration alongside OIDC, consider setting `DISABLE_PASSWORD_REGISTRATION=true` (which also blocks new OTP, magic-link and guest accounts) or requiring email verification for password users to avoid account-linking surprises.
 

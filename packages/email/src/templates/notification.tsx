@@ -218,7 +218,7 @@ NotificationEmail.PreviewProps = {
     priorityLabel: "High priority",
     dueDate: "2026-10-14T00:00:00.000Z",
     dueStatus: "due-soon",
-    assigneeInitials: "MK",
+    assigneeInitials: ["MK", "AL"],
     column: { name: "In progress", icon: "circle-dot", count: 3 },
   },
 } as NotificationEmailProps;

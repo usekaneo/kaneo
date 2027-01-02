@@ -81,9 +81,16 @@ Name | Description | Default |
 
 ### Object Storage
 
-Kaneo uses S3-compatible object storage for private uploads in task descriptions and task comments.
+Kaneo stores private uploads in a local folder, Azure Blob Storage, or S3-compatible storage. Set one of these two variables to use a local folder or Azure. It takes priority over the `S3_*` settings, and files already stored in S3 stop loading. Without either, Kaneo uses S3. See [Files and uploads](/core/installation/object-storage-and-image-uploads).
 
-For self-hosted storage, follow the [Silo setup](/core/installation/silo). For managed storage, see [AWS S3 and other providers](/core/installation/storage-backends). The endpoint must be reachable by both the API and the browser, unless browsers upload through `S3_PRESIGNED_URL_ORIGIN`.
+Name | Description |
+--- | --- |
+| `LOCAL_STORAGE_PATH` | Folder for uploaded files. Mount a persistent volume there. |
+| `AZURE_STORAGE_CONTAINER_URL` | URL of an existing private container, such as `https://youraccount.blob.core.windows.net/kaneo`. |
+
+`S3_MAX_IMAGE_UPLOAD_BYTES`, `S3_KEY_PREFIX`, and `S3_PRESIGN_TTL_SECONDS` apply to every kind of storage.
+
+For self-hosted S3 storage, follow the [Silo setup](/core/installation/silo). For managed storage, see [AWS S3 and other providers](/core/installation/storage-backends). The endpoint must be reachable by both the API and the browser, unless browsers upload through `S3_PRESIGNED_URL_ORIGIN`.
 
 Name | Description | Default |
 --- | --- | --- |
@@ -203,6 +210,7 @@ Name | Description |
 | `CUSTOM_OAUTH_BACKCHANNEL_LOGOUT` | (Optional) Set to `true` to sign out Kaneo sessions when your identity provider sends an OpenID Connect back-channel logout to `/api/auth/oauth2/backchannel-logout/custom`. Requires `CUSTOM_OAUTH_DISCOVERY_URL` and `CUSTOM_OAUTH_CLIENT_ID`. Without them, the API stops at startup. Default: `false`.
 | `CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS` | (Optional) Comma-separated profile fields your identity provider manages: `name`, `image`, `locale`. Kaneo updates them from the provider's claims whenever someone signs in with it, and people with a linked provider account cannot change them in Kaneo. Any other value stops the API at startup. Default: unset, so profiles stay editable.
 | `CUSTOM_OAUTH_ACCOUNT_URL` | (Optional) Absolute `http` or `https` URL of your identity provider's account page. Kaneo links to it next to managed profile fields. An invalid URL stops the API at startup.
+| `CUSTOM_OAUTH_EMAIL_VERIFIED_CLAIM` | (Optional) Claim that confirms the email address, for providers that do not send `email_verified`. Use `xms_edov` for [Microsoft Entra ID](/core/social-providers/custom-oauth#microsoft-entra-id). When set, Kaneo ignores `email_verified`. Default: unset, so Kaneo reads `email_verified`.
 
 ### Redis
 

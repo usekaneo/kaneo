@@ -1,4 +1,5 @@
 import { responseTimestamp, z } from "../openapi";
+import { taskAssigneesSchema } from "../task/assignees/schema";
 
 const relationTypeDescription =
   "How the two tasks relate: `subtask`, `blocks`, or `related`.";
@@ -17,6 +18,7 @@ const relatedTaskSchema = z
     projectId: z.string(),
     userId: z.string().nullable(),
     assigneeName: z.string().nullable(),
+    assignees: taskAssigneesSchema,
   })
   .openapi("RelatedTask");
 

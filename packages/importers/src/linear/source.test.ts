@@ -288,6 +288,7 @@ describe("connectLinear", () => {
         description: "",
         priority: "low",
         createdAt: "2024-01-01T00:00:00.000Z",
+        assignees: [],
         labelKeys: [],
         comments: [
           {
@@ -305,7 +306,7 @@ describe("connectLinear", () => {
         description: "Steps:\n\n- open app",
         priority: "urgent",
         createdAt: "2024-01-01T00:00:00.000Z",
-        assignee: { name: "Ada Lovelace", email: "ada@example.com" },
+        assignees: [{ name: "Ada Lovelace", email: "ada@example.com" }],
         labelKeys: ["label-bug"],
         comments: [
           {
@@ -330,6 +331,7 @@ describe("connectLinear", () => {
         dueDate: "2024-06-30T00:00:00.000Z",
         dueDateTimeZone: "UTC",
         createdAt: "2024-01-01T00:00:00.000Z",
+        assignees: [],
         labelKeys: [],
         comments: [],
       },

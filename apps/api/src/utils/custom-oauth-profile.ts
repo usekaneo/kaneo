@@ -17,6 +17,16 @@ export function readCustomOAuthPicture(profile: Record<string, unknown>) {
   return href.length <= MAX_PICTURE_URL_LENGTH ? href : null;
 }
 
+// Entra ID may send xms_edov as a boolean, a number or a string.
+const VERIFIED_CLAIM_VALUES: readonly unknown[] = [true, 1, "true", "1"];
+
+export function isCustomOAuthEmailVerified(
+  profile: Record<string, unknown>,
+  claim: string,
+) {
+  return VERIFIED_CLAIM_VALUES.includes(profile[claim]);
+}
+
 export function mapCustomOAuthProfileToUser(
   profile: Record<string, unknown>,
   managedFields: readonly ManagedProfileField[] = [],

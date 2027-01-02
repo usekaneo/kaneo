@@ -52,6 +52,17 @@ describe("taskMatchesFilters", () => {
     );
   });
 
+  it("matches any of several assignees", () => {
+    const people = ["u1", "u2"].map((id) => ({ id, name: id, image: null }));
+    const shared = task({ assignees: people });
+    expect(
+      taskMatchesFilters(shared, { ...noFilters, assignee: ["u2"] }, context),
+    ).toBe(true);
+    expect(
+      taskMatchesFilters(shared, { ...noFilters, assignee: ["u3"] }, context),
+    ).toBe(false);
+  });
+
   it("limits unassigned results to the selected project", () => {
     const filters = { ...noFilters, assignee: ["unassigned"], project: ["p1"] };
     const unassigned = task({ userId: null });

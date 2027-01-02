@@ -76,6 +76,18 @@ export const updateTaskAssignee = Effect.fnUntraced(function* (
   );
 });
 
+export const removeTaskAssignee = Effect.fnUntraced(function* (
+  taskId: string,
+  userId: string,
+) {
+  const api = yield* KaneoApi;
+  return yield* api.request(
+    "DELETE",
+    `/api/task/${encodeURIComponent(taskId)}/assignees/${encodeURIComponent(userId)}`,
+    UpdatedTask,
+  );
+});
+
 export const createComment = Effect.fnUntraced(function* (
   taskId: string,
   content: string,

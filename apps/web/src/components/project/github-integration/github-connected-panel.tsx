@@ -10,7 +10,7 @@ import { IntegrationPanel } from "@/components/project/integrations/panel/integr
 import { IntegrationPanelFooter } from "@/components/project/integrations/panel/integration-panel-footer";
 import { SyncRulesSection } from "@/components/project/sync-rules/sync-rules-section";
 import type { GitHubAppInfo } from "@/fetchers/github-integration/get-app-info";
-import type { GithubIntegration } from "@/fetchers/github-integration/get-github-integration";
+import type { GithubIntegration } from "@/fetchers/github-integration/list-github-integrations";
 import { useDeleteGithubIntegration } from "@/hooks/mutations/github-integration/use-create-github-integration";
 import { toast } from "@/lib/toast";
 
@@ -40,7 +40,7 @@ export function GithubConnectedPanel({
 
   const disconnect = async () => {
     try {
-      await remove(projectId);
+      await remove({ projectId, integrationId: integration.id });
       toast.success(t("settings:githubIntegration.toast.removed"), {
         icon: UnplugIcon,
       });
@@ -67,8 +67,9 @@ export function GithubConnectedPanel({
       />
       <GithubIssuesSection projectId={projectId} integration={integration} />
       <SyncRulesSection
-        key={`${projectId}:github`}
+        key={integration.id}
         projectId={projectId}
+        integrationId={integration.id}
         provider="github"
       />
       <IntegrationPanelFooter

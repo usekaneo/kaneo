@@ -4,19 +4,21 @@ vi.mock("../../../apps/api/src/database", () => ({
   default: {
     query: {
       integrationTable: {
-        findFirst: async () => ({
-          id: "integration-1",
-          projectId: "project-1",
-          isActive: true,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          config: JSON.stringify({
-            baseUrl: "https://gitlab.com",
-            accessToken: "glpat-abcdefghijklmnop",
-            projectPath: "acme/web",
-            webhookSecret: "webhook-secret",
-          }),
-        }),
+        findMany: async () => [
+          {
+            id: "integration-1",
+            projectId: "project-1",
+            isActive: true,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            config: JSON.stringify({
+              baseUrl: "https://gitlab.com",
+              accessToken: "glpat-abcdefghijklmnop",
+              projectPath: "acme/web",
+              webhookSecret: "webhook-secret",
+            }),
+          },
+        ],
       },
     },
   },

@@ -68,16 +68,22 @@ export function collectLabels(tasks: KaneoBoardTask[]): ImportedLabel[] {
   return [...labels.values()];
 }
 
-function mapAssignee(
+export function taskAssignees(task: KaneoBoardTask) {
+  if (task.assignees) return task.assignees;
+  return task.userId ? [{ id: task.userId, name: task.assigneeName }] : [];
+}
+
+function mapAssignees(
   task: KaneoBoardTask,
   members: Map<string, KaneoMember>,
-): ImportedPerson | undefined {
-  if (!task.userId) return undefined;
-  const member = members.get(task.userId);
-  const name = member?.name?.trim() || task.assigneeName?.trim() || undefined;
-  const email = member?.email?.trim() || undefined;
-  if (!name && !email) return undefined;
-  return { ...(name ? { name } : {}), ...(email ? { email } : {}) };
+): ImportedPerson[] {
+  return taskAssignees(task).flatMap((assignee) => {
+    const member = members.get(assignee.id);
+    const name = member?.name?.trim() || assignee.name?.trim() || undefined;
+    const email = member?.email?.trim() || undefined;
+    if (!name && !email) return [];
+    return { ...(name ? { name } : {}), ...(email ? { email } : {}) };
+  });
 }
 
 export type TaskExtras = {
@@ -92,7 +98,6 @@ export function mapTask(
   extras: TaskExtras = {},
 ): ImportedTask {
   const archived = task.status === ARCHIVED_STATUS;
-  const assignee = mapAssignee(task, members);
   const labelKeys = [
     ...new Set(
       (task.labels ?? []).map((label) => label.name.trim()).filter(Boolean),
@@ -110,7 +115,7 @@ export function mapTask(
     startDate: toIsoDate(task.startDate),
     ...mapDueDate(task.dueDate, task.dueDateTimeZone),
     createdAt: toIsoDate(task.createdAt),
-    ...(assignee ? { assignee } : {}),
+    assignees: mapAssignees(task, members),
     labelKeys,
     comments: extras.comments ?? [],
   };

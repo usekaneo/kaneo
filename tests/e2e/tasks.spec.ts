@@ -420,6 +420,8 @@ test("a calendar due date survives travel, editing and clearing", async ({
 });
 
 test("custom field API edits update the open board and task activity", async ({
+  baseURL,
+  browser,
   page,
 }) => {
   const workspaceId = await seedWorkspace(page.request);
@@ -446,7 +448,15 @@ test("custom field API edits update the open board and task activity", async ({
   const boardUrl = `/dashboard/workspace/${workspaceId}/project/${projectId}/board`;
   // Keep the detail view open in another tab to catch stale task queries as
   // well as stale cards. Neither tab runs the local save mutation.
-  const details = await page.context().newPage();
+  await using detailsContext = await browser.newContext({
+    baseURL,
+    ignoreHTTPSErrors: test.info().project.use.ignoreHTTPSErrors,
+    locale: "en-US",
+    storageState: await page.context().storageState(),
+    timezoneId: "UTC",
+    viewport: { width: 1440, height: 1000 },
+  });
+  const details = await detailsContext.newPage();
   const task = details.getByText("Check release notes", { exact: true });
   await openConnectedBoard(details, boardUrl, projectId, task);
   await task.click();

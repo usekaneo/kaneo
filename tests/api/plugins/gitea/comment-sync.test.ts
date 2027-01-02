@@ -32,11 +32,13 @@ vi.mock("../../../../apps/api/src/database", () => ({
     query: {
       projectTable: { findFirst: async () => ({ workspaceId: "workspace-1" }) },
       integrationTable: {
-        findFirst: async () => ({
-          id: "integration-1",
-          isActive: true,
-          config: JSON.stringify(config),
-        }),
+        findMany: async () => [
+          {
+            id: "integration-1",
+            isActive: true,
+            config: JSON.stringify(config),
+          },
+        ],
       },
       labelTable: { findMany: async () => [] },
     },

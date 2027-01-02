@@ -7,32 +7,31 @@ import {
   taskTable,
 } from "../../database/schema";
 import type { IntegrationDatabase } from "../../plugins/github/services/integration-task-scope";
-import { readSyncRules } from "../../plugins/sync/rules";
-import { getSyncIntegration } from "./get-integration";
+import { readSyncRules, type SyncProvider } from "../../plugins/sync/rules";
+import { getSyncLinkIntegration } from "./get-link-integration";
 import { getAuthorizedSyncProject } from "./authorized-project";
 
 export async function lockResumeScope(
   projectId: string,
-  provider: string,
+  provider: SyncProvider,
   linkId: string,
   authorizedWorkspaceId: string,
   tx: IntegrationDatabase,
 ) {
   await getAuthorizedSyncProject(projectId, authorizedWorkspaceId, tx, true);
-  const integration = await getSyncIntegration(projectId, provider, tx);
+  const { integration, link } = await getSyncLinkIntegration(
+    projectId,
+    provider,
+    linkId,
+    tx,
+  );
   const [binding] = await tx
     .select()
     .from(integrationTable)
     .where(eq(integrationTable.id, integration.id))
     .for("share");
-  const link = await tx.query.externalLinkTable.findFirst({
-    where: and(
-      eq(externalLinkTable.id, linkId),
-      eq(externalLinkTable.integrationId, integration.id),
-      eq(externalLinkTable.resourceType, "issue"),
-    ),
-  });
-  if (!link) throw new HTTPException(404, { message: "Linked task not found" });
+  if (!binding)
+    throw new HTTPException(404, { message: "Linked task not found" });
   await tx
     .select({ id: taskTable.id })
     .from(taskTable)
@@ -40,7 +39,7 @@ export async function lockResumeScope(
       and(eq(taskTable.id, link.taskId), eq(taskTable.projectId, projectId)),
     )
     .for("no key update");
-  const rule = readSyncRules(binding!.config)?.outgoing;
+  const rule = readSyncRules(binding.config)?.outgoing;
   if (!rule)
     throw new HTTPException(409, {
       message: "Integration rules changed; review again",

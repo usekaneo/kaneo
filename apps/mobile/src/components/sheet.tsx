@@ -186,7 +186,7 @@ export type Option<T> = {
 };
 
 /**
- * Single-choice list in a sheet: assignee, status, priority, project. `onSelect` runs once the
+ * Pick one from a list in a sheet: assignee, status, priority, project. `onSelect` runs once the
  * sheet is gone, so it can safely open another sheet, dialog, or system picker.
  */
 export function OptionSheet<T>({
@@ -203,7 +203,8 @@ export function OptionSheet<T>({
   onClose: () => void;
   title: string;
   options: Option<T>[];
-  selected?: T;
+  /** One value, or every selected value. */
+  selected?: T | readonly T[];
   onSelect: (value: T) => void;
   searchable?: boolean;
   searchPlaceholder?: string;
@@ -246,7 +247,8 @@ function OptionList<T>({
   searchPlaceholder,
 }: {
   options: Option<T>[];
-  selected?: T;
+  /** One value, or every selected value. */
+  selected?: T | readonly T[];
   onSelect: (value: T) => void;
   onClose: () => void;
   searchable?: boolean;
@@ -276,7 +278,9 @@ function OptionList<T>({
       ) : null}
       <View style={{ paddingHorizontal: 8, paddingBottom: 8 }}>
         {shown.map((o) => {
-          const active = selected !== undefined && o.value === selected;
+          const active = Array.isArray(selected)
+            ? selected.includes(o.value)
+            : selected !== undefined && o.value === selected;
           return (
             <Pressable
               key={String(o.value)}

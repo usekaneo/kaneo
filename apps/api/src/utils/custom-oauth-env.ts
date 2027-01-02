@@ -38,6 +38,12 @@ export function parseCustomOAuthAccountUrl(
   return new URL(value).href;
 }
 
+export function parseEmailVerifiedClaim(
+  raw = process.env.CUSTOM_OAUTH_EMAIL_VERIFIED_CLAIM,
+): string | null {
+  return raw?.trim() || null;
+}
+
 export function assertCustomOAuthEnv() {
   parseManagedProfileFields();
   parseCustomOAuthAccountUrl();

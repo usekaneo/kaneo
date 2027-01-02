@@ -1,8 +1,9 @@
-import { IntegrationLoadError } from "@/components/project/integrations/panel/integration-load-error";
 import { CodeHostingPanelSkeleton } from "@/components/project/code-hosting/code-hosting-panel-skeleton";
+import { ConnectedRepositories } from "@/components/project/code-hosting/connected-repositories";
 import { GitlabConnectedPanel } from "@/components/project/gitlab-integration/gitlab-connected-panel";
 import { GitlabSetupPanel } from "@/components/project/gitlab-integration/gitlab-setup-panel";
-import useGetGitlabIntegration from "@/hooks/queries/gitlab-integration/use-get-gitlab-integration";
+import { IntegrationLoadError } from "@/components/project/integrations/panel/integration-load-error";
+import useGitlabIntegrations from "@/hooks/queries/gitlab-integration/use-gitlab-integrations";
 
 type GitlabIntegrationSettingsProps = {
   projectId: string;
@@ -12,23 +13,38 @@ export function GitlabIntegrationSettings({
   projectId,
 }: GitlabIntegrationSettingsProps) {
   const {
-    data: integration,
+    data: integrations,
     isLoading,
     error,
     refetch,
-  } = useGetGitlabIntegration(projectId);
+  } = useGitlabIntegrations(projectId);
 
   if (isLoading) return <CodeHostingPanelSkeleton />;
-  if (error && !integration)
+  if (error && !integrations)
     return (
       <IntegrationLoadError
         message={error.message}
         onRetry={() => void refetch()}
       />
     );
-  if (!integration) return <GitlabSetupPanel projectId={projectId} />;
 
   return (
-    <GitlabConnectedPanel projectId={projectId} integration={integration} />
+    <ConnectedRepositories
+      repositories={(integrations ?? []).map((integration) => ({
+        id: integration.id,
+        name: integration.projectPath,
+        isActive: Boolean(integration.isActive),
+        panel: (
+          <GitlabConnectedPanel
+            key={integration.id}
+            projectId={projectId}
+            integration={integration}
+          />
+        ),
+      }))}
+      renderSetup={(onConnected) => (
+        <GitlabSetupPanel projectId={projectId} onConnected={onConnected} />
+      )}
+    />
   );
 }

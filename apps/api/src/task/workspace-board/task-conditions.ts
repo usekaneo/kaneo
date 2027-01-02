@@ -1,14 +1,7 @@
-import {
-  and,
-  inArray,
-  isNull,
-  notInArray,
-  or,
-  type SQL,
-  sql,
-} from "drizzle-orm";
+import { and, inArray, notInArray, or, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { labelTable, taskTable } from "../../database/schema";
+import { assignedToAny, hasNoAssignee } from "../assignees/task-assignee-rows";
 import { UNASSIGNED_FILTER } from "../schema";
 import { dueDateConditions } from "../due-date-query";
 import { taskInFinalColumn } from "../task-in-final-column";
@@ -50,8 +43,8 @@ export function workspaceBoardTaskConditions(
     const includeUnassigned = filters.assigneeIds.includes(UNASSIGNED_FILTER);
     conditions.push(
       or(
-        userIds.length ? inArray(taskTable.userId, userIds) : undefined,
-        includeUnassigned ? isNull(taskTable.userId) : undefined,
+        userIds.length ? assignedToAny(userIds) : undefined,
+        includeUnassigned ? hasNoAssignee : undefined,
       ),
     );
   }

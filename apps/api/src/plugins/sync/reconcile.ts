@@ -11,6 +11,7 @@ import { getPlugin } from "../registry";
 import { canSyncTask } from "./eligibility";
 import { issueSyncFailure } from "./issue-sync-failure";
 import { getSyncIntegrations } from "./integrations";
+import { mayReceiveIssue } from "./issue-repository";
 import { readSyncRules } from "./rules";
 import { outgoingPredicate } from "./task-predicate";
 import { reconciliationPredicate } from "./reconciliation-predicate";
@@ -158,6 +159,7 @@ export async function reconcileProjectSync(
               reconciliationPredicate(
                 integration.id,
                 scope.predicate,
+                mayReceiveIssue(integration),
                 restoreOnly
                   ? detachedGithubTask(Number(repositoryId))
                   : undefined,

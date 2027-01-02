@@ -20,12 +20,11 @@ export const apiKeyWindowSchema = {
   },
 } as const;
 
-// Better Auth retries a failed guarded write by ID. Scope those reads to the
-// credential being checked so parallel management requests see real usage.
+// Better Auth reloads by ID before every usage claim, including retries.
+// Scope those reads to the key being validated so management sees real usage.
 type Validation = {
   id: string;
   legacyStart?: Date | null;
-  retry?: boolean;
 };
 const validations = new WeakMap<AuthEndpointContext, Validation>();
 
@@ -61,8 +60,8 @@ function forRateLimit<T>(row: T): T {
           : undefined,
     });
   }
-  // The provider tests elapsed > window, but its SQL reset guard uses <=.
-  // Project one millisecond earlier for that test only to include the boundary.
+  // The provider tests elapsed > window. Include the exact reset millisecond
+  // here and in the matching database guards below.
   return {
     ...row,
     lastRequest: start instanceof Date ? new Date(start.getTime() - 1) : start,
@@ -77,39 +76,48 @@ export function apiKeyWindowOperations(
     async findOne<T>(data: Parameters<DBAdapter["findOne"]>[0]) {
       return data.model === "apikey" &&
         (data.where.some(({ field }) => field === "key") ||
-          validationFor(data.where)?.retry)
+          validationFor(data.where))
         ? forRateLimit(await keyUsageAdapter.findOne<T>(data))
         : adapter.findOne<T>(data);
     },
     async incrementOne<T>(data: Parameters<DBAdapter["incrementOne"]>[0]) {
-      if (data.model !== "apikey") return adapter.incrementOne<T>(data);
-      if (!(data.set?.lastRequest instanceof Date)) {
-        // Quota consumption returns the row used for the subsequent rate check.
-        return forRateLimit(await keyUsageAdapter.incrementOne<T>(data));
-      }
-      const validation = validationFor(data.where);
-      const legacyStart = validation?.legacyStart;
-      const reset = data.set.requestCount === 1;
-      // Old replicas write lastRequest without setting the new column.
-      // Claim the observed legacy window and spend this slot atomically.
-      // If either timestamp changed, Better Auth must reload before retrying.
-      const where =
-        legacyStart === undefined
-          ? data.where.map((guard) =>
-              guard.field === "lastRequest"
-                ? { ...guard, field: "rateLimitWindowStart" }
-                : guard,
-            )
-          : [...data.where, { field: "rateLimitWindowStart", value: null }];
-      if (legacyStart) where.push({ field: "lastRequest", value: legacyStart });
-      const start = reset ? data.set.lastRequest : legacyStart;
-      const updated = await keyUsageAdapter.incrementOne<T>({
-        ...data,
-        where,
-        set: start ? { ...data.set, rateLimitWindowStart: start } : data.set,
-      });
-      if (validation) validation.retry = !updated;
+      const validation = data.model === "apikey" && validationFor(data.where);
+      if (!validation) return adapter.incrementOne<T>(data);
+      const context = tryGetCurrentAuthEndpointContext();
+      const updated = data.where.some(({ field }) => field === "lastRequest")
+        ? await keyUsageAdapter.incrementOne<T>(
+            withWindowGuards(data, validation),
+          )
+        : await adapter.incrementOne<T>(data);
+      if (context && updated) validations.delete(context);
       return updated;
     },
+  };
+}
+
+function withWindowGuards(
+  data: Parameters<DBAdapter["incrementOne"]>[0],
+  { legacyStart }: Validation,
+) {
+  const where: typeof data.where = data.where.map((guard) => {
+    if (guard.field !== "lastRequest") return guard;
+    const field =
+      legacyStart === undefined ? "rateLimitWindowStart" : "lastRequest";
+    if (guard.operator === "lt") return { ...guard, field, operator: "lte" };
+    if (guard.operator === "gte") return { ...guard, field, operator: "gt" };
+    return { ...guard, field };
+  });
+  // Old replicas write lastRequest without setting the new column.
+  // Claim the observed legacy window and spend this slot atomically.
+  // If either timestamp changed, Better Auth must reload before retrying.
+  if (legacyStart !== undefined)
+    where.push({ field: "rateLimitWindowStart", value: null });
+  if (legacyStart) where.push({ field: "lastRequest", value: legacyStart });
+  const start =
+    data.set?.requestCount === 1 ? data.set.lastRequest : legacyStart;
+  return {
+    ...data,
+    where,
+    set: start ? { ...data.set, rateLimitWindowStart: start } : data.set,
   };
 }

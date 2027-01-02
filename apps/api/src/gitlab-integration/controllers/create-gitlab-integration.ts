@@ -4,12 +4,17 @@ import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import db from "../../database";
 import { integrationTable, projectTable } from "../../database/schema";
+import { addRepositoryIntegration } from "../../integrations/repositories/add-repository-integration";
+import { findReconnectable } from "../../integrations/repositories/find-reconnectable";
+import { listRepositoryIntegrations } from "../../integrations/repositories/list-repository-integrations";
+import {
+  gitlabRepositoryKey,
+  savedRepositoryKey,
+} from "../../integrations/repositories/repository-key";
 import {
   type GitlabConfig,
   type GitlabTokenType,
   getDefaultGitlabConfig,
-  normalizeGitlabBaseUrl,
-  normalizeProjectPath,
   validateGitlabConfig,
 } from "../../plugins/gitlab/config";
 import {
@@ -21,6 +26,7 @@ import {
   parseGitlabBaseUrl,
   parseGitlabProjectPath,
 } from "../utils/normalize-input";
+import { reusableGitlabToken } from "../utils/reusable-token";
 
 function pickSettings(config: Partial<GitlabConfig>): Partial<GitlabConfig> {
   const settings: Partial<GitlabConfig> = {};
@@ -35,6 +41,9 @@ function pickSettings(config: Partial<GitlabConfig>): Partial<GitlabConfig> {
   }
   if (config.statusTransitions !== undefined) {
     settings.statusTransitions = config.statusTransitions;
+  }
+  if (config.createIssues !== undefined) {
+    settings.createIssues = config.createIssues;
   }
   if (config.syncRules !== undefined) settings.syncRules = config.syncRules;
   return settings;
@@ -64,12 +73,18 @@ async function createGitlabIntegration({
   const normalizedBase = parseGitlabBaseUrl(baseUrl);
   const normalizedPath = parseGitlabProjectPath(projectPath);
 
-  const existingIntegration = await db.query.integrationTable.findFirst({
-    where: and(
-      eq(integrationTable.projectId, projectId),
-      eq(integrationTable.type, "gitlab"),
-    ),
+  const key = gitlabRepositoryKey({
+    baseUrl: normalizedBase,
+    projectPath: normalizedPath,
   });
+  const isSameRepository = (row: { config: string }) =>
+    savedRepositoryKey(row.config, gitlabRepositoryKey) === key;
+  const connected = await listRepositoryIntegrations(projectId, "gitlab");
+  const existingIntegration = findReconnectable(
+    connected,
+    key,
+    gitlabRepositoryKey,
+  );
 
   let previousConfig: Partial<GitlabConfig> = {};
   if (existingIntegration) {
@@ -83,22 +98,12 @@ async function createGitlabIntegration({
     }
   }
 
-  const suppliedToken = accessToken?.trim();
-  // A saved credential is only authorized for its original server and path.
-  if (!suppliedToken && previousConfig.accessToken) {
-    let savedBase: string | undefined;
-    try {
-      savedBase = normalizeGitlabBaseUrl(previousConfig.baseUrl ?? "");
-    } catch {
-      // Invalid legacy destinations cannot authorize credential reuse.
-    }
-    if (savedBase !== normalizedBase) {
-      throw new HTTPException(400, {
-        message: "Enter a new access token when changing the GitLab URL",
-      });
-    }
-  }
-  const resolvedToken = suppliedToken || previousConfig.accessToken || "";
+  const resolvedToken =
+    accessToken?.trim() ||
+    reusableGitlabToken(
+      existingIntegration ? [existingIntegration, ...connected] : connected,
+      normalizedBase,
+    );
 
   if (!resolvedToken) {
     throw new HTTPException(400, {
@@ -133,14 +138,8 @@ async function createGitlabIntegration({
       continue;
     }
     try {
-      const config = JSON.parse(integration.config) as {
-        baseUrl?: string;
-        projectPath?: string;
-      };
-      if (
-        normalizeGitlabBaseUrl(config.baseUrl ?? "") === normalizedBase &&
-        normalizeProjectPath(config.projectPath ?? "") === normalizedPath
-      ) {
+      const config = JSON.parse(integration.config) as Partial<GitlabConfig>;
+      if (gitlabRepositoryKey(config) === key) {
         throw new HTTPException(409, {
           message: `Project ${normalizedPath} on this GitLab instance is already linked to another project`,
         });
@@ -215,21 +214,12 @@ async function createGitlabIntegration({
     };
   }
 
-  const [newIntegration] = await db
-    .insert(integrationTable)
-    .values({
-      projectId,
-      type: "gitlab",
-      config: JSON.stringify(config),
-      isActive: true,
-    })
-    .returning();
-
-  if (!newIntegration) {
-    throw new HTTPException(500, {
-      message: "Failed to create GitLab integration",
-    });
-  }
+  const newIntegration = await addRepositoryIntegration({
+    projectId,
+    provider: "gitlab",
+    config,
+    isSameRepository,
+  });
 
   return {
     id: newIntegration.id,

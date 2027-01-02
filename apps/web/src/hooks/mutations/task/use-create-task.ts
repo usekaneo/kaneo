@@ -14,7 +14,7 @@ function useCreateTask() {
     mutationFn: ({
       title,
       description,
-      userId,
+      assigneeIds,
       projectId,
       status,
       startDate,
@@ -30,7 +30,7 @@ function useCreateTask() {
         title,
         description,
         projectId,
-        userId,
+        assigneeIds,
         status,
         startDate ? new Date(startDate) : undefined,
         dueDate ? new Date(dueDate) : undefined,

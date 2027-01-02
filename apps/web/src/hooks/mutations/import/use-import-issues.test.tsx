@@ -34,7 +34,10 @@ it.each(["success", "partial failure"])(
       ),
     });
     await act(async () => {
-      const importRequest = result.current.mutateAsync("project");
+      const importRequest = result.current.mutateAsync({
+        projectId: "project",
+        integrationId: "integration",
+      });
       if (outcome === "success") await importRequest;
       else await expect(importRequest).rejects.toThrow("a later page failed");
     });

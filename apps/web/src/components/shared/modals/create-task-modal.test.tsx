@@ -609,26 +609,38 @@ describe("CreateTaskModal", () => {
     await vi.waitFor(() => {
       expect(screen.getAllByText("tasks:priority.high")).toHaveLength(1);
     });
+  });
+
+  it("creates a task with several assignees", async () => {
+    projectMembers = ["Ada", "Ben", "Cleo"].map((name) => ({
+      id: name.toLowerCase(),
+      name,
+      image: null,
+    }));
+    showModal();
+    await chooseBeta();
 
     fireEvent.click(screen.getByText("common:modals.createTask.assign"));
-    fireEvent.click(await screen.findByText("Ada"));
-    await vi.waitFor(() => {
-      expect(screen.getAllByText("Ada")).toHaveLength(1);
-    });
-
-    fireEvent.click(screen.getByText("Ada"));
+    const option = (name: string) =>
+      screen.findByRole("button", {
+        name: new RegExp(`${name}$`),
+        pressed: false,
+      });
+    fireEvent.click(await option("Ben"));
+    fireEvent.click(await option("Ada"));
+    fireEvent.click(await option("Cleo"));
     fireEvent.click(
-      await screen.findByText("common:modals.createTask.assignUnassigned"),
+      screen.getByRole("button", { name: /Ada$/, pressed: true }),
     );
-    await vi.waitFor(() => {
-      expect(
-        screen.queryByText("common:modals.createTask.assignUnassigned"),
-      ).toBeNull();
-    });
-    expect(screen.queryByText("Ada")).toBeNull();
-    expect(
-      screen.getByText("common:modals.createTask.assign"),
-    ).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Ben, Cleo"));
+
+    enterTitle();
+    submit();
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ assigneeIds: ["ben", "cleo"] }),
+      ),
+    );
   });
 
   it("creates a task in the selected column from the project shortcut", async () => {
