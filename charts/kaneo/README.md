@@ -288,6 +288,50 @@ kaneo:
           name: "kaneo-secrets"
           passwordKey: postgres_uri
 ```
+### Storing Uploads on a Persistent Volume
+Uploaded files can live on a volume instead of in S3. Create the claim first:
+
+```yaml
+# uploads-pvc.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kaneo-uploads
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 10Gi
+```
+
+Then mount it and point Kaneo at it:
+
+```yaml
+# values.yaml
+# Kaneo runs as UID 1001. This makes the volume writable for it.
+podSecurityContext:
+  fsGroup: 1001
+
+extraVolumes:
+  - name: uploads
+    persistentVolumeClaim:
+      claimName: kaneo-uploads
+
+kaneo:
+  extraEnv:
+    - name: LOCAL_STORAGE_PATH
+      value: /app/apps/api/data
+  extraVolumeMounts:
+    - name: uploads
+      mountPath: /app/apps/api/data
+```
+
+On OpenShift, leave `fsGroup` unset. If your storage class does not support `fsGroup`, make the volume writable for UID 1001 yourself.
+
+`ReadWriteOnce` only works while every Kaneo pod runs on the same node. That includes the extra pod during a rolling update. For replicas on different nodes, use a storage class that supports `ReadWriteMany`.
+
+The chart does not create or delete this claim. Back it up together with the database.
+
 ## Database Management
 ### PostgreSQL Configuration
 The chart deploys PostgreSQL 16 (Alpine) by default with the following configuration:

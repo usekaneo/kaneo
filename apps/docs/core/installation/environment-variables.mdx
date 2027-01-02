@@ -81,7 +81,7 @@ Name | Description | Default |
 
 ### Object Storage
 
-Kaneo stores private uploads in a local folder, Azure Blob Storage, or S3-compatible storage. Set one of these two variables to use a local folder or Azure. Otherwise Kaneo uses the `S3_*` settings. See [Files and uploads](/core/installation/object-storage-and-image-uploads).
+Kaneo stores private uploads in a local folder, Azure Blob Storage, or S3-compatible storage. Set one of these two variables to use a local folder or Azure. It takes priority over the `S3_*` settings, and files already stored in S3 stop loading. Without either, Kaneo uses S3. See [Files and uploads](/core/installation/object-storage-and-image-uploads).
 
 Name | Description |
 --- | --- |

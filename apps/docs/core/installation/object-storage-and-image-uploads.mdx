@@ -25,7 +25,11 @@ volumes:
   kaneo_uploads:
 ```
 
-If you run several API instances, they must all share this folder.
+If you run several API instances, they must all share this folder. In Kubernetes, replicas on different nodes need a `ReadWriteMany` volume. See the [Helm chart example](https://github.com/usekaneo/kaneo/tree/main/charts/kaneo#storing-uploads-on-a-persistent-volume).
+
+<Warning>
+  `LOCAL_STORAGE_PATH` takes priority over the `S3_*` settings. If you set it on an instance that already uses S3, files stored in S3 stop loading. Kaneo does not copy them.
+</Warning>
 
 ## Azure Blob Storage
 
