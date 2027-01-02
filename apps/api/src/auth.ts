@@ -71,6 +71,7 @@ import { getInstanceSettings } from "./instance-settings/get-instance-settings";
 import { readStoredSettings } from "./instance-settings/read-stored-settings";
 import { lockedSessionRevocation } from "./utils/locked-session-revocation";
 import { publishEvent } from "./events";
+import { invitationExpirySeconds } from "./invitation/invitation-expiry-seconds";
 import { applyInvitationProjectAccess } from "./project-access/apply-invitation-project-access";
 import { resolveInvitationProjectAccess } from "./project-access/resolve-invitation-project-access";
 import { clearMemberProjectAccess } from "./project-access/clear-member-project-access";
@@ -448,6 +449,7 @@ export const auth = betterAuth({
       // permissions per workspace. See `seedDefaultWorkspaceRoles` + the
       // afterCreateOrganization hook.
       roles: { owner },
+      invitationExpiresIn: invitationExpirySeconds(),
       dynamicAccessControl: {
         enabled: true,
         maximumRolesPerOrganization: 25,
