@@ -177,7 +177,9 @@ async function bulkUpdateTasks({
             projectId,
             confirmation
               ? confirmation.destinationId
-              : await resolveTaskStatusColumn(tx, projectId, value),
+              : await resolveTaskStatusColumn(tx, projectId, value, {
+                  requireUnique: moveSubtasks,
+                }),
           );
         }
         const before = await tx

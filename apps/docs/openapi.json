@@ -14316,7 +14316,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing task:update permission",
+            "description": "No access to the project, or missing task:read or task:update permission",
             "content": {
               "application/json": {
                 "schema": {

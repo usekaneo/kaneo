@@ -290,7 +290,7 @@ const previewSubtaskMovesRoute = createRoute({
     "List the subtasks that would move too if these tasks moved to a status with `moveSubtasks`. Changes nothing.",
   middleware: [
     workspaceAccess.fromTasks(),
-    requireWorkspacePermission({ task: ["update"] }),
+    requireWorkspacePermission({ task: ["read", "update"] }),
   ] as const,
   request: {
     body: {
@@ -304,7 +304,7 @@ const previewSubtaskMovesRoute = createRoute({
       "Invalid body, or the tasks span more than one workspace",
     ),
     403: errorResponse(
-      "No access to the project, or missing task:update permission",
+      "No access to the project, or missing task:read or task:update permission",
     ),
     404: errorResponse("No tasks found"),
   },

@@ -266,6 +266,48 @@ describe("moving subtasks with their parent", () => {
     expect(await statuses()).toEqual(before);
   });
 
+  it("does not name subtasks to members who cannot read tasks", async () => {
+    const ctx = await setup("update-only");
+    await insertFixture(schema.workspaceRoleTable, {
+      workspaceId: ctx.workspace.id,
+      role: "update-only",
+      permission: JSON.stringify({ task: ["update"] }),
+    });
+    const { parent } = await family(ctx);
+    const response = await send("POST", "/subtask-moves", {
+      taskIds: [parent.id],
+      status: "done",
+    });
+    expect(response.status).toBe(403);
+    expect(await response.text()).not.toContain("Same column");
+  });
+
+  it("takes a legacy subtask without a column ID from the parent's column", async () => {
+    const ctx = await setup();
+    const parent = await ctx.addTask("Parent", "to-do");
+    const legacy = await ctx.addTask("Legacy", "to-do", parent.id);
+    await db
+      .update(schema.taskTable)
+      .set({ columnId: null })
+      .where(eq(schema.taskTable.id, legacy.id));
+    expect(await preview([parent.id], "in-progress")).toEqual(["Legacy"]);
+  });
+
+  it("refuses a status that names more than one column", async () => {
+    const ctx = await setup();
+    const { parent } = await family(ctx);
+    await insertFixture(schema.columnTable, {
+      projectId: ctx.project.id,
+      name: "Second review",
+      slug: "in-review",
+      position: 9,
+    });
+    const before = await statuses();
+    const response = await moveWithSubtasks([parent.id], "in-review");
+    expect(response.status).toBe(409);
+    expect(await statuses()).toEqual(before);
+  });
+
   it("rejects moveSubtasks where it has no meaning", async () => {
     const ctx = await setup();
     const { parent } = await family(ctx);
