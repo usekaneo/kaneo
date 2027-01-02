@@ -2598,6 +2598,7 @@
 			"webhookUrlLabel": "URL вебхука"
 		},
 		"codeHosting": {
+			"addRepository": "Додати репозиторій",
 			"browse": "Огляд",
 			"changeToken": "Змінити токен",
 			"checking": "Перевірка доступу…",
@@ -2605,6 +2606,10 @@
 			"chooseRepositoryTitle": "Виберіть репозиторій",
 			"connectProject": "Підключити проєкт",
 			"connectRepository": "Підключити репозиторій",
+			"createIssuesDisabled": "Нові завдання більше не створюють issues у цьому репозиторії.",
+			"createIssuesEnabled": "Нові завдання тепер створюють issues у цьому репозиторії.",
+			"createIssuesHint": "Для нових завдань тут відкривається issue. Пов'язані issues синхронізуються в будь-якому разі.",
+			"createIssuesTitle": "Створювати issues для нових завдань",
 			"copied": "Скопійовано",
 			"copyFailed": "Не вдалося скопіювати в буфер обміну.",
 			"copySecret": "Копіювати секрет",

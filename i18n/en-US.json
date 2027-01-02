@@ -2648,6 +2648,7 @@
 			"disconnectDescription": "Kaneo stops posting to {{provider}} and removes the saved settings."
 		},
 		"codeHosting": {
+			"addRepository": "Add repository",
 			"browse": "Browse",
 			"changeToken": "Change token",
 			"checking": "Checking access…",
@@ -2655,6 +2656,10 @@
 			"chooseRepositoryTitle": "Choose a repository",
 			"connectProject": "Connect project",
 			"connectRepository": "Connect repository",
+			"createIssuesDisabled": "New tasks no longer create issues in this repository.",
+			"createIssuesEnabled": "New tasks now create issues in this repository.",
+			"createIssuesHint": "New tasks open an issue here. Linked issues stay in sync either way.",
+			"createIssuesTitle": "Create issues for new tasks",
 			"copied": "Copied",
 			"copyFailed": "Couldn't copy to the clipboard.",
 			"copySecret": "Copy secret",

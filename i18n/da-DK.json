@@ -2648,6 +2648,7 @@
 			"disconnectDescription": "Kaneo stopper med at sende til {{provider}} og fjerner de gemte indstillinger."
 		},
 		"codeHosting": {
+			"addRepository": "Tilføj repository",
 			"browse": "Gennemse",
 			"changeToken": "Skift token",
 			"checking": "Tjekker adgang…",
@@ -2655,6 +2656,10 @@
 			"chooseRepositoryTitle": "Vælg et repository",
 			"connectProject": "Forbind projekt",
 			"connectRepository": "Forbind repository",
+			"createIssuesDisabled": "Nye opgaver opretter ikke længere issues i dette repository.",
+			"createIssuesEnabled": "Nye opgaver opretter nu issues i dette repository.",
+			"createIssuesHint": "Nye opgaver åbner et issue her. Tilknyttede issues forbliver synkroniseret uanset hvad.",
+			"createIssuesTitle": "Opret issues for nye opgaver",
 			"copied": "Kopieret",
 			"copyFailed": "Kunne ikke kopiere til udklipsholderen.",
 			"copySecret": "Kopiér secret",

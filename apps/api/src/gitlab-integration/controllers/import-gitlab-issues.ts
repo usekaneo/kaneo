@@ -28,6 +28,7 @@ import {
   taskTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { findRepositoryIntegration } from "../../integrations/repositories/find-repository-integration";
 import {
   createExternalLink,
   findExternalLink,
@@ -63,6 +64,7 @@ const MAX_PAGES = 50;
 export async function importGitlabIssues(
   projectId: string,
   currentUserId?: string,
+  integrationId?: string,
 ): Promise<ProviderImportResult> {
   const project = await db.query.projectTable.findFirst({
     where: eq(projectTable.id, projectId),
@@ -72,12 +74,11 @@ export async function importGitlabIssues(
     throw new HTTPException(404, { message: "Project not found" });
   }
 
-  const integration = await db.query.integrationTable.findFirst({
-    where: and(
-      eq(integrationTable.projectId, projectId),
-      eq(integrationTable.type, "gitlab"),
-    ),
-  });
+  const integration = await findRepositoryIntegration(
+    projectId,
+    "gitlab",
+    integrationId,
+  );
 
   if (!integration) {
     throw new HTTPException(404, { message: "GitLab integration not found" });

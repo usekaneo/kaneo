@@ -26,7 +26,7 @@ export const createGitlabBody = z.object({
   baseUrl: z.url(),
   accessToken: z.string().optional().openapi({
     description:
-      "Omit to keep the stored token only when the GitLab base URL is unchanged. A changed URL requires a new token.",
+      "Omit to reuse a token already stored for this project and the same GitLab base URL. Any other URL requires a new token.",
   }),
   tokenType,
   projectPath: z.string().min(1),
@@ -35,4 +35,5 @@ export const createGitlabBody = z.object({
 export const updateGitlabBody = z.object({
   isActive: z.boolean().optional(),
   commentTaskLinkOnGitlabIssue: z.boolean().optional(),
+  createIssues: z.boolean().optional(),
 });

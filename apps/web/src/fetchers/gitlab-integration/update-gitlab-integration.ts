@@ -8,12 +8,14 @@ export type UpdateGitlabIntegrationRequest = InferRequestType<
 
 async function updateGitlabIntegration(
   projectId: string,
+  integrationId: string,
   json: UpdateGitlabIntegrationRequest,
 ) {
   const response = await client["gitlab-integration"].project[
     ":projectId"
   ].$patch({
     param: { projectId },
+    query: { integrationId },
     json,
   });
 

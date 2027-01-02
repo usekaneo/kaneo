@@ -3475,6 +3475,10 @@
             "type": "boolean",
             "description": "When on, Kaneo comments a link back to the task on the linked GitHub issue."
           },
+          "createIssues": {
+            "type": "boolean",
+            "description": "When on, Kaneo creates an issue in this repository for each new task. Off by default for every repository after the first. Linked issues stay in sync either way."
+          },
           "isActive": {
             "type": [
               "boolean",
@@ -3497,6 +3501,7 @@
           "repositoryName",
           "installationId",
           "requiresVerification",
+          "createIssues",
           "isActive",
           "createdAt",
           "updatedAt"
@@ -3566,6 +3571,10 @@
             "type": "boolean",
             "description": "When on, Kaneo comments a link back to the task on the linked GitHub issue."
           },
+          "createIssues": {
+            "type": "boolean",
+            "description": "When on, Kaneo creates an issue in this repository for each new task. Off by default for every repository after the first. Linked issues stay in sync either way."
+          },
           "isActive": {
             "type": [
               "boolean",
@@ -3585,7 +3594,8 @@
           "repositoryOwner",
           "repositoryName",
           "installationId",
-          "requiresVerification"
+          "requiresVerification",
+          "createIssues"
         ]
       },
       "GitHubDeleteResult": {
@@ -3751,6 +3761,10 @@
             "type": "boolean",
             "description": "When on, Kaneo comments a link back to the task on the linked Gitea issue."
           },
+          "createIssues": {
+            "type": "boolean",
+            "description": "When on, Kaneo creates an issue in this repository for each new task. Off by default for every repository after the first. Linked issues stay in sync either way."
+          },
           "isActive": {
             "type": [
               "boolean",
@@ -3773,6 +3787,7 @@
           "repositoryOwner",
           "repositoryName",
           "maskedAccessToken",
+          "createIssues",
           "isActive",
           "createdAt",
           "updatedAt"
@@ -3963,6 +3978,10 @@
             "type": "boolean",
             "description": "When on, Kaneo comments a link back to the task on each issue opened in GitLab. Issues Kaneo creates from tasks are not commented on."
           },
+          "createIssues": {
+            "type": "boolean",
+            "description": "When on, Kaneo creates an issue in this repository for each new task. Off by default for every repository after the first. Linked issues stay in sync either way."
+          },
           "isActive": {
             "type": [
               "boolean",
@@ -3985,6 +4004,7 @@
           "projectPath",
           "tokenType",
           "maskedAccessToken",
+          "createIssues",
           "isActive",
           "createdAt",
           "updatedAt"
@@ -19732,6 +19752,18 @@
           },
           {
             "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "string"
             },
             "required": false,
@@ -19791,7 +19823,7 @@
             }
           },
           "409": {
-            "description": "Configuration, impact or comparison changed; review again",
+            "description": "Configuration, impact or comparison changed; review again. Also returned when several repositories are connected and integrationId is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -19834,6 +19866,18 @@
             "required": true,
             "name": "provider",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "requestBody": {
@@ -20022,7 +20066,7 @@
             }
           },
           "409": {
-            "description": "Configuration, impact or comparison changed; review again",
+            "description": "Configuration, impact or comparison changed; review again. Also returned when several repositories are connected and integrationId is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -20067,6 +20111,18 @@
             "required": true,
             "name": "provider",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "requestBody": {
@@ -20249,7 +20305,7 @@
             }
           },
           "409": {
-            "description": "Configuration, impact or comparison changed; review again",
+            "description": "Configuration, impact or comparison changed; review again. Also returned when several repositories are connected and integrationId is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -20356,7 +20412,7 @@
             }
           },
           "409": {
-            "description": "Configuration, impact or comparison changed; review again",
+            "description": "Configuration, impact or comparison changed; review again. Also returned when several repositories are connected and integrationId is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -20769,7 +20825,7 @@
           "GitHub"
         ],
         "summary": "Get GitHub integration",
-        "description": "Get the GitHub integration for a project, or null when none is configured.",
+        "description": "Get the GitHub integration for a project, or null when none is configured. Returns the first connected repository unless integrationId is set.",
         "parameters": [
           {
             "schema": {
@@ -20778,6 +20834,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "responses": {
@@ -20832,7 +20900,7 @@
           "GitHub"
         ],
         "summary": "Create GitHub integration",
-        "description": "Link a project to a GitHub repository. Disconnect first to switch repositories; existing issue and pull request links cannot be reused for another repository.",
+        "description": "Connect a GitHub repository to a project. A repository that is already connected is verified again and keeps its settings and links; any other repository is added next to the existing ones.",
         "parameters": [
           {
             "schema": {
@@ -20921,7 +20989,7 @@
             }
           },
           "409": {
-            "description": "Integration changed or another repository is already linked",
+            "description": "Integration changed, or an unreadable connection must be removed first",
             "content": {
               "application/json": {
                 "schema": {
@@ -20950,6 +21018,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "requestBody": {
@@ -20963,6 +21043,9 @@
                     "type": "boolean"
                   },
                   "commentTaskLinkOnGitHubIssue": {
+                    "type": "boolean"
+                  },
+                  "createIssues": {
                     "type": "boolean"
                   }
                 }
@@ -21022,7 +21105,7 @@
             }
           },
           "409": {
-            "description": "Integration changed or another repository is already linked",
+            "description": "Integration changed, or several repositories are connected and integrationId is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -21042,7 +21125,7 @@
           "GitHub"
         ],
         "summary": "Delete GitHub integration",
-        "description": "Unlink a project from its GitHub repository.",
+        "description": "Disconnect one GitHub repository.",
         "parameters": [
           {
             "schema": {
@@ -21051,6 +21134,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "responses": {
@@ -21094,6 +21189,84 @@
               }
             }
           },
+          "409": {
+            "description": "Several repositories are connected and integrationId is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/github-integration/project/{projectId}/integrations": {
+      "get": {
+        "operationId": "listGitHubIntegrations",
+        "tags": [
+          "GitHub"
+        ],
+        "summary": "List connected GitHub repositories",
+        "description": "List every GitHub repository connected to a project, oldest connection first.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connected GitHub repositories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GitHubIntegration"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the project, or missing project:read permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
@@ -21124,6 +21297,12 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 128
+                  },
+                  "integrationId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Which connected repository to use. Required once the project has several repositories from this provider."
                   }
                 },
                 "required": [
@@ -21195,7 +21374,7 @@
             }
           },
           "409": {
-            "description": "Integration or import changed, or an imported label is being deleted; retry after resolving the conflict",
+            "description": "Integration or import changed, several repositories are connected and integrationId is missing, or an imported label is being deleted; retry after resolving the conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -21347,7 +21526,7 @@
                   "accessToken": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Omit to verify with this project's saved token. The base URL must match the saved integration."
+                    "description": "Omit to verify with this project's saved token. The base URL must match a saved integration."
                   },
                   "repositoryOwner": {
                     "type": "string",
@@ -21442,7 +21621,7 @@
           "Gitea"
         ],
         "summary": "Get Gitea integration",
-        "description": "Get the Gitea integration for a project, or null when none is configured. The webhook secret is included only for callers with workspace:manage_settings.",
+        "description": "Get the Gitea integration for a project, or null when none is configured. Returns the first connected repository unless integrationId is set. The webhook secret is included only for callers with workspace:manage_settings.",
         "parameters": [
           {
             "schema": {
@@ -21451,6 +21630,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "responses": {
@@ -21505,7 +21696,7 @@
           "Gitea"
         ],
         "summary": "Create Gitea integration",
-        "description": "Link a project to a Gitea repository, creating the webhook Gitea will post events to. Use the verify route first to confirm the token really reaches the repository.",
+        "description": "Connect a Gitea repository to a project. A repository that is already connected is updated and keeps its settings and links; any other repository is added next to the existing ones. Kaneo generates the secret Gitea must send with each webhook. Use the verify route first to confirm the token really reaches the repository.",
         "parameters": [
           {
             "schema": {
@@ -21529,7 +21720,7 @@
                   },
                   "accessToken": {
                     "type": "string",
-                    "description": "Omit to keep the token already stored for this project."
+                    "description": "Omit to reuse a token already stored for this project and the same Gitea base URL."
                   },
                   "repositoryOwner": {
                     "type": "string",
@@ -21620,6 +21811,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "requestBody": {
@@ -21633,6 +21836,9 @@
                     "type": "boolean"
                   },
                   "commentTaskLinkOnGiteaIssue": {
+                    "type": "boolean"
+                  },
+                  "createIssues": {
                     "type": "boolean"
                   }
                 }
@@ -21692,7 +21898,7 @@
             }
           },
           "409": {
-            "description": "Integration changed; refresh before updating settings",
+            "description": "Integration changed, or several repositories are connected and integrationId is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -21712,7 +21918,7 @@
           "Gitea"
         ],
         "summary": "Delete Gitea integration",
-        "description": "Unlink a project from its Gitea repository.",
+        "description": "Disconnect one Gitea repository.",
         "parameters": [
           {
             "schema": {
@@ -21721,6 +21927,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "responses": {
@@ -21764,6 +21982,84 @@
               }
             }
           },
+          "409": {
+            "description": "Several repositories are connected and integrationId is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/gitea-integration/project/{projectId}/integrations": {
+      "get": {
+        "operationId": "listGiteaIntegrations",
+        "tags": [
+          "Gitea"
+        ],
+        "summary": "List connected Gitea repositories",
+        "description": "List every Gitea repository connected to a project, oldest connection first. The webhook secret is included only for callers with workspace:manage_settings.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connected Gitea repositories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GiteaIntegration"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the project, or missing project:read permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
@@ -21787,6 +22083,12 @@
                 "properties": {
                   "projectId": {
                     "type": "string"
+                  },
+                  "integrationId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Which connected repository to use. Required once the project has several repositories from this provider."
                   }
                 },
                 "required": [
@@ -21847,6 +22149,16 @@
               }
             }
           },
+          "409": {
+            "description": "Several repositories are connected and integrationId is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
@@ -21868,6 +22180,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "responses": {
@@ -21964,6 +22288,125 @@
               }
             }
           },
+          "409": {
+            "description": "Several repositories are connected and integrationId is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/tangled-integration/project/{projectId}/integrations": {
+      "get": {
+        "operationId": "listTangledProjectIntegrations",
+        "tags": [
+          "Tangled"
+        ],
+        "summary": "List connected Tangled repositories",
+        "description": "List every Tangled repository connected to a project, oldest connection first.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connected Tangled repositories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "integrationId": {
+                        "type": "string"
+                      },
+                      "webhookUrl": {
+                        "type": "string",
+                        "description": "Public URL for signed Tangled webhook deliveries"
+                      },
+                      "baseUrl": {
+                        "type": "string"
+                      },
+                      "repositoryId": {
+                        "type": "string"
+                      },
+                      "repositoryDid": {
+                        "type": "string"
+                      },
+                      "repositoryUrl": {
+                        "type": "string"
+                      },
+                      "branchPattern": {
+                        "type": "string"
+                      },
+                      "isActive": {
+                        "type": "boolean"
+                      },
+                      "hasSecret": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "integrationId",
+                      "webhookUrl",
+                      "baseUrl",
+                      "repositoryId",
+                      "repositoryDid",
+                      "repositoryUrl",
+                      "branchPattern",
+                      "isActive",
+                      "hasSecret"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Project access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
@@ -21977,6 +22420,7 @@
           "Tangled"
         ],
         "summary": "Get Tangled project connection",
+        "description": "Returns the first connected repository unless integrationId is set.",
         "parameters": [
           {
             "schema": {
@@ -21985,6 +22429,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "responses": {
@@ -22237,7 +22693,7 @@
             }
           },
           "409": {
-            "description": "Tangled connection already exists",
+            "description": "That repository is already connected",
             "content": {
               "application/json": {
                 "schema": {
@@ -22275,6 +22731,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "requestBody": {
@@ -22412,7 +22880,7 @@
             }
           },
           "409": {
-            "description": "Connection changed, or a different repository DID requires disconnecting and reconnecting",
+            "description": "Connection changed, several repositories are connected and integrationId is missing, or a different repository DID requires disconnecting and reconnecting",
             "content": {
               "application/json": {
                 "schema": {
@@ -22450,6 +22918,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "responses": {
@@ -22496,6 +22976,16 @@
           },
           "404": {
             "description": "Project or Tangled connection not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Several repositories are connected and integrationId is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -22727,7 +23217,7 @@
           "GitLab"
         ],
         "summary": "Get GitLab integration",
-        "description": "Get the GitLab integration for a project, or null when none is configured. The masked access token and the webhook secret are included only for callers with workspace:manage_settings.",
+        "description": "Get the GitLab integration for a project, or null when none is configured. Returns the first connected repository unless integrationId is set. The masked access token and the webhook secret are included only for callers with workspace:manage_settings.",
         "parameters": [
           {
             "schema": {
@@ -22736,6 +23226,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "responses": {
@@ -22790,7 +23292,7 @@
           "GitLab"
         ],
         "summary": "Create GitLab integration",
-        "description": "Link a project to a GitLab project. Kaneo generates the secret GitLab must send with each webhook; add the webhook in GitLab afterwards. Use the verify route first to confirm the token really reaches the project.",
+        "description": "Connect a GitLab project to a Kaneo project. A GitLab project that is already connected is updated and keeps its settings and links; any other one is added next to the existing ones. Kaneo generates the secret GitLab must send with each webhook; add the webhook in GitLab afterwards. Use the verify route first to confirm the token really reaches the project.",
         "parameters": [
           {
             "schema": {
@@ -22814,7 +23316,7 @@
                   },
                   "accessToken": {
                     "type": "string",
-                    "description": "Omit to keep the stored token only when the GitLab base URL is unchanged. A changed URL requires a new token."
+                    "description": "Omit to reuse a token already stored for this project and the same GitLab base URL. Any other URL requires a new token."
                   },
                   "tokenType": {
                     "type": "string",
@@ -22918,6 +23420,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "requestBody": {
@@ -22931,6 +23445,9 @@
                     "type": "boolean"
                   },
                   "commentTaskLinkOnGitlabIssue": {
+                    "type": "boolean"
+                  },
+                  "createIssues": {
                     "type": "boolean"
                   }
                 }
@@ -22990,7 +23507,7 @@
             }
           },
           "409": {
-            "description": "Integration changed; refresh before updating settings",
+            "description": "Integration changed, or several repositories are connected and integrationId is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -23010,7 +23527,7 @@
           "GitLab"
         ],
         "summary": "Delete GitLab integration",
-        "description": "Unlink a project from its GitLab project.",
+        "description": "Disconnect one GitLab project.",
         "parameters": [
           {
             "schema": {
@@ -23019,6 +23536,18 @@
             "required": true,
             "name": "projectId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Which connected repository to use. Required once the project has several repositories from this provider."
+            },
+            "required": false,
+            "description": "Which connected repository to use. Required once the project has several repositories from this provider.",
+            "name": "integrationId",
+            "in": "query"
           }
         ],
         "responses": {
@@ -23062,6 +23591,84 @@
               }
             }
           },
+          "409": {
+            "description": "Several repositories are connected and integrationId is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/gitlab-integration/project/{projectId}/integrations": {
+      "get": {
+        "operationId": "listGitlabIntegrations",
+        "tags": [
+          "GitLab"
+        ],
+        "summary": "List connected GitLab repositories",
+        "description": "List every GitLab repository connected to a project, oldest connection first. The masked access token and the webhook secret are included only for callers with workspace:manage_settings.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connected GitLab repositories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GitlabIntegration"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the project, or missing project:read permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
@@ -23085,6 +23692,12 @@
                 "properties": {
                   "projectId": {
                     "type": "string"
+                  },
+                  "integrationId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Which connected repository to use. Required once the project has several repositories from this provider."
                   }
                 },
                 "required": [
@@ -23137,6 +23750,16 @@
           },
           "404": {
             "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Several repositories are connected and integrationId is missing",
             "content": {
               "application/json": {
                 "schema": {

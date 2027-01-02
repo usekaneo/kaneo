@@ -2472,6 +2472,7 @@
 			"webhookUrlLabel": "Webhook URL"
 		},
 		"codeHosting": {
+			"addRepository": "リポジトリを追加",
 			"browse": "参照",
 			"changeToken": "トークンを変更",
 			"checking": "アクセスを確認しています…",
@@ -2479,6 +2480,10 @@
 			"chooseRepositoryTitle": "リポジトリを選択",
 			"connectProject": "プロジェクトを接続",
 			"connectRepository": "リポジトリを接続",
+			"createIssuesDisabled": "新しいタスクはこのリポジトリに Issue を作成しなくなりました。",
+			"createIssuesEnabled": "新しいタスクはこのリポジトリに Issue を作成するようになりました。",
+			"createIssuesHint": "新しいタスクごとに、ここに Issue を作成します。リンク済みの Issue は、この設定に関係なく同期されます。",
+			"createIssuesTitle": "新しいタスクの Issue を作成する",
 			"copied": "コピーしました",
 			"copyFailed": "クリップボードにコピーできませんでした。",
 			"copySecret": "シークレットをコピー",

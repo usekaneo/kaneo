@@ -24,6 +24,10 @@ export const giteaIntegrationSchema = z
       description:
         "When on, Kaneo comments a link back to the task on the linked Gitea issue.",
     }),
+    createIssues: z.boolean().openapi({
+      description:
+        "When on, Kaneo creates an issue in this repository for each new task. Off by default for every repository after the first. Linked issues stay in sync either way.",
+    }),
     isActive: z.boolean().nullable(),
     createdAt: responseTimestamp,
     updatedAt: responseTimestamp,

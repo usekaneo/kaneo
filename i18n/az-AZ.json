@@ -2514,6 +2514,7 @@
 			"webhookUrlLabel": "Webhook URL-i"
 		},
 		"codeHosting": {
+			"addRepository": "Repozitoriya əlavə et",
 			"browse": "Gözdən keçir",
 			"changeToken": "Giriş nişanını dəyiş",
 			"checking": "Giriş yoxlanılır…",
@@ -2521,6 +2522,10 @@
 			"chooseRepositoryTitle": "Repozitoriya seçin",
 			"connectProject": "Layihəni qoş",
 			"connectRepository": "Repozitoriyanı qoş",
+			"createIssuesDisabled": "Yeni tapşırıqlar artıq bu repozitoriyada məsələ yaratmır.",
+			"createIssuesEnabled": "Yeni tapşırıqlar indi bu repozitoriyada məsələ yaradır.",
+			"createIssuesHint": "Yeni tapşırıqlar burada məsələ açır. Əlaqəli məsələlər hər iki halda sinxron qalır.",
+			"createIssuesTitle": "Yeni tapşırıqlar üçün məsələ yarat",
 			"copied": "Kopyalandı",
 			"copyFailed": "Mübadilə buferinə kopyalamaq alınmadı.",
 			"copySecret": "Sirri kopyala",

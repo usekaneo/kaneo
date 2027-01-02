@@ -10799,6 +10799,9 @@
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
+						"addRepository": {
+							"type": "string"
+						},
 						"browse": {
 							"type": "string"
 						},
@@ -10818,6 +10821,18 @@
 							"type": "string"
 						},
 						"connectRepository": {
+							"type": "string"
+						},
+						"createIssuesDisabled": {
+							"type": "string"
+						},
+						"createIssuesEnabled": {
+							"type": "string"
+						},
+						"createIssuesHint": {
+							"type": "string"
+						},
+						"createIssuesTitle": {
 							"type": "string"
 						},
 						"copied": {
@@ -10912,6 +10927,7 @@
 						}
 					},
 					"required": [
+						"addRepository",
 						"browse",
 						"changeToken",
 						"checking",
@@ -10919,6 +10935,10 @@
 						"chooseRepositoryTitle",
 						"connectProject",
 						"connectRepository",
+						"createIssuesDisabled",
+						"createIssuesEnabled",
+						"createIssuesHint",
+						"createIssuesTitle",
 						"copied",
 						"copyFailed",
 						"copySecret",

@@ -2606,6 +2606,7 @@
 			"webhookUrlLabel": "URL вебхука"
 		},
 		"codeHosting": {
+			"addRepository": "Добавить репозиторий",
 			"browse": "Обзор",
 			"changeToken": "Сменить токен",
 			"checking": "Проверка доступа…",
@@ -2613,6 +2614,10 @@
 			"chooseRepositoryTitle": "Выберите репозиторий",
 			"connectProject": "Подключить проект",
 			"connectRepository": "Подключить репозиторий",
+			"createIssuesDisabled": "Новые задачи больше не создают issues в этом репозитории.",
+			"createIssuesEnabled": "Новые задачи теперь создают issues в этом репозитории.",
+			"createIssuesHint": "Для новых задач здесь открывается issue. Связанные issues синхронизируются в любом случае.",
+			"createIssuesTitle": "Создавать issues для новых задач",
 			"copied": "Скопировано",
 			"copyFailed": "Не удалось скопировать в буфер обмена.",
 			"copySecret": "Копировать секрет",

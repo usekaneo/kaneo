@@ -2514,6 +2514,7 @@
 			"webhookUrlLabel": "URL webhook"
 		},
 		"codeHosting": {
+			"addRepository": "Thêm kho lưu trữ",
 			"browse": "Duyệt",
 			"changeToken": "Đổi token",
 			"checking": "Đang kiểm tra quyền truy cập…",
@@ -2521,6 +2522,10 @@
 			"chooseRepositoryTitle": "Chọn một kho lưu trữ",
 			"connectProject": "Kết nối dự án",
 			"connectRepository": "Kết nối kho lưu trữ",
+			"createIssuesDisabled": "Công việc mới không còn tạo issue trong kho lưu trữ này.",
+			"createIssuesEnabled": "Công việc mới giờ sẽ tạo issue trong kho lưu trữ này.",
+			"createIssuesHint": "Công việc mới sẽ mở một issue tại đây. Các issue đã liên kết vẫn được đồng bộ trong mọi trường hợp.",
+			"createIssuesTitle": "Tạo issue cho công việc mới",
 			"copied": "Đã sao chép",
 			"copyFailed": "Không thể sao chép vào bộ nhớ tạm.",
 			"copySecret": "Sao chép khóa bí mật",

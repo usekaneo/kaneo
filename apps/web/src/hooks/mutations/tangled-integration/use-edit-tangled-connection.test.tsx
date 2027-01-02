@@ -3,8 +3,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { useDisconnectIntegration } from "@/hooks/mutations/use-disconnect-integration";
-import useExternalLinks from "../external-link/use-external-links";
-import { useTangledIntegration } from "./use-tangled-integration";
+import useExternalLinks from "@/hooks/queries/external-link/use-external-links";
+import { useEditTangledConnection } from "./use-edit-tangled-connection";
 
 const getLinks = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 vi.mock("@/fetchers/external-link/get-external-links", () => ({
@@ -12,7 +12,7 @@ vi.mock("@/fetchers/external-link/get-external-links", () => ({
 }));
 vi.mock("@/fetchers/tangled-integration/connection", () => ({
   deleteTangledConnection: vi.fn().mockResolvedValue(undefined),
-  getTangledConnection: vi.fn().mockResolvedValue(null),
+  listTangledConnections: vi.fn().mockResolvedValue([]),
   saveTangledConnection: vi.fn(),
 }));
 
@@ -29,7 +29,7 @@ it.each(["settings", "integrations"] as const)(
     client.setQueryData(key, [{ id: "tangled-branch" }]);
     const { result, unmount } = renderHook(
       () => {
-        const settings = useTangledIntegration("project");
+        const settings = useEditTangledConnection("project", "integration");
         const integrations = useDisconnectIntegration("tangled");
         return entry === "settings"
           ? settings.disconnect

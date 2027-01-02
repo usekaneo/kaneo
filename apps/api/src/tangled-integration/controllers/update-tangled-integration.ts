@@ -2,6 +2,7 @@ import * as v from "valibot";
 import { and, eq, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
+import { findRepositoryIntegration } from "../../integrations/repositories/find-repository-integration";
 import { integrationTable } from "../../database/schema";
 import {
   tangledConfigSchema,
@@ -13,17 +14,18 @@ import { verifyTangledRepository } from "./verify-tangled-repository";
 
 export default async function updateTangledIntegration({
   projectId,
+  integrationId,
   body,
 }: {
   projectId: string;
+  integrationId?: string;
   body: UpdateTangledProjectConnectionBody;
 }) {
-  const row = await db.query.integrationTable.findFirst({
-    where: and(
-      eq(integrationTable.projectId, projectId),
-      eq(integrationTable.type, "tangled"),
-    ),
-  });
+  const row = await findRepositoryIntegration(
+    projectId,
+    "tangled",
+    integrationId,
+  );
   if (!row)
     throw new HTTPException(404, { message: "Tangled integration not found" });
 
@@ -91,7 +93,7 @@ export default async function updateTangledIntegration({
       message: "Integration changed; refresh before updating",
     });
 
-  const result = await getTangledIntegration(projectId);
+  const result = await getTangledIntegration(projectId, row.id);
   if (!result)
     throw new HTTPException(500, {
       message: "Failed to load Tangled integration",

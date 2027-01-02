@@ -2556,6 +2556,7 @@
 			"webhookUrlLabel": "URL du webhook"
 		},
 		"codeHosting": {
+			"addRepository": "Ajouter un dépôt",
 			"browse": "Parcourir",
 			"changeToken": "Changer le jeton",
 			"checking": "Vérification de l'accès…",
@@ -2563,6 +2564,10 @@
 			"chooseRepositoryTitle": "Choisissez un dépôt",
 			"connectProject": "Connecter le projet",
 			"connectRepository": "Connecter le dépôt",
+			"createIssuesDisabled": "Les nouvelles tâches ne créent plus d'issues dans ce dépôt.",
+			"createIssuesEnabled": "Les nouvelles tâches créent désormais des issues dans ce dépôt.",
+			"createIssuesHint": "Les nouvelles tâches ouvrent une issue ici. Les issues liées restent synchronisées dans tous les cas.",
+			"createIssuesTitle": "Créer des issues pour les nouvelles tâches",
 			"copied": "Copié",
 			"copyFailed": "Impossible de copier dans le presse-papiers.",
 			"copySecret": "Copier le secret",
