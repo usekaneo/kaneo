@@ -8,6 +8,7 @@ import { expect, it } from "vite-plus/test";
 
 it("keeps every built-in plugin compatible with the next major version", async () => {
   const major = Number(findKaneoVersion(import.meta.dirname)?.split(".")[0]);
+  expect(major).toBeGreaterThan(0);
   const { descriptors, official } = await loadDeclaredPlugins(null, {
     officialBaseDir: import.meta.dirname,
   });
