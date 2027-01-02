@@ -3579,6 +3579,7 @@
 				"related": "steht in Beziehung zu",
 				"blocked_by": "blockiert von"
 			},
+			"blocked": "Blocked",
 			"blockedBy": "Blockiert durch",
 			"parentPlaceholder": "Übergeordnete Aufgabe festlegen…"
 		},

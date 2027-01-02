@@ -4288,6 +4288,7 @@
 				"blocks": "blokuje",
 				"related": "powiązane z"
 			},
+			"blocked": "Blocked",
 			"blockedBy": "Zablokowane przez",
 			"parentPlaceholder": "Ustaw zadanie nadrzędne…"
 		},

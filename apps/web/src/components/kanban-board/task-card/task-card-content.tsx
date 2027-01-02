@@ -18,6 +18,7 @@ import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { CardFieldList } from "@/components/custom-fields/card-field-list";
 import { CheckboxMark } from "@/components/custom-fields/checkbox-mark";
 import { AssigneeButton } from "@/components/task-chips/assignee-button";
+import { BlockedChip } from "@/components/task-chips/blocked-chip";
 import { ChecklistChip } from "@/components/task-chips/checklist-chip";
 import { DueDateChip } from "@/components/task-chips/due-date-chip";
 import { LabelChips } from "@/components/task-chips/label-chips";
@@ -51,6 +52,7 @@ type TaskCardContentProps = {
   attributes?: DraggableAttributes;
   disableDragDrop: boolean;
   isFinalColumn?: boolean;
+  isBlocked?: boolean;
   isDragging: boolean;
   onDragTouchStart?: (event: TouchEvent<HTMLDivElement>) => void;
 };
@@ -60,6 +62,7 @@ function TaskCardContent({
   attributes,
   disableDragDrop,
   isFinalColumn,
+  isBlocked,
   isDragging,
   onDragTouchStart,
 }: TaskCardContentProps) {
@@ -164,6 +167,8 @@ function TaskCardContent({
               taskIsCompleted
                 ? "border-board-card-done-border bg-board-card-done"
                 : "border-board-card-border bg-board-card shadow-board-card",
+              isBlocked &&
+                "border-dashed border-board-card-done-border bg-board-card-done shadow-none",
               isDragging
                 ? "border-board-card-border-hover bg-board-card shadow-[0_8px_24px_rgb(0_0_0/0.12)]"
                 : !isTaskFocused && "hover:border-board-card-border-hover",
@@ -182,7 +187,7 @@ function TaskCardContent({
                     <span
                       className={cn(
                         "truncate font-mono text-[11px] leading-3.5",
-                        taskIsCompleted
+                        taskIsCompleted || isBlocked
                           ? "text-board-id-done"
                           : "text-board-id",
                       )}
@@ -214,12 +219,14 @@ function TaskCardContent({
                 taskIsCompleted
                   ? "text-board-title-done"
                   : "font-medium text-board-title",
+                isBlocked && "text-board-title-done",
               )}
             >
               {task.title}
             </div>
 
             <div className="mt-2.5 flex flex-wrap items-center gap-1 empty:hidden">
+              {isBlocked && <BlockedChip />}
               {!taskIsCompleted && (
                 <>
                   {showPriority && hasPriority && <PriorityChip task={task} />}

@@ -3579,6 +3579,7 @@
 				"blocked_by": "ब्लॉक किया गया",
 				"related": "संबंधित है"
 			},
+			"blocked": "Blocked",
 			"blockedBy": "इसके द्वारा अवरुद्ध",
 			"parentPlaceholder": "मूल कार्य सेट करें…"
 		},

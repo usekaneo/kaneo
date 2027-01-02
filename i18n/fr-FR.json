@@ -3633,6 +3633,7 @@
 				"blocked_by": "bloqué par",
 				"related": "relatif à"
 			},
+			"blocked": "Blocked",
 			"blockedBy": "Bloquée par",
 			"parentPlaceholder": "Définir la tâche parente…"
 		},

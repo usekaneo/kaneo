@@ -3566,6 +3566,7 @@
 				"blocked_by": "blocked by",
 				"related": "relates to"
 			},
+			"blocked": "Blocked",
 			"blockedBy": "Blocked by",
 			"parentPlaceholder": "Set parent task…"
 		},

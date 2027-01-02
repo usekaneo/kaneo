@@ -3525,6 +3525,7 @@
 				"related": "관련 작업",
 				"blocked_by": "선행 작업"
 			},
+			"blocked": "Blocked",
 			"blockedBy": "선행 작업",
 			"parentPlaceholder": "상위 작업 설정…"
 		},

@@ -3633,6 +3633,7 @@
 				"related": "relacionada con",
 				"blocked_by": "bloqueada por"
 			},
+			"blocked": "Blocked",
 			"blockedBy": "Bloqueada por",
 			"parentPlaceholder": "Establecer tarea principal…"
 		},

@@ -3525,6 +3525,7 @@
 				"blocked_by": "ブロックされている",
 				"related": "関連"
 			},
+			"blocked": "Blocked",
 			"blockedBy": "ブロック元",
 			"parentPlaceholder": "親タスクを設定…"
 		},

@@ -3579,6 +3579,7 @@
 				"related": "е поврзана со",
 				"blocked_by": "блокирана од"
 			},
+			"blocked": "Blocked",
 			"blockedBy": "Блокирана од",
 			"parentPlaceholder": "Постави матична задача…"
 		},

@@ -3579,6 +3579,7 @@
 				"blocked_by": "被阻塞",
 				"related": "关联"
 			},
+			"blocked": "Blocked",
 			"blockedBy": "被阻塞于",
 			"parentPlaceholder": "设置父任务…"
 		},

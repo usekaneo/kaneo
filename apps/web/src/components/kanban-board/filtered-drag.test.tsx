@@ -56,6 +56,9 @@ vi.mock("@tanstack/react-query", () => ({
   },
 }));
 vi.mock("@kaneo/libs", () => ({ client: {} }));
+vi.mock("@/hooks/queries/task-relation/use-get-project-task-relations", () => ({
+  default: () => ({}),
+}));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
   useRouter: () => ({ preloadRoute: () => Promise.resolve() }),

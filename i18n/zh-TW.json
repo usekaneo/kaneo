@@ -3525,6 +3525,7 @@
 				"blocked_by": "被阻擋",
 				"related": "相關於"
 			},
+			"blocked": "Blocked",
 			"blockedBy": "被封鎖於",
 			"parentPlaceholder": "設定父任務…"
 		},

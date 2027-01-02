@@ -3579,6 +3579,7 @@
 				"related": "is gerelateerd aan",
 				"blocked_by": "geblokkeerd door"
 			},
+			"blocked": "Blocked",
 			"blockedBy": "Geblokkeerd door",
 			"parentPlaceholder": "Bovenliggende taak instellen…"
 		},

@@ -3566,6 +3566,7 @@
 				"blocked_by": "blokeret af",
 				"related": "relaterer til"
 			},
+			"blocked": "Blocked",
 			"blockedBy": "Blokeret af",
 			"parentPlaceholder": "Angiv overordnet opgave…"
 		},
