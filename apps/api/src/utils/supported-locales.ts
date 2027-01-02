@@ -20,6 +20,7 @@ export const SUPPORTED_LOCALES = [
   "tr-TR",
   "uk-UA",
   "vi-VN",
+  "fa-IR",
   "zh-CN",
   "zh-TW",
 ] as const;
