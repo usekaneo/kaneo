@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../database";
 import { integrationTable } from "../database/schema";
+import { singleIntegration } from "../database/single-integration";
 import type { IntegrationPlugin } from "../plugins/types";
 
 export type WebhookRow = typeof integrationTable.$inferSelect;
@@ -46,6 +47,7 @@ export function webhookStore({
         .values({ projectId, type, config, isActive: true })
         .onConflictDoUpdate({
           target: [integrationTable.projectId, integrationTable.type],
+          targetWhere: singleIntegration(integrationTable.type),
           set: { config, isActive: true },
         })
         .returning();

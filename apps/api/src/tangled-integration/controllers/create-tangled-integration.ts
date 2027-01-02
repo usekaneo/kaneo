@@ -1,9 +1,15 @@
 import * as v from "valibot";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import { integrationTable, projectTable } from "../../database/schema";
-import { tangledConfigSchema } from "../../plugins/tangled/config";
+import { projectTable } from "../../database/schema";
+import { addRepositoryIntegration } from "../../integrations/repositories/add-repository-integration";
+import { listRepositoryIntegrations } from "../../integrations/repositories/list-repository-integrations";
+import { savedRepositoryKey } from "../../integrations/repositories/repository-key";
+import {
+  type TangledConfig,
+  tangledConfigSchema,
+} from "../../plugins/tangled/config";
 import type { TangledProjectConnectionBody } from "../schema";
 import { getTangledIntegration } from "./project-connection";
 import { verifyTangledRepository } from "./verify-tangled-repository";
@@ -22,15 +28,15 @@ export default async function createTangledIntegration({
   });
   if (!project) throw new HTTPException(404, { message: "Project not found" });
 
-  const existing = await db.query.integrationTable.findFirst({
-    where: and(
-      eq(integrationTable.projectId, projectId),
-      eq(integrationTable.type, "tangled"),
-    ),
-  });
-  if (existing)
+  const isSameRepository = (row: { config: string }) =>
+    savedRepositoryKey(
+      row.config,
+      (config: TangledConfig) => config.repositoryDid,
+    ) === body.repositoryDid;
+  const connected = await listRepositoryIntegrations(projectId, "tangled");
+  if (connected.some(isSameRepository))
     throw new HTTPException(409, {
-      message: "Tangled integration already exists",
+      message: "This Tangled repository is already connected",
     });
 
   const config = {
@@ -51,31 +57,21 @@ export default async function createTangledIntegration({
 
   if (parsed.output.active) await verifyTangledRepository(parsed.output);
 
-  const [inserted] = await db
-    .insert(integrationTable)
-    .values({
-      projectId,
-      type: "tangled",
-      config: JSON.stringify(parsed.output),
-      isActive: body.isActive,
-    })
-    .onConflictDoNothing({
-      target: [integrationTable.projectId, integrationTable.type],
-    })
-    .returning({ id: integrationTable.id })
-    .catch(() => {
-      // Drizzle query errors can contain the serialized webhook secret.
-      throw new HTTPException(500, {
-        message: "Failed to save Tangled integration",
-      });
+  const inserted = await addRepositoryIntegration({
+    projectId,
+    provider: "tangled",
+    config: parsed.output,
+    isActive: body.isActive,
+    isSameRepository,
+  }).catch((error) => {
+    if (error instanceof HTTPException) throw error;
+    // Drizzle query errors can contain the serialized webhook secret.
+    throw new HTTPException(500, {
+      message: "Failed to save Tangled integration",
     });
-  if (!inserted) {
-    throw new HTTPException(409, {
-      message: "Tangled integration already exists",
-    });
-  }
+  });
 
-  const result = await getTangledIntegration(projectId);
+  const result = await getTangledIntegration(projectId, inserted.id);
   if (!result)
     throw new HTTPException(500, {
       message: "Failed to load Tangled integration",

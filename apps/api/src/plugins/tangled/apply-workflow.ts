@@ -44,11 +44,8 @@ export async function applyTangledWorkflow(
   const ownership = await tx.query.tangledTaskOwnershipTable.findFirst({
     where: eq(tangledTaskOwnershipTable.taskId, task.id),
   });
-  if (
-    ownership &&
-    (ownership.integrationId !== connection.id ||
-      ownership.statusRevision !== task.statusRevision)
-  )
+  // Another Tangled repository of this project may have moved the task before.
+  if (ownership && ownership.statusRevision !== task.statusRevision)
     return null;
   const [updated] =
     task.status === rule.slug && task.columnId === rule.id
@@ -73,7 +70,10 @@ export async function applyTangledWorkflow(
     })
     .onConflictDoUpdate({
       target: tangledTaskOwnershipTable.taskId,
-      set: { statusRevision: updated.statusRevision },
+      set: {
+        integrationId: connection.id,
+        statusRevision: updated.statusRevision,
+      },
     });
   const columnChanged = task.columnId !== updated.columnId;
   if (task.status === updated.status)

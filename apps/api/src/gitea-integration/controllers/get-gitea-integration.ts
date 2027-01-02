@@ -1,49 +1,19 @@
-import { maskAccessToken } from "../../integrations/mask-access-token";
-import { and, eq } from "drizzle-orm";
-import db from "../../database";
-import { integrationTable } from "../../database/schema";
-import {
-  defaultGiteaConfig,
-  type GiteaConfig,
-} from "../../plugins/gitea/config";
-import { normalizeApiServerUrl } from "../../utils/openapi-spec";
+import { selectRepositoryIntegration } from "../../integrations/repositories/select-repository-integration";
+import { describeGiteaIntegration } from "../describe-integration";
 
 async function getGiteaIntegration(
   projectId: string,
   includeWebhookSecret = false,
+  integrationId?: string,
 ) {
-  const integration = await db.query.integrationTable.findFirst({
-    where: and(
-      eq(integrationTable.projectId, projectId),
-      eq(integrationTable.type, "gitea"),
-    ),
-  });
-
-  if (!integration) {
-    return null;
-  }
-
-  const config = JSON.parse(integration.config) as GiteaConfig;
-
-  const apiBase = normalizeApiServerUrl(
-    process.env.KANEO_API_URL || "http://localhost:1337",
+  const integration = await selectRepositoryIntegration(
+    projectId,
+    "gitea",
+    integrationId,
   );
-
-  return {
-    id: integration.id,
-    projectId: integration.projectId,
-    baseUrl: config.baseUrl,
-    repositoryOwner: config.repositoryOwner,
-    repositoryName: config.repositoryName,
-    maskedAccessToken: maskAccessToken(config.accessToken),
-    webhookUrl: `${apiBase.replace(/\/$/, "")}/gitea-integration/webhook/${integration.id}`,
-    webhookSecret: includeWebhookSecret ? (config.webhookSecret ?? "") : "",
-    branchPattern: config.branchPattern || defaultGiteaConfig.branchPattern,
-    commentTaskLinkOnGiteaIssue: config.commentTaskLinkOnGiteaIssue !== false,
-    isActive: integration.isActive,
-    createdAt: integration.createdAt,
-    updatedAt: integration.updatedAt,
-  };
+  return integration
+    ? describeGiteaIntegration(integration, includeWebhookSecret)
+    : null;
 }
 
 export default getGiteaIntegration;
