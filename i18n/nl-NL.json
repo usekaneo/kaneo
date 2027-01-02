@@ -2514,6 +2514,7 @@
 			"webhookUrlLabel": "Webhook-URL"
 		},
 		"codeHosting": {
+			"addRepository": "Repository toevoegen",
 			"browse": "Bladeren",
 			"changeToken": "Token wijzigen",
 			"checking": "Toegang controleren…",
@@ -2521,6 +2522,10 @@
 			"chooseRepositoryTitle": "Kies een repository",
 			"connectProject": "Project koppelen",
 			"connectRepository": "Repository koppelen",
+			"createIssuesDisabled": "Nieuwe taken maken geen issues meer aan in deze repository.",
+			"createIssuesEnabled": "Nieuwe taken maken nu issues aan in deze repository.",
+			"createIssuesHint": "Nieuwe taken openen hier een issue. Gekoppelde issues blijven in beide gevallen gesynchroniseerd.",
+			"createIssuesTitle": "Issues aanmaken voor nieuwe taken",
 			"copied": "Gekopieerd",
 			"copyFailed": "Kopiëren naar het klembord is mislukt.",
 			"copySecret": "Geheim kopiëren",
@@ -3608,7 +3613,13 @@
 			"searchError": "Taken laden mislukt",
 			"searchPlaceholder": "Taken zoeken...",
 			"searchPrompt": "Typ om taken te zoeken",
-			"parentIndicator": "Subtaak van {{title}}"
+			"parentIndicator": "Subtaak van {{title}}",
+			"nestedCount_one": "{{count}} subtaak",
+			"nestedCount_other": "{{count}} subtaken",
+			"moveTitle": "De subtaken ook verplaatsen?",
+			"moveDescription": "Deze subtaken kunnen samen met hun hoofdtaak naar {{status}} worden verplaatst.",
+			"moveKeep": "Subtaken laten staan",
+			"moveConfirm": "Subtaken verplaatsen"
 		},
 		"properties": {
 			"title": "Eigenschappen",

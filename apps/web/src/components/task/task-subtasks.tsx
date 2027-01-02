@@ -28,7 +28,6 @@ import queryClient from "@/query-client";
 import type Task from "@/types/task";
 import { SectionAddButton } from "./sections/section-add-button";
 import { SectionHeader } from "./sections/section-header";
-import { useProjectSlugs } from "./sections/use-project-slugs";
 import SubtaskRow from "./subtask-row";
 import { SubtaskLinkPicker } from "./subtask-link-picker";
 import { useToggleTaskCompletion } from "./use-toggle-task-completion";
@@ -69,7 +68,6 @@ export default function TaskSubtasks({
   const { data: columns = [], isLoading: isLoadingColumns } =
     useGetColumns(projectId);
   const { canCreateTasks, canUpdateTasks } = useWorkspacePermission();
-  const displayIdOf = useProjectSlugs(workspaceId);
   const canEdit = canUpdateTasks();
   const canCreate = canCreateTasks();
 
@@ -361,11 +359,8 @@ export default function TaskSubtasks({
                   key={subtask.task.id}
                   task={taskObj}
                   tasks={getTargetTasks(taskObj)}
-                  displayId={displayIdOf(
-                    subtask.task.projectId,
-                    subtask.task.number,
-                  )}
                   projectId={subtask.task.projectId}
+                  parentProjectId={projectId}
                   workspaceId={workspaceId}
                   workspaceSlug={workspace?.slug}
                   isSelected={isSelected}

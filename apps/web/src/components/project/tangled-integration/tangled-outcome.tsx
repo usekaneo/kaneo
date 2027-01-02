@@ -15,9 +15,17 @@ const descriptions = {
   repository_changed: "settings:tangledIntegration.outcomes.repositoryChanged",
 } as const;
 
-export function TangledOutcome({ projectId }: { projectId: string }) {
+type TangledOutcomeProps = {
+  projectId: string;
+  integrationId: string;
+};
+
+export function TangledOutcome({
+  projectId,
+  integrationId,
+}: TangledOutcomeProps) {
   const { t } = useTranslation();
-  const query = useTangledOutcome(projectId, true);
+  const query = useTangledOutcome(projectId, integrationId);
   if (query.isLoading)
     return (
       <p role="status">{t("settings:tangledIntegration.outcomeLoading")}</p>

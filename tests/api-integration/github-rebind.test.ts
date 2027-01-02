@@ -81,14 +81,16 @@ async function setup() {
 }
 
 describe("GitHub repository changes preserve link ownership", () => {
-  it("rejects a different numeric repository even when its name is identical", async () => {
+  it("adds a different numeric repository separately even when its name is identical", async () => {
     const { integration, config, link, connect } = await setup();
     verify.mockResolvedValue({ ...config, repositoryId: 99 });
-    await expect(connect()).rejects.toMatchObject({ status: 409 });
-    expect(await db.query.integrationTable.findFirst()).toMatchObject({
-      id: integration.id,
-      config: integration.config,
-    });
+    const added = await connect();
+    expect(added.id).not.toBe(integration.id);
+    expect(
+      await db.query.integrationTable.findFirst({
+        where: eq(schema.integrationTable.id, integration.id),
+      }),
+    ).toMatchObject({ config: integration.config });
     expect(await db.query.externalLinkTable.findFirst()).toMatchObject(link);
     expect(await db.query.githubImportTable.findFirst()).toBeDefined();
   });
@@ -117,7 +119,7 @@ describe("GitHub repository changes preserve link ownership", () => {
     expect(await db.query.externalLinkTable.findFirst()).toMatchObject(link);
     expect(await db.query.githubImportTable.findFirst()).toBeDefined();
   });
-  it("allows administrator reverification of a matching legacy name, but requires disconnect for a different name", async () => {
+  it("allows administrator reverification of a matching legacy name and adds a different name separately", async () => {
     const { config, integration, connect } = await setup();
     const legacy = {
       repositoryOwner: "OWNER",
@@ -129,7 +131,7 @@ describe("GitHub repository changes preserve link ownership", () => {
       .set({ config: JSON.stringify(legacy) })
       .where(eq(schema.integrationTable.id, integration.id));
     verify.mockResolvedValue({ ...config, repositoryName: "another" });
-    await expect(connect()).rejects.toMatchObject({ status: 409 });
+    expect((await connect()).id).not.toBe(integration.id);
     verify.mockResolvedValue(config);
     await expect(connect()).resolves.toMatchObject({ id: integration.id });
   });
@@ -165,19 +167,19 @@ describe("GitHub repository changes preserve link ownership", () => {
         repositoryId: 99,
         repositoryName: "new",
       });
-      const find = db.query.integrationTable.findFirst.bind(
+      const find = db.query.integrationTable.findMany.bind(
         db.query.integrationTable,
       );
       const spy = vi
-        .spyOn(db.query.integrationTable, "findFirst")
+        .spyOn(db.query.integrationTable, "findMany")
         .mockImplementationOnce((...args) =>
           interceptQuery(find(...args), async (execute) => {
-            const row = await execute();
+            const rows = await execute();
             await db
               .update(schema.integrationTable)
               .set({ config: nextConfig })
               .where(eq(schema.integrationTable.id, integration.id));
-            return row;
+            return rows;
           }),
         );
       try {

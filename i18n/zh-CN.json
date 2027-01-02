@@ -2514,6 +2514,7 @@
 			"webhookUrlLabel": "Webhook 地址"
 		},
 		"codeHosting": {
+			"addRepository": "添加仓库",
 			"browse": "浏览",
 			"changeToken": "更换令牌",
 			"checking": "正在检查访问权限…",
@@ -2521,6 +2522,10 @@
 			"chooseRepositoryTitle": "选择仓库",
 			"connectProject": "连接项目",
 			"connectRepository": "连接仓库",
+			"createIssuesDisabled": "新任务不再在此仓库中创建 Issue。",
+			"createIssuesEnabled": "新任务现在会在此仓库中创建 Issue。",
+			"createIssuesHint": "新任务会在此处创建 Issue。无论是否开启，已关联的 Issue 都会保持同步。",
+			"createIssuesTitle": "为新任务创建 Issue",
 			"copied": "已复制",
 			"copyFailed": "无法复制到剪贴板。",
 			"copySecret": "复制密钥",
@@ -3608,7 +3613,12 @@
 			"searchError": "无法加载任务",
 			"searchPlaceholder": "搜索任务...",
 			"searchPrompt": "输入内容以搜索任务",
-			"parentIndicator": "{{title}} 的子任务"
+			"parentIndicator": "{{title}} 的子任务",
+			"nestedCount_other": "{{count}} 个子任务",
+			"moveTitle": "同时移动子任务吗？",
+			"moveDescription": "这些子任务可以随父任务一起移动到 {{status}}。",
+			"moveKeep": "保留子任务",
+			"moveConfirm": "移动子任务"
 		},
 		"properties": {
 			"title": "属性",

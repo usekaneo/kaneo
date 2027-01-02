@@ -22,15 +22,15 @@ const fetchers = vi.hoisted(() => ({
   tangled: vi.fn(),
 }));
 vi.mock("@/fetchers/tangled-integration/connection", () => ({
-  getTangledConnection: fetchers.tangled,
+  listTangledConnections: fetchers.tangled,
 }));
-vi.mock("@/fetchers/github-integration/get-github-integration", () => ({
+vi.mock("@/fetchers/github-integration/list-github-integrations", () => ({
   default: fetchers.github,
 }));
-vi.mock("@/fetchers/gitea-integration/get-gitea-integration", () => ({
+vi.mock("@/fetchers/gitea-integration/list-gitea-integrations", () => ({
   default: fetchers.gitea,
 }));
-vi.mock("@/fetchers/gitlab-integration/get-gitlab-integration", () => ({
+vi.mock("@/fetchers/gitlab-integration/list-gitlab-integrations", () => ({
   default: fetchers.gitlab,
 }));
 vi.mock("@/fetchers/chat-webhook-integration", () => ({
@@ -52,6 +52,8 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   for (const fetcher of Object.values(fetchers))
     fetcher.mockReset().mockResolvedValue(null);
+  for (const id of ["github", "gitea", "gitlab", "tangled"] as const)
+    fetchers[id].mockResolvedValue([]);
 });
 afterEach(() => {
   cleanup();
@@ -59,10 +61,9 @@ afterEach(() => {
 });
 describe("useIntegrationStatuses", () => {
   it("loads project integrations with repository and channel details", async () => {
-    fetchers.tangled.mockResolvedValue({
-      repositoryUrl: "https://tangled.org/owner/repo",
-      isActive: true,
-    });
+    fetchers.tangled.mockResolvedValue([
+      { repositoryUrl: "https://tangled.org/owner/repo", isActive: true },
+    ]);
     fetchers.discord.mockResolvedValue({
       webhookConfigured: true,
       channelName: "#general",
@@ -101,11 +102,13 @@ describe("useIntegrationStatuses", () => {
   it("hides repository details until the current project loads", async () => {
     fetchers.github.mockImplementation((projectId: string) =>
       projectId === "p1"
-        ? Promise.resolve({
-            repositoryOwner: "acme",
-            repositoryName: "web",
-            isActive: true,
-          })
+        ? Promise.resolve([
+            {
+              repositoryOwner: "acme",
+              repositoryName: "web",
+              isActive: true,
+            },
+          ])
         : new Promise(() => {}),
     );
     const { result, rerender } = renderHook(
@@ -147,7 +150,7 @@ describe("useIntegrationStatuses", () => {
     for (const [id, fetcher] of Object.entries(fetchers))
       if (id !== "github") expect(fetcher).toHaveBeenCalledOnce();
     await act(async () => {
-      resolve(null);
+      resolve([]);
     });
     await waitFor(() =>
       expect(result.current.statuses.github.state).toBe("disconnected"),
@@ -156,10 +159,19 @@ describe("useIntegrationStatuses", () => {
 
   it.each([
     {
-      data: { repositoryOwner: "acme", repositoryName: "web", isActive: null },
+      data: [
+        { repositoryOwner: "acme", repositoryName: "web", isActive: null },
+      ],
       expected: { state: "paused", detail: "acme/web" },
     },
-    { data: null, expected: { state: "disconnected" } },
+    {
+      data: [
+        { repositoryOwner: "acme", repositoryName: "web", isActive: false },
+        { repositoryOwner: "acme", repositoryName: "api", isActive: true },
+      ],
+      expected: { state: "connected", detail: "acme/web, acme/api" },
+    },
+    { data: [], expected: { state: "disconnected" } },
   ])(
     "keeps the last loaded status after a failed background refresh: $expected.state",
     async ({ data, expected }) => {

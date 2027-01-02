@@ -3322,6 +3322,7 @@
 			"webhookUrlLabel": "Adres URL webhooka"
 		},
 		"codeHosting": {
+			"addRepository": "Dodaj repozytorium",
 			"browse": "Przeglądaj",
 			"changeToken": "Zmień token",
 			"checking": "Sprawdzanie dostępu…",
@@ -3329,6 +3330,10 @@
 			"chooseRepositoryTitle": "Wybierz repozytorium",
 			"connectProject": "Połącz projekt",
 			"connectRepository": "Połącz repozytorium",
+			"createIssuesDisabled": "Nowe zadania nie tworzą już zgłoszeń w tym repozytorium.",
+			"createIssuesEnabled": "Nowe zadania tworzą teraz zgłoszenia w tym repozytorium.",
+			"createIssuesHint": "Nowe zadania otwierają tutaj zgłoszenie. Powiązane zgłoszenia pozostają zsynchronizowane w każdym przypadku.",
+			"createIssuesTitle": "Twórz zgłoszenia dla nowych zadań",
 			"copied": "Skopiowano",
 			"copyFailed": "Nie udało się skopiować do schowka.",
 			"copySecret": "Kopiuj sekret",
@@ -4341,7 +4346,15 @@
 			"searchError": "Nie udało się załadować zadań",
 			"searchPlaceholder": "Szukaj zadań...",
 			"searchPrompt": "Wpisz tekst, aby wyszukać zadania",
-			"parentIndicator": "Podzadanie zadania {{title}}"
+			"parentIndicator": "Podzadanie zadania {{title}}",
+			"nestedCount_one": "{{count}} podzadanie",
+			"nestedCount_few": "{{count}} podzadania",
+			"nestedCount_many": "{{count}} podzadań",
+			"nestedCount_other": "{{count}} podzadania",
+			"moveTitle": "Przenieść też podzadania?",
+			"moveDescription": "Te podzadania można przenieść do {{status}} razem z zadaniem nadrzędnym.",
+			"moveKeep": "Zostaw podzadania",
+			"moveConfirm": "Przenieś podzadania"
 		},
 		"update": {
 			"error": "Nie udało się zaktualizować zadania"

@@ -1,12 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import * as v from "valibot";
 import db from "../../database";
 import { integrationTable, projectTable } from "../../database/schema";
-import {
-  defaultGitHubConfig,
-  githubConfigSchema,
-} from "../../plugins/github/config";
+import { addRepositoryIntegration } from "../../integrations/repositories/add-repository-integration";
+import { listRepositoryIntegrations } from "../../integrations/repositories/list-repository-integrations";
+import { defaultGitHubConfig } from "../../plugins/github/config";
+import { isSameGithubRepository, readGithubConfig } from "../same-repository";
 import { verifyRepositoryOwner } from "./verify-repository-owner";
 
 async function createGithubIntegration({
@@ -35,40 +34,24 @@ async function createGithubIntegration({
   );
   const { installationId } = binding;
 
-  const existingIntegration = await db.query.integrationTable.findFirst({
-    where: and(
-      eq(integrationTable.projectId, projectId),
-      eq(integrationTable.type, "github"),
-    ),
-  });
+  const isSameRepository = (row: { config: string }) =>
+    isSameGithubRepository(readGithubConfig(row.config), binding);
+  const connected = await listRepositoryIntegrations(projectId, "github");
+  const existingIntegration = connected.find(isSameRepository);
 
-  let previousConfig = {};
-  if (existingIntegration) {
-    let previous: unknown;
-    try {
-      previous = JSON.parse(existingIntegration.config);
-    } catch {
-      previous = null;
-    }
-    const parsed = v.safeParse(githubConfigSchema, previous);
-    const sameRepository =
-      parsed.success &&
-      (parsed.output.repositoryId !== undefined
-        ? parsed.output.repositoryId === binding.repositoryId
-        : parsed.output.repositoryOwner.toLowerCase() ===
-            binding.repositoryOwner.toLowerCase() &&
-          parsed.output.repositoryName.toLowerCase() ===
-            binding.repositoryName.toLowerCase());
-    if (!sameRepository) {
-      // External issue/PR numbers are scoped to a repository. Reusing this
-      // integration ID would reinterpret its existing links in another repo.
-      throw new HTTPException(409, {
-        message:
-          "Disconnect the current GitHub integration before connecting a different repository",
-      });
-    }
-    if (parsed.success) previousConfig = parsed.output;
-  }
+  // Unreadable settings may belong to this repository, so connecting it next
+  // to them could handle its events twice.
+  if (
+    !existingIntegration &&
+    connected.some((row) => !readGithubConfig(row.config))
+  )
+    throw new HTTPException(409, {
+      message:
+        "Disconnect the unreadable GitHub integration before connecting a repository",
+    });
+  const previousConfig = existingIntegration
+    ? readGithubConfig(existingIntegration.config)
+    : {};
   const config = { ...defaultGitHubConfig, ...previousConfig, ...binding };
 
   if (existingIntegration) {
@@ -94,37 +77,37 @@ async function createGithubIntegration({
 
     return {
       id: updatedIntegration.id,
-      projectId: updatedIntegration?.projectId,
+      projectId: updatedIntegration.projectId,
       repositoryOwner: binding.repositoryOwner,
       repositoryName: binding.repositoryName,
       installationId,
       requiresVerification: false,
-      isActive: updatedIntegration?.isActive,
-      createdAt: updatedIntegration?.createdAt,
-      updatedAt: updatedIntegration?.updatedAt,
+      createIssues: config.createIssues !== false,
+      isActive: updatedIntegration.isActive,
+      createdAt: updatedIntegration.createdAt,
+      updatedAt: updatedIntegration.updatedAt,
     };
   }
 
-  const [newIntegration] = await db
-    .insert(integrationTable)
-    .values({
-      projectId,
-      type: "github",
-      config: JSON.stringify(config),
-      isActive: true,
-    })
-    .returning();
+  const newIntegration = await addRepositoryIntegration({
+    projectId,
+    provider: "github",
+    config,
+    isSameRepository,
+  });
 
   return {
-    id: newIntegration?.id,
-    projectId: newIntegration?.projectId,
+    id: newIntegration.id,
+    projectId: newIntegration.projectId,
     repositoryOwner: binding.repositoryOwner,
     repositoryName: binding.repositoryName,
     installationId,
     requiresVerification: false,
-    isActive: newIntegration?.isActive,
-    createdAt: newIntegration?.createdAt,
-    updatedAt: newIntegration?.updatedAt,
+    createIssues:
+      readGithubConfig(newIntegration.config)?.createIssues !== false,
+    isActive: newIntegration.isActive,
+    createdAt: newIntegration.createdAt,
+    updatedAt: newIntegration.updatedAt,
   };
 }
 

@@ -21,6 +21,7 @@ import type { ImportRunProject } from "../import/import-run-project";
 import type { SavedViewConfig } from "../saved-view/config";
 import type { TaskRecurrence } from "../task/recurrence/schema";
 import type { TangledOutcome } from "../plugins/tangled/outcome-types";
+import { singleIntegration } from "./single-integration";
 
 // Timestamp columns without a time zone hold UTC (Drizzle reads and writes
 // them as UTC). A bare now() default would be cast through the session time
@@ -1328,7 +1329,10 @@ export const integrationTable = pgTable(
   (table) => [
     index("integration_projectId_idx").on(table.projectId),
     index("integration_type_idx").on(table.type),
-    unique("integration_project_type_unique").on(table.projectId, table.type),
+    // Git providers can connect several repositories to one project.
+    uniqueIndex("integration_project_single_type_unique")
+      .on(table.projectId, table.type)
+      .where(singleIntegration(table.type)),
   ],
 );
 

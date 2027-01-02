@@ -30,15 +30,17 @@ vi.mock("../../../apps/api/src/database", () => ({
         }),
       },
       integrationTable: {
-        findFirst: async () => ({
-          id: "integration-1",
-          isActive: true,
-          config: JSON.stringify({
-            baseUrl: "https://gitlab.com",
-            accessToken: "token",
-            projectPath: "acme/web",
-          }),
-        }),
+        findMany: async () => [
+          {
+            id: "integration-1",
+            isActive: true,
+            config: JSON.stringify({
+              baseUrl: "https://gitlab.com",
+              accessToken: "token",
+              projectPath: "acme/web",
+            }),
+          },
+        ],
       },
       labelTable: {
         findMany: async () => [],

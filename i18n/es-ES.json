@@ -2556,6 +2556,7 @@
 			"webhookUrlLabel": "URL del webhook"
 		},
 		"codeHosting": {
+			"addRepository": "Añadir repositorio",
 			"browse": "Explorar",
 			"changeToken": "Cambiar token",
 			"checking": "Comprobando el acceso…",
@@ -2563,6 +2564,10 @@
 			"chooseRepositoryTitle": "Elige un repositorio",
 			"connectProject": "Conectar proyecto",
 			"connectRepository": "Conectar repositorio",
+			"createIssuesDisabled": "Las tareas nuevas ya no crean issues en este repositorio.",
+			"createIssuesEnabled": "Las tareas nuevas ahora crean issues en este repositorio.",
+			"createIssuesHint": "Las tareas nuevas abren un issue aquí. Los issues vinculados se mantienen sincronizados en cualquier caso.",
+			"createIssuesTitle": "Crear issues para las tareas nuevas",
 			"copied": "Copiado",
 			"copyFailed": "No se ha podido copiar al portapapeles.",
 			"copySecret": "Copiar secreto",
@@ -3662,7 +3667,14 @@
 			"searchError": "No se pudieron cargar las tareas",
 			"searchPlaceholder": "Buscar tareas...",
 			"searchPrompt": "Escribe para buscar tareas",
-			"parentIndicator": "Subtarea de {{title}}"
+			"parentIndicator": "Subtarea de {{title}}",
+			"nestedCount_one": "{{count}} subtarea",
+			"nestedCount_many": "{{count}} subtareas",
+			"nestedCount_other": "{{count}} subtareas",
+			"moveTitle": "¿Mover también las subtareas?",
+			"moveDescription": "Estas subtareas pueden moverse a {{status}} junto con su tarea principal.",
+			"moveKeep": "Dejar las subtareas",
+			"moveConfirm": "Mover subtareas"
 		},
 		"properties": {
 			"title": "Propiedades",

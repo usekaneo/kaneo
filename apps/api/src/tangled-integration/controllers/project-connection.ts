@@ -1,18 +1,12 @@
-import { and, eq } from "drizzle-orm";
-import db from "../../database";
-import { integrationTable } from "../../database/schema";
+import type { integrationTable } from "../../database/schema";
+import { listRepositoryIntegrations } from "../../integrations/repositories/list-repository-integrations";
+import { selectRepositoryIntegration } from "../../integrations/repositories/select-repository-integration";
 import type { TangledConfig } from "../../plugins/tangled/config";
 import { normalizeApiServerUrl } from "../../utils/openapi-spec";
 
-export async function getTangledIntegration(projectId: string) {
-  const integration = await db.query.integrationTable.findFirst({
-    where: and(
-      eq(integrationTable.projectId, projectId),
-      eq(integrationTable.type, "tangled"),
-    ),
-  });
-  if (!integration) return null;
-
+function describeTangledIntegration(
+  integration: typeof integrationTable.$inferSelect,
+) {
   const config = JSON.parse(integration.config) as TangledConfig;
   return {
     integrationId: integration.id,
@@ -25,4 +19,21 @@ export async function getTangledIntegration(projectId: string) {
     isActive: integration.isActive ?? config.active,
     hasSecret: Boolean(config.webhookSecret),
   };
+}
+
+export async function getTangledIntegration(
+  projectId: string,
+  integrationId?: string,
+) {
+  const integration = await selectRepositoryIntegration(
+    projectId,
+    "tangled",
+    integrationId,
+  );
+  return integration ? describeTangledIntegration(integration) : null;
+}
+
+export async function listTangledIntegrations(projectId: string) {
+  const integrations = await listRepositoryIntegrations(projectId, "tangled");
+  return integrations.map(describeTangledIntegration);
 }

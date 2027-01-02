@@ -1,9 +1,8 @@
 export const NONE_COLLAPSED: string[] = [];
 
-export function collapsedSectionsKey(
-  projectId: string,
-  scope: "list" | "backlog",
-) {
+export type CollapsedScope = "list" | "backlog" | "board-subtasks";
+
+export function collapsedSectionsKey(projectId: string, scope: CollapsedScope) {
   return `kaneo:${scope}-collapsed:${projectId}`;
 }
 

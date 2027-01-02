@@ -8,6 +8,7 @@ import {
 import type { PluginContext, TaskCreatedEvent } from "../types";
 import { canSyncTask } from "./eligibility";
 import { canInitializeIssue } from "./initialize-task-issue";
+import { canCreateIssue } from "./issue-repository";
 import { issueCreationKey, withSyncLease } from "./lease";
 
 export async function withTaskSyncCreation(
@@ -61,6 +62,12 @@ async function createWithLease(
     ),
   });
   if (!canInitializeIssue(link, context)) return;
+  if (
+    !link &&
+    !context.expectedIssueReceipt &&
+    !(await canCreateIssue(event.taskId, context.integrationId))
+  )
+    return;
   const task = await db.query.taskTable.findFirst({
     where: and(
       eq(taskTable.id, event.taskId),

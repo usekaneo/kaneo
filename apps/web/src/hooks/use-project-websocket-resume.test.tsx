@@ -56,7 +56,11 @@ function openReview() {
     () => {
       useProjectWebSocket("project");
       const preview = useResumePreview(
-        { projectId: "project", provider: "github" },
+        {
+          projectId: "project",
+          provider: "github",
+          integrationId: "integration",
+        },
         "link",
         "task",
       );

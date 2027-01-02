@@ -2598,6 +2598,7 @@
 			"webhookUrlLabel": "URL вебхука"
 		},
 		"codeHosting": {
+			"addRepository": "Додати репозиторій",
 			"browse": "Огляд",
 			"changeToken": "Змінити токен",
 			"checking": "Перевірка доступу…",
@@ -2605,6 +2606,10 @@
 			"chooseRepositoryTitle": "Виберіть репозиторій",
 			"connectProject": "Підключити проєкт",
 			"connectRepository": "Підключити репозиторій",
+			"createIssuesDisabled": "Нові завдання більше не створюють issues у цьому репозиторії.",
+			"createIssuesEnabled": "Нові завдання тепер створюють issues у цьому репозиторії.",
+			"createIssuesHint": "Для нових завдань тут відкривається issue. Пов'язані issues синхронізуються в будь-якому разі.",
+			"createIssuesTitle": "Створювати issues для нових завдань",
 			"copied": "Скопійовано",
 			"copyFailed": "Не вдалося скопіювати в буфер обміну.",
 			"copySecret": "Копіювати секрет",
@@ -3716,7 +3721,15 @@
 			"searchError": "Не вдалося завантажити завдання",
 			"searchPlaceholder": "Пошук завдань...",
 			"searchPrompt": "Введіть текст для пошуку завдань",
-			"parentIndicator": "Підзавдання для {{title}}"
+			"parentIndicator": "Підзавдання для {{title}}",
+			"nestedCount_one": "{{count}} підзавдання",
+			"nestedCount_few": "{{count}} підзавдання",
+			"nestedCount_many": "{{count}} підзавдань",
+			"nestedCount_other": "{{count}} підзавдання",
+			"moveTitle": "Перемістити й підзавдання?",
+			"moveDescription": "Ці підзавдання можна перемістити до {{status}} разом із батьківським завданням.",
+			"moveKeep": "Залишити підзавдання",
+			"moveConfirm": "Перемістити підзавдання"
 		},
 		"properties": {
 			"title": "Властивості",

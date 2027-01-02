@@ -140,7 +140,7 @@ async function globalSearch(params: SearchParams): Promise<{
   }
 
   const results: SearchResult[] = [];
-  const searchPattern = `%${query.toLowerCase()}%`;
+  const searchPattern = `%${escapeLikePattern(query.toLowerCase())}%`;
 
   const workspaceFilter = and(
     workspaceId
@@ -155,6 +155,13 @@ async function globalSearch(params: SearchParams): Promise<{
   const shortIdMatch = query.normalize("NFKC").match(TASK_SHORT_ID_PATTERN);
 
   const shortIdNumber = Number(shortIdMatch?.[2]);
+
+  // A bare number also finds the tasks with that number in any project.
+  const bareNumber = /^\d{1,10}$/.test(query) ? Number(query) : 0;
+  const hasTaskNumber =
+    bareNumber > 0 && bareNumber <= 2_147_483_647
+      ? eq(taskTable.number, bareNumber)
+      : undefined;
 
   if (type === "all" || type === "tasks") {
     const seenTaskIds = new Set<string>();
@@ -233,6 +240,7 @@ async function globalSearch(params: SearchParams): Promise<{
     // Also run text search for tasks
     const taskRelevanceScore = sql<number>`
       CASE
+        WHEN ${hasTaskNumber ?? sql`false`} THEN 4
         WHEN LOWER(${taskTable.title}) LIKE ${searchPattern} THEN 3
         WHEN LOWER(${taskTable.description}) LIKE ${searchPattern} THEN 2
         ELSE 1
@@ -268,6 +276,7 @@ async function globalSearch(params: SearchParams): Promise<{
           or(
             ilike(taskTable.title, searchPattern),
             ilike(taskTable.description, searchPattern),
+            hasTaskNumber,
           ),
         ),
       )

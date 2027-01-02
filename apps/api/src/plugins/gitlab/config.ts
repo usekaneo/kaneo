@@ -15,6 +15,7 @@ export const gitlabConfigSchema = v.object({
   branchPattern: v.optional(v.string()),
   customBranchRegex: v.optional(v.string()),
   commentTaskLinkOnGitlabIssue: v.optional(v.boolean()),
+  createIssues: v.optional(v.boolean()),
   statusTransitions: v.optional(
     v.object({
       onBranchPush: v.optional(v.string()),

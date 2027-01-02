@@ -10799,6 +10799,9 @@
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
+						"addRepository": {
+							"type": "string"
+						},
 						"browse": {
 							"type": "string"
 						},
@@ -10818,6 +10821,18 @@
 							"type": "string"
 						},
 						"connectRepository": {
+							"type": "string"
+						},
+						"createIssuesDisabled": {
+							"type": "string"
+						},
+						"createIssuesEnabled": {
+							"type": "string"
+						},
+						"createIssuesHint": {
+							"type": "string"
+						},
+						"createIssuesTitle": {
 							"type": "string"
 						},
 						"copied": {
@@ -10912,6 +10927,7 @@
 						}
 					},
 					"required": [
+						"addRepository",
 						"browse",
 						"changeToken",
 						"checking",
@@ -10919,6 +10935,10 @@
 						"chooseRepositoryTitle",
 						"connectProject",
 						"connectRepository",
+						"createIssuesDisabled",
+						"createIssuesEnabled",
+						"createIssuesHint",
+						"createIssuesTitle",
 						"copied",
 						"copyFailed",
 						"copySecret",
@@ -14675,6 +14695,36 @@
 						},
 						"completeAria": {
 							"type": "string"
+						},
+						"nestedCount_one": {
+							"type": "string"
+						},
+						"nestedCount_zero": {
+							"type": "string"
+						},
+						"nestedCount_two": {
+							"type": "string"
+						},
+						"nestedCount_few": {
+							"type": "string"
+						},
+						"nestedCount_many": {
+							"type": "string"
+						},
+						"nestedCount_other": {
+							"type": "string"
+						},
+						"moveTitle": {
+							"type": "string"
+						},
+						"moveDescription": {
+							"type": "string"
+						},
+						"moveKeep": {
+							"type": "string"
+						},
+						"moveConfirm": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -14703,7 +14753,11 @@
 						"deleteDialogTitle",
 						"deleteDialogDescription",
 						"deleteAction",
-						"completeAria"
+						"completeAria",
+						"moveTitle",
+						"moveDescription",
+						"moveKeep",
+						"moveConfirm"
 					]
 				},
 				"properties": {

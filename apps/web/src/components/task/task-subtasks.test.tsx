@@ -96,8 +96,8 @@ vi.mock(
     useGetActiveWorkspaceUsers: mocks.getMembers,
   }),
 );
-vi.mock("@/hooks/queries/project/use-get-projects", () => ({
-  default: () => ({ data: [] }),
+vi.mock("@/hooks/queries/project/use-get-project", () => ({
+  default: () => ({ data: undefined }),
 }));
 vi.mock("@/hooks/use-workspace-permission", () => ({
   useWorkspacePermission: () => ({

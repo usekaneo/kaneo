@@ -3,12 +3,12 @@ import { HttpError } from "@/lib/http-error";
 import type { SyncParams, SyncRules } from "./types";
 
 export default async function previewSyncRules(
-  param: SyncParams,
+  { integrationId, ...param }: SyncParams,
   rules: SyncRules,
 ) {
   const response = await client["integration-sync"].project[":projectId"][
     ":provider"
-  ].preview.$post({ param, json: { rules } });
+  ].preview.$post({ param, query: { integrationId }, json: { rules } });
   if (!response.ok) throw await HttpError.fromResponse(response);
   return response.json();
 }

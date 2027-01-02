@@ -2514,6 +2514,7 @@
 			"webhookUrlLabel": "Webhook URL'si"
 		},
 		"codeHosting": {
+			"addRepository": "Depo ekle",
 			"browse": "Göz at",
 			"changeToken": "Belirteci değiştir",
 			"checking": "Erişim kontrol ediliyor…",
@@ -2521,6 +2522,10 @@
 			"chooseRepositoryTitle": "Bir depo seçin",
 			"connectProject": "Projeyi bağla",
 			"connectRepository": "Depoyu bağla",
+			"createIssuesDisabled": "Yeni talepler artık bu depoda sorun oluşturmuyor.",
+			"createIssuesEnabled": "Yeni talepler artık bu depoda sorun oluşturuyor.",
+			"createIssuesHint": "Yeni talepler burada bir sorun açar. Bağlı sorunlar her durumda senkronize kalır.",
+			"createIssuesTitle": "Yeni talepler için sorun oluştur",
 			"copied": "Kopyalandı",
 			"copyFailed": "Panoya kopyalanamadı.",
 			"copySecret": "Gizli anahtarı kopyala",
@@ -3608,7 +3613,13 @@
 			"searchError": "Görevler yüklenemedi",
 			"searchPlaceholder": "Görevlerde ara...",
 			"searchPrompt": "Görev aramak için yazın",
-			"parentIndicator": "{{title}} görevinin alt görevi"
+			"parentIndicator": "{{title}} görevinin alt görevi",
+			"nestedCount_one": "{{count}} alt görev",
+			"nestedCount_other": "{{count}} alt görev",
+			"moveTitle": "Alt görevler de taşınsın mı?",
+			"moveDescription": "Bu alt görevler üst görevleriyle birlikte {{status}} durumuna taşınabilir.",
+			"moveKeep": "Alt görevleri bırak",
+			"moveConfirm": "Alt görevleri taşı"
 		},
 		"properties": {
 			"title": "Özellikler",
