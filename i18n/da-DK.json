@@ -3595,7 +3595,13 @@
 			"searchError": "Kunne ikke indlæse opgaver",
 			"searchPlaceholder": "Søg efter opgaver...",
 			"searchPrompt": "Skriv for at søge efter opgaver",
-			"parentIndicator": "Underopgave til {{title}}"
+			"parentIndicator": "Underopgave til {{title}}",
+			"nestedCount_one": "{{count}} underopgave",
+			"nestedCount_other": "{{count}} underopgaver",
+			"moveTitle": "Flyt også underopgaverne?",
+			"moveDescription": "Disse underopgaver kan flyttes til {{status}} sammen med deres overordnede opgave.",
+			"moveKeep": "Lad underopgaverne blive",
+			"moveConfirm": "Flyt underopgaver"
 		},
 		"properties": {
 			"title": "Egenskaber",

@@ -3608,7 +3608,13 @@
 			"searchError": "कार्य लोड नहीं हो सके",
 			"searchPlaceholder": "कार्य खोजें...",
 			"searchPrompt": "कार्य खोजने के लिए लिखें",
-			"parentIndicator": "{{title}} का उपकार्य"
+			"parentIndicator": "{{title}} का उपकार्य",
+			"nestedCount_one": "{{count}} उपकार्य",
+			"nestedCount_other": "{{count}} उपकार्य",
+			"moveTitle": "क्या उपकार्य भी ले जाएँ?",
+			"moveDescription": "ये उपकार्य अपने मूल कार्य के साथ {{status}} में जा सकते हैं।",
+			"moveKeep": "उपकार्य वहीं रहने दें",
+			"moveConfirm": "उपकार्य ले जाएँ"
 		},
 		"properties": {
 			"title": "गुण",

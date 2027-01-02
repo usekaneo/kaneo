@@ -3662,7 +3662,14 @@
 			"searchError": "Impossible de charger les tâches",
 			"searchPlaceholder": "Rechercher des tâches...",
 			"searchPrompt": "Saisissez du texte pour rechercher des tâches",
-			"parentIndicator": "Sous-tâche de {{title}}"
+			"parentIndicator": "Sous-tâche de {{title}}",
+			"nestedCount_one": "{{count}} sous-tâche",
+			"nestedCount_many": "{{count}} sous-tâches",
+			"nestedCount_other": "{{count}} sous-tâches",
+			"moveTitle": "Déplacer aussi les sous-tâches ?",
+			"moveDescription": "Ces sous-tâches peuvent passer à {{status}} avec leur tâche parente.",
+			"moveKeep": "Laisser les sous-tâches",
+			"moveConfirm": "Déplacer les sous-tâches"
 		},
 		"properties": {
 			"title": "Propriétés",

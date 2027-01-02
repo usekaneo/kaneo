@@ -3608,7 +3608,13 @@
 			"deleteAction": "Aufgabe löschen",
 			"completeAria": "Teilaufgabe als erledigt markieren",
 			"progress": "{{completed}} von {{total}} Unteraufgaben abgeschlossen",
-			"noCompletionColumn": "Dieses Projekt hat keine passende Spalte, um diese Unteraufgabe abzuschließen oder erneut zu öffnen."
+			"noCompletionColumn": "Dieses Projekt hat keine passende Spalte, um diese Unteraufgabe abzuschließen oder erneut zu öffnen.",
+			"nestedCount_one": "{{count}} Teilaufgabe",
+			"nestedCount_other": "{{count}} Teilaufgaben",
+			"moveTitle": "Teilaufgaben auch verschieben?",
+			"moveDescription": "Diese Teilaufgaben können zusammen mit ihrer übergeordneten Aufgabe nach {{status}} verschoben werden.",
+			"moveKeep": "Teilaufgaben belassen",
+			"moveConfirm": "Teilaufgaben verschieben"
 		},
 		"properties": {
 			"title": "Eigenschaften",

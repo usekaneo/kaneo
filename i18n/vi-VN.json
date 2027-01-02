@@ -3608,7 +3608,12 @@
 			"searchError": "Không thể tải tác vụ",
 			"searchPlaceholder": "Tìm tác vụ...",
 			"searchPrompt": "Nhập để tìm tác vụ",
-			"parentIndicator": "Tác vụ phụ của {{title}}"
+			"parentIndicator": "Tác vụ phụ của {{title}}",
+			"nestedCount_other": "{{count}} công việc con",
+			"moveTitle": "Chuyển cả các công việc con?",
+			"moveDescription": "Các công việc con này có thể chuyển sang {{status}} cùng với công việc cha.",
+			"moveKeep": "Giữ nguyên công việc con",
+			"moveConfirm": "Chuyển công việc con"
 		},
 		"properties": {
 			"title": "Thuộc tính",

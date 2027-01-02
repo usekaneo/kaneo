@@ -3608,7 +3608,13 @@
 			"searchError": "Tapşırıqları yükləmək mümkün olmadı",
 			"searchPlaceholder": "Tapşırıqları axtar...",
 			"searchPrompt": "Axtarmaq üçün yazın",
-			"parentIndicator": "{{title}} tapşırığının alt tapşırığı"
+			"parentIndicator": "{{title}} tapşırığının alt tapşırığı",
+			"nestedCount_one": "{{count}} alt tapşırıq",
+			"nestedCount_other": "{{count}} alt tapşırıq",
+			"moveTitle": "Alt tapşırıqlar da köçürülsün?",
+			"moveDescription": "Bu alt tapşırıqlar əsas tapşırıqla birlikdə {{status}} statusuna köçürülə bilər.",
+			"moveKeep": "Alt tapşırıqları saxla",
+			"moveConfirm": "Alt tapşırıqları köçür"
 		},
 		"properties": {
 			"title": "Xüsusiyyətlər",

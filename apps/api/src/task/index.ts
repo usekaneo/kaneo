@@ -87,6 +87,11 @@ import {
   taskWithAssigneeSchema,
   workspaceBoardSchema,
 } from "./response";
+import { findSubtasksToMove } from "./subtask-moves/find-subtasks-to-move";
+import {
+  previewSubtaskMovesBody,
+  subtaskMovesSchema,
+} from "./subtask-moves/schema";
 import {
   assignedTasksQuery,
   bulkUpdateBody,
@@ -272,6 +277,36 @@ const finalizeStagedUploadRoute = createRoute({
     404: errorResponse("Project not found"),
     409: errorResponse("Upload already attached"),
     503: errorResponse("Storage unavailable"),
+  },
+});
+
+const previewSubtaskMovesRoute = createRoute({
+  method: "post",
+  operationId: "previewSubtaskMoves",
+  path: "/subtask-moves",
+  tags: ["Tasks"],
+  summary: "Preview subtask moves",
+  description:
+    "List the subtasks that would move too if these tasks moved to a status with `moveSubtasks`. Changes nothing.",
+  middleware: [
+    workspaceAccess.fromTasks(),
+    requireWorkspacePermission({ task: ["read", "update"] }),
+  ] as const,
+  request: {
+    body: {
+      required: true,
+      content: { "application/json": { schema: previewSubtaskMovesBody } },
+    },
+  },
+  responses: {
+    200: jsonResponse("Subtasks that would move", subtaskMovesSchema),
+    400: errorResponse(
+      "Invalid body, or the tasks span more than one workspace",
+    ),
+    403: errorResponse(
+      "No access to the project, or missing task:read or task:update permission",
+    ),
+    404: errorResponse("No tasks found"),
   },
 });
 
@@ -959,8 +994,14 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
     return c.json(tasks, 200);
   })
   .openapi(bulkUpdateTasksRoute, async (c) => {
-    const { taskIds, operation, value, dueDateTimeZone, expectedColumn } =
-      c.req.valid("json");
+    const {
+      taskIds,
+      operation,
+      value,
+      dueDateTimeZone,
+      expectedColumn,
+      moveSubtasks,
+    } = c.req.valid("json");
     const userId = c.get("userId");
 
     if (!userId) {
@@ -988,6 +1029,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       dueDateTimeZone,
       userId,
       expectedColumn,
+      moveSubtasks,
     });
 
     return c.json(result, 200);
@@ -1014,9 +1056,19 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
     return c.json({ id: asset.id, url: `${base}/asset/${asset.id}` }, 200);
   })
   .openapi(reorderTasksRoute, async (c) => {
-    const { projectId, tasks, expectedTasks } = c.req.valid("json");
+    const { projectId, tasks, expectedTasks, moveSubtasks } =
+      c.req.valid("json");
     return c.json(
-      await reorderTasks(projectId, tasks, c.get("userId"), expectedTasks),
+      await reorderTasks(projectId, tasks, c.get("userId"), expectedTasks, {
+        moveSubtasks,
+      }),
+      200,
+    );
+  })
+  .openapi(previewSubtaskMovesRoute, async (c) => {
+    const { taskIds, status } = c.req.valid("json");
+    return c.json(
+      { subtasks: await findSubtasksToMove(db, taskIds, status) },
       200,
     );
   })

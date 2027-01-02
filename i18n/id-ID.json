@@ -3554,7 +3554,12 @@
 			"searchError": "Gagal memuat tugas",
 			"searchPlaceholder": "Cari tugas...",
 			"searchPrompt": "Ketik untuk mencari tugas",
-			"parentIndicator": "Subtugas dari {{title}}"
+			"parentIndicator": "Subtugas dari {{title}}",
+			"nestedCount_other": "{{count}} subtugas",
+			"moveTitle": "Pindahkan subtugas juga?",
+			"moveDescription": "Subtugas ini dapat dipindahkan ke {{status}} bersama tugas induknya.",
+			"moveKeep": "Biarkan subtugas",
+			"moveConfirm": "Pindahkan subtugas"
 		},
 		"properties": {
 			"title": "Properti",

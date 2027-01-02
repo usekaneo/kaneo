@@ -3595,7 +3595,13 @@
 			"deleteDialogTitle": "Delete Task?",
 			"deleteDialogDescription": "This will permanently remove the task and all its data. You can't undo this action.",
 			"deleteAction": "Delete Task",
-			"completeAria": "Mark subtask complete"
+			"completeAria": "Mark subtask complete",
+			"nestedCount_one": "{{count}} subtask",
+			"nestedCount_other": "{{count}} subtasks",
+			"moveTitle": "Move the subtasks too?",
+			"moveDescription": "These subtasks can move to {{status}} together with their parent task.",
+			"moveKeep": "Leave subtasks",
+			"moveConfirm": "Move subtasks"
 		},
 		"properties": {
 			"title": "Properties",

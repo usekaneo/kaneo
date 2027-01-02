@@ -3662,7 +3662,14 @@
 			"searchError": "Não foi possível carregar as tarefas",
 			"searchPlaceholder": "Buscar tarefas...",
 			"searchPrompt": "Digite para buscar tarefas",
-			"parentIndicator": "Subtarefa de {{title}}"
+			"parentIndicator": "Subtarefa de {{title}}",
+			"nestedCount_one": "{{count}} subtarefa",
+			"nestedCount_many": "{{count}} subtarefas",
+			"nestedCount_other": "{{count}} subtarefas",
+			"moveTitle": "Mover também as subtarefas?",
+			"moveDescription": "Estas subtarefas podem ir para {{status}} junto com a tarefa principal.",
+			"moveKeep": "Manter as subtarefas",
+			"moveConfirm": "Mover subtarefas"
 		},
 		"properties": {
 			"title": "Propriedades",

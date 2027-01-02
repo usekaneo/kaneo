@@ -3608,7 +3608,13 @@
 			"searchError": "Görevler yüklenemedi",
 			"searchPlaceholder": "Görevlerde ara...",
 			"searchPrompt": "Görev aramak için yazın",
-			"parentIndicator": "{{title}} görevinin alt görevi"
+			"parentIndicator": "{{title}} görevinin alt görevi",
+			"nestedCount_one": "{{count}} alt görev",
+			"nestedCount_other": "{{count}} alt görev",
+			"moveTitle": "Alt görevler de taşınsın mı?",
+			"moveDescription": "Bu alt görevler üst görevleriyle birlikte {{status}} durumuna taşınabilir.",
+			"moveKeep": "Alt görevleri bırak",
+			"moveConfirm": "Alt görevleri taşı"
 		},
 		"properties": {
 			"title": "Özellikler",

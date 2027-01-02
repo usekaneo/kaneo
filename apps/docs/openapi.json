@@ -1554,6 +1554,43 @@
           "url"
         ]
       },
+      "SubtaskMoves": {
+        "type": "object",
+        "properties": {
+          "subtasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "projectId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "projectId",
+                "title",
+                "number"
+              ]
+            }
+          }
+        },
+        "required": [
+          "subtasks"
+        ]
+      },
       "Task": {
         "type": "object",
         "properties": {
@@ -13664,6 +13701,10 @@
                       "columnId"
                     ],
                     "description": "For updateStatus, require planned tasks and the first open column with a unique status slug, or archive tasks from the confirmed final column. Return 409 on a stale selection or workflow. Repeated IDs count once."
+                  },
+                  "moveSubtasks": {
+                    "type": "boolean",
+                    "description": "Also move subtasks in the same project, in the same transaction. A move takes the subtasks that share their parent's column; a move to a final column takes every unfinished subtask. Archived subtasks never move. Defaults to false, which leaves subtasks where they are."
                   }
                 },
                 "required": [
@@ -14009,6 +14050,10 @@
                   "projectId": {
                     "type": "string"
                   },
+                  "moveSubtasks": {
+                    "type": "boolean",
+                    "description": "Also move subtasks in the same project, in the same transaction. A move takes the subtasks that share their parent's column; a move to a final column takes every unfinished subtask. Archived subtasks never move. Defaults to false, which leaves subtasks where they are."
+                  },
                   "expectedTasks": {
                     "anyOf": [
                       {
@@ -14189,6 +14234,99 @@
           },
           "413": {
             "description": "Request body exceeds 2 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/task/subtask-moves": {
+      "post": {
+        "operationId": "previewSubtaskMoves",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Preview subtask moves",
+        "description": "List the subtasks that would move too if these tasks moved to a status with `moveSubtasks`. Changes nothing.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "taskIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1
+                  },
+                  "status": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The status the tasks are about to move to."
+                  }
+                },
+                "required": [
+                  "taskIds",
+                  "status"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Subtasks that would move",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubtaskMoves"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body, or the tasks span more than one workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the project, or missing task:read or task:update permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No tasks found",
             "content": {
               "application/json": {
                 "schema": {

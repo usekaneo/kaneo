@@ -3554,7 +3554,12 @@
 			"searchError": "無法載入任務",
 			"searchPlaceholder": "搜尋任務...",
 			"searchPrompt": "輸入內容以搜尋任務",
-			"parentIndicator": "{{title}} 的子任務"
+			"parentIndicator": "{{title}} 的子任務",
+			"nestedCount_other": "{{count}} 個子任務",
+			"moveTitle": "同時移動子任務嗎？",
+			"moveDescription": "這些子任務可以隨父任務一起移動到 {{status}}。",
+			"moveKeep": "保留子任務",
+			"moveConfirm": "移動子任務"
 		},
 		"properties": {
 			"title": "屬性",
