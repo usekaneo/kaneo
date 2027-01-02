@@ -47,7 +47,7 @@ Key facts:
 
 - [Kaneo](${SITE}): product overview.
 - [Pricing](${SITE}/pricing): Kaneo Cloud plans and managed instances.
-- [Plugins](${SITE}/plugins): community plugins for self-hosted Kaneo, and how to build and list one.
+- [Plugins](${SITE}/plugins): preview of community plugins coming to self-hosted Kaneo 3. Kaneo 2.x does not support installing plugins.
 - [Documentation](${SITE}/docs/core): installation, configuration, and functional guides.
 - [Installation guide](${SITE}/docs/core/installation): Docker Compose and environment variables.
 - [API reference](${SITE}/docs/api-reference/introduction): the public REST API.

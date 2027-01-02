@@ -1,8 +1,8 @@
+import { SitePage } from "@/components/landing/site-page";
 import type { Metadata } from "next";
+import { PageIntro } from "@/components/landing/page-intro";
 import { BlogIndex } from "@/components/landing/blog-index";
-import { Footer } from "@/components/landing/footer";
 import { breadcrumbJsonLd, JsonLd } from "@/components/landing/json-ld";
-import { Navbar } from "@/components/landing/navbar";
 import {
   blogPath,
   getFeaturedPost,
@@ -27,7 +27,14 @@ export default function Page() {
   const rest = posts.filter((post) => post.slug !== featured?.slug);
 
   return (
-    <>
+    <SitePage
+      header={
+        <PageIntro
+          description="Reviews, comparisons and advice on project management tools, written by the people who build Kaneo."
+          title="The Kaneo blog"
+        />
+      }
+    >
       <JsonLd
         data={breadcrumbJsonLd([
           { name: "Kaneo", path: "/" },
@@ -52,18 +59,11 @@ export default function Page() {
           })),
         }}
       />
-      <Navbar />
-      <main className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
-        <BlogIndex
-          categories={getUsedCategories()}
-          description="Round-ups and comparisons of the tools teams actually choose between, with pricing, licensing, and an honest case for each one. Written by the team behind one of them."
-          eyebrow="Blog"
-          featured={featured}
-          posts={rest}
-          title="Straight comparisons, no marketing maths"
-        />
-      </main>
-      <Footer />
-    </>
+      <BlogIndex
+        categories={getUsedCategories()}
+        featured={featured}
+        posts={rest}
+      />
+    </SitePage>
   );
 }

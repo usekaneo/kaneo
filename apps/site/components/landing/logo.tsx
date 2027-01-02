@@ -1,22 +1,28 @@
 import Image from "next/image";
+import { cn } from "@/lib/utils";
 
-export function Logo() {
+/** Follows the theme, except on the brand-coloured surface, which is always light. */
+export function Logo({ onBrand = false }: { onBrand?: boolean }) {
   return (
-    <span className="inline-flex items-center">
+    <>
       <Image
+        alt=""
+        className={cn("h-7 w-auto", !onBrand && "dark:hidden")}
+        height={104}
+        loading="eager"
         src="/logo-dark.svg"
-        alt="Kaneo"
-        className="h-6 w-auto dark:hidden"
-        width={24}
-        height={24}
+        width={450}
       />
-      <Image
-        src="/logo-light.svg"
-        alt="Kaneo"
-        className="hidden h-6 w-auto dark:block"
-        width={24}
-        height={24}
-      />
-    </span>
+      {onBrand ? null : (
+        <Image
+          alt=""
+          className="hidden h-7 w-auto dark:block"
+          height={104}
+          loading="eager"
+          src="/logo-light.svg"
+          width={450}
+        />
+      )}
+    </>
   );
 }

@@ -65,7 +65,7 @@ export const kanboard: Comparison = {
     {
       question: "Does Kaneo have a plugin system?",
       answer:
-        "No. Kaneo extends through its public API, outgoing webhooks, API keys, and an MCP server rather than in-process plugins.",
+        "Kaneo 2.x supports the public API, outgoing webhooks, API keys, and an MCP server. Community plugins are coming to self-hosted Kaneo 3.",
     },
   ],
   related: ["wekan", "planka", "vikunja", "redmine"],

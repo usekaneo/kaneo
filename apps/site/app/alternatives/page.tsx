@@ -1,11 +1,11 @@
+import { SitePage } from "@/components/landing/site-page";
 import type { Metadata } from "next";
 import { BlogPostCard } from "@/components/landing/blog-post-card";
 import { ContentCard } from "@/components/landing/content-card";
-import { Footer } from "@/components/landing/footer";
 import { breadcrumbJsonLd, JsonLd } from "@/components/landing/json-ld";
-import { Navbar } from "@/components/landing/navbar";
 import { PageIntro } from "@/components/landing/page-intro";
-import { SectionSeparator } from "@/components/landing/section-separator";
+import { LinkTags } from "@/components/landing/link-tags";
+import { PageSection } from "@/components/landing/page-section";
 import { getPosts } from "@/lib/blog";
 import { formatDate } from "@/lib/format-date";
 import { alternativePath, comparisonList } from "@/lib/comparisons";
@@ -23,13 +23,11 @@ const groups = [
   {
     id: "saas",
     title: "Hosted, closed-source tools",
-    label: "Proprietary",
     body: "None of these can be run on your own infrastructure. The comparison is mostly about pricing, data ownership, and how much tool you have to administer.",
   },
   {
     id: "open-source",
     title: "Open-source and self-hosted tools",
-    label: "Open source",
     body: "These are peers. The differences are licence, how much you have to run, and which features sit behind a paid edition.",
   },
 ] as const;
@@ -38,7 +36,14 @@ export default function Page() {
   const posts = getPosts().slice(0, 3);
 
   return (
-    <>
+    <SitePage
+      header={
+        <PageIntro
+          description="Price, license, hosting and features for each tool. We also say when the other tool is the better choice."
+          title="How Kaneo compares"
+        />
+      }
+    >
       <JsonLd
         data={breadcrumbJsonLd([
           { name: "Kaneo", path: "/" },
@@ -58,113 +63,62 @@ export default function Page() {
           })),
         }}
       />
-      <Navbar />
-      <main className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
-        <section className="px-6 pt-14 pb-12 md:pt-20 md:pb-16 lg:pt-24">
-          <div className="mx-auto w-full max-w-6xl">
-            <PageIntro
-              eyebrow="Comparisons"
-              title={<>How Kaneo compares</>}
-              description="Kaneo Cloud is managed, EU-hosted project management from $4 a month, and it is open source if you would rather run it yourself. Here is how it sits next to the tools people usually weigh it against, and where each of them is the better answer."
-            />
+      {groups.map((group, index) => (
+        <PageSection
+          description={group.body}
+          id={group.id}
+          key={group.id}
+          title={group.title}
+          tone={index % 2 ? "fog" : "plain"}
+        >
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {comparisonList
+              .filter((comparison) => comparison.category === group.id)
+              .map((comparison) => (
+                <ContentCard
+                  body={comparison.summary}
+                  footer={
+                    <time
+                      className="opacity-60"
+                      dateTime={comparison.verifiedOn}
+                    >
+                      Checked {formatDate(comparison.verifiedOn, "short")}
+                    </time>
+                  }
+                  href={alternativePath(comparison.slug)}
+                  key={comparison.slug}
+                  title={`Kaneo vs ${comparison.competitor}`}
+                />
+              ))}
           </div>
-        </section>
+        </PageSection>
+      ))}
 
-        {groups.map((group) => (
-          <SectionSeparator key={group.id}>
-            <section className="px-6 py-12 md:py-16">
-              <div className="mx-auto w-full max-w-6xl">
-                <div className="max-w-2xl">
-                  <h2 className="font-medium text-2xl md:text-3xl">
-                    {group.title}
-                  </h2>
-                  <p className="mt-3 text-muted-foreground leading-relaxed">
-                    {group.body}
-                  </p>
-                </div>
-                <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                  {comparisonList
-                    .filter((comparison) => comparison.category === group.id)
-                    .map((comparison) => (
-                      <ContentCard
-                        body={comparison.summary}
-                        href={alternativePath(comparison.slug)}
-                        key={comparison.slug}
-                        meta={[
-                          group.label,
-                          <time dateTime={comparison.verifiedOn} key="checked">
-                            Checked {formatDate(comparison.verifiedOn, "short")}
-                          </time>,
-                        ]}
-                        title={`Kaneo vs ${comparison.competitor}`}
-                      />
-                    ))}
-                </div>
-              </div>
-            </section>
-          </SectionSeparator>
-        ))}
+      <PageSection
+        link={{ href: "/guides", label: "All guides" }}
+        title="Guides worth reading first"
+      >
+        <LinkTags
+          links={guideList.slice(0, 8).map((guide) => ({
+            href: guidePath(guide.slug),
+            label: guide.question,
+          }))}
+        />
+      </PageSection>
 
-        <SectionSeparator>
-          <section className="px-6 py-12 md:py-16">
-            <div className="mx-auto w-full max-w-6xl">
-              <div className="flex flex-wrap items-baseline justify-between gap-4">
-                <h2 className="font-medium text-2xl md:text-3xl">
-                  Guides worth reading first
-                </h2>
-                <a
-                  className="text-muted-foreground text-sm transition-colors hover:text-foreground"
-                  href="/guides"
-                >
-                  All guides
-                </a>
-              </div>
-              <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {guideList.slice(0, 3).map((guide) => (
-                  <ContentCard
-                    body={guide.summary}
-                    href={guidePath(guide.slug)}
-                    key={guide.slug}
-                    meta={[
-                      "Guide",
-                      <time dateTime={guide.updatedOn} key="updated">
-                        Updated {formatDate(guide.updatedOn, "short")}
-                      </time>,
-                    ]}
-                    title={guide.question}
-                  />
-                ))}
-              </div>
-            </div>
-          </section>
-        </SectionSeparator>
-
-        {posts.length > 0 ? (
-          <SectionSeparator>
-            <section className="px-6 py-12 md:py-16">
-              <div className="mx-auto w-full max-w-6xl">
-                <div className="flex flex-wrap items-baseline justify-between gap-4">
-                  <h2 className="font-medium text-2xl md:text-3xl">
-                    Round-ups from the blog
-                  </h2>
-                  <a
-                    className="text-muted-foreground text-sm transition-colors hover:text-foreground"
-                    href="/blog"
-                  >
-                    All posts
-                  </a>
-                </div>
-                <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                  {posts.map((post) => (
-                    <BlogPostCard key={post.slug} post={post} />
-                  ))}
-                </div>
-              </div>
-            </section>
-          </SectionSeparator>
-        ) : null}
-      </main>
-      <Footer />
-    </>
+      {posts.length > 0 ? (
+        <PageSection
+          link={{ href: "/blog", label: "All posts" }}
+          title="Round-ups from the blog"
+          tone="fog"
+        >
+          <div className="grid gap-3 md:grid-cols-3">
+            {posts.map((post) => (
+              <BlogPostCard key={post.slug} post={post} />
+            ))}
+          </div>
+        </PageSection>
+      ) : null}
+    </SitePage>
   );
 }
