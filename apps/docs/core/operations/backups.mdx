@@ -113,7 +113,7 @@ Use a new, empty recovery volume for each rehearsal. Do not run the restore repe
 ## Recover the whole instance
 
 1. Restore PostgreSQL into an empty recovery database.
-2. Restore the matching storage backup, preserving bucket names, object keys, and required key material. For a fresh single-node Silo recovery volume, create the stopped container with `docker compose create silo`, copy the saved `silo-data/.` into `silo:/data/` with `docker compose cp`, check ownership matches the container's runtime user, then start it. Do not overlay a recovery copy onto a live storage volume.
+2. Restore the matching storage backup, preserving bucket names, object keys, and required key material. For a fresh single-node Silo recovery volume, create the stopped container with `docker compose create silo`, copy the saved `silo-data/.` into `silo:/data/` with `docker compose cp`, check ownership matches the container's runtime user, then start it. For a local folder, do the same with `docker compose create kaneo`: copy the saved `uploads/.` into `kaneo:/app/apps/api/data/`, and make sure UID 1001 owns the files before you start it. Do not overlay a recovery copy onto a live storage volume.
 3. Deploy the Kaneo image recorded with the backup. Restore its `AUTH_SECRET` and other required settings.
 4. Set the recovery instance's URLs, database connection, and storage endpoint to the recovery services.
 5. Before starting it, isolate outbound email, webhooks, and repository integrations at the network level. Integration credentials can be present in the restored database, not only in `.env`.

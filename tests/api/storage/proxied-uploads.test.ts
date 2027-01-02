@@ -8,6 +8,7 @@ import type { ApiEnvironment } from "../../../apps/api/src/api-environment";
 import { localStore } from "../../../apps/api/src/storage/local-store";
 import { writeObject } from "../../../apps/api/src/storage/proxied-backend";
 import {
+  assertTaskImageKeyMatchesContext,
   copyTaskAssetObject,
   createTaskImageUploadUrl,
   deleteS3Object,
@@ -109,6 +110,9 @@ it("rejects other sizes, changed or expired tokens and overwrites", async () => 
 
   expect((await put(headers)).status).toBe(204);
   expect((await put(headers, "9876543210")).status).toBe(503);
+  // The name of an unfinished upload is not a valid key.
+  expect(assertTaskImageKeyMatchesContext(key, file)).toBe(true);
+  expect(assertTaskImageKeyMatchesContext(`${key}~`, file)).toBe(false);
   expect((await read(key)).text).toBe("0123456789");
 });
 

@@ -37,6 +37,8 @@ AZURE_STORAGE_CONTAINER_URL=https://youraccount.blob.core.windows.net/kaneo
 
 Kaneo signs in with [DefaultAzureCredential](https://learn.microsoft.com/azure/developer/javascript/sdk/authentication/credential-chains#defaultazurecredential-overview), which supports workload identity and managed identity. Give that identity the **Storage Blob Data Contributor** role on the container. You do not need an account key or CORS rules.
 
+When Kaneo deletes a file, it also deletes the blob's snapshots. To be able to recover deleted files, turn on [soft delete for blobs](https://learn.microsoft.com/azure/storage/blobs/soft-delete-blob-overview).
+
 ## Upload size behind a proxy
 
 With a local folder or Azure, uploads pass through Kaneo. The bundled image accepts requests up to 25 MB, and your own proxy may have a lower limit.

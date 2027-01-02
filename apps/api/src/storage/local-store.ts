@@ -15,7 +15,8 @@ export function localStore(directory: string): ObjectStore {
   return {
     async write({ key }, body) {
       const path = pathOf(key);
-      const partial = `${path}.part`;
+      // Storage keys never contain "~", so no request can name this file.
+      const partial = `${path}~`;
       await mkdir(dirname(path), { recursive: true });
       // Also locks the key: only one upload can hold the partial file.
       const file = await open(partial, "wx");
@@ -43,7 +44,7 @@ export function localStore(directory: string): ObjectStore {
     },
     async probe() {
       await mkdir(root, { recursive: true });
-      await access(root, constants.R_OK | constants.W_OK);
+      await access(root, constants.R_OK | constants.W_OK | constants.X_OK);
     },
   };
 }
