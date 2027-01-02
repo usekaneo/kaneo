@@ -10,6 +10,8 @@ import { SavedViewRow } from "./saved-view-row";
 type SavedViewListProps = {
   projectId: string;
   current: SavedViewConfig;
+  /** False until deleted records can be told apart from unloaded ones. */
+  ready: boolean;
   isActive: (config: SavedViewConfig) => boolean;
   onOpen: (config: SavedViewConfig) => void;
   onDelete: (view: SavedView) => void;
@@ -18,6 +20,7 @@ type SavedViewListProps = {
 export function SavedViewList({
   projectId,
   current,
+  ready,
   isActive,
   onOpen,
   onDelete,
@@ -73,7 +76,8 @@ export function SavedViewList({
           <SavedViewRow
             key={view.id}
             name={view.name}
-            active={isActive(view.config)}
+            active={ready && isActive(view.config)}
+            canOpen={ready}
             onOpen={() => onOpen(view.config)}
             onRename={() => setRenamingId(view.id)}
             onUpdate={() =>

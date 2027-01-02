@@ -7,6 +7,7 @@ type SavedViewRowProps = {
   name: string;
   /** The board already shows exactly this view. */
   active: boolean;
+  canOpen: boolean;
   onOpen: () => void;
   onRename: () => void;
   onUpdate: () => void;
@@ -16,6 +17,7 @@ type SavedViewRowProps = {
 export function SavedViewRow({
   name,
   active,
+  canOpen,
   onOpen,
   onRename,
   onUpdate,
@@ -29,6 +31,7 @@ export function SavedViewRow({
         variant="ghost"
         size="sm"
         aria-current={active || undefined}
+        disabled={!canOpen}
         className="min-w-0 flex-1 justify-start px-2 font-normal"
         onClick={onOpen}
       >

@@ -39,7 +39,7 @@ export function useBoardViewConfig({
   onSortChange,
   layout,
 }: BoardViewState) {
-  const known = useKnownReferences(projectId, workspaceId, project);
+  const { known, ready } = useKnownReferences(projectId, workspaceId, project);
   const goToView = useGoToProjectView({
     workspaceId,
     projectId,
@@ -101,5 +101,5 @@ export function useBoardViewConfig({
     goToView(view.layout);
   }
 
-  return { current: resolve(unresolved), resolve, apply };
+  return { current: resolve(unresolved), resolve, apply, ready };
 }

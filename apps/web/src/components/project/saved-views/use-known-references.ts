@@ -11,12 +11,15 @@ export function useKnownReferences(
   workspaceId: string,
   /** The complete board; a partly loaded one would look like deletions. */
   project: ProjectWithTasks | undefined,
-): KnownReferences {
-  const { data: users } = useGetActiveWorkspaceUsers(workspaceId);
-  const { data: labels } = useGetLabelsByWorkspace(workspaceId);
-  const { data: fields } = useGetCustomFieldsByProject(projectId);
+): { known: KnownReferences; ready: boolean } {
+  const { data: users, isPending: usersPending } =
+    useGetActiveWorkspaceUsers(workspaceId);
+  const { data: labels, isPending: labelsPending } =
+    useGetLabelsByWorkspace(workspaceId);
+  const { data: fields, isPending: fieldsPending } =
+    useGetCustomFieldsByProject(projectId);
 
-  return useMemo(
+  const known = useMemo(
     () => ({
       statuses: project && new Set(project.columns.map(({ id }) => id)),
       assignees:
@@ -35,4 +38,10 @@ export function useKnownReferences(
     }),
     [project, users, labels, fields],
   );
+
+  return {
+    known,
+    // A failed request counts as ready, so it cannot block every view.
+    ready: !!project && !usersPending && !labelsPending && !fieldsPending,
+  };
 }

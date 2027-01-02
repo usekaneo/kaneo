@@ -24,7 +24,7 @@ export function SavedViewsPanel({
   onDelete,
 }: SavedViewsPanelProps) {
   const { t } = useTranslation();
-  const { current, resolve, apply } = useBoardViewConfig(board);
+  const { current, resolve, apply, ready } = useBoardViewConfig(board);
   const create = useCreateSavedView(board.projectId);
   const [naming, setNaming] = useState(false);
 
@@ -34,6 +34,7 @@ export function SavedViewsPanel({
         <SavedViewList
           projectId={board.projectId}
           current={current}
+          ready={ready}
           isActive={(config) => sameViewConfig(resolve(config), current)}
           onOpen={(config) => {
             apply(config);
