@@ -4297,10 +4297,12 @@
 			"direction": "Kierunek",
 			"fields": {
 				"createdAt": "Data utworzenia",
+				"updatedAt": "Ostatnia aktualizacja",
 				"dueDate": "Termin",
 				"number": "Numer zadania",
 				"position": "Ręcznie (pozycja)",
 				"priority": "Priorytet",
+				"startDate": "Data rozpoczęcia",
 				"title": "Tytuł"
 			}
 		},
@@ -4431,6 +4433,20 @@
 			"layout": "Układ",
 			"includeSubtasks": "Uwzględnij podzadania",
 			"useProjectDefault": "Użyj domyślnego ustawienia projektu"
+		},
+		"savedViews": {
+			"title": "Zapisane widoki",
+			"empty": "Zapisz bieżące filtry, sortowanie i układ, aby otworzyć je później.",
+			"saveCurrent": "Zapisz bieżący widok",
+			"name": "Nazwa widoku",
+			"save": "Zapisz",
+			"actions": "Działania dla {{name}}",
+			"rename": "Zmień nazwę",
+			"update": "Zaktualizuj do bieżącego widoku",
+			"updated": "Widok zaktualizowany",
+			"deleteTitle": "Usunąć „{{name}}”?",
+			"deleteDescription": "Usunięty zostanie tylko zapisany widok. Zadania pozostaną bez zmian.",
+			"loadError": "Nie udało się wczytać zapisanych widoków."
 		},
 		"filterBar": {
 			"label": "Aktywne filtry",

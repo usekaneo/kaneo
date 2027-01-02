@@ -1,7 +1,12 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import { columnTable, projectTable, taskTable } from "../../database/schema";
+import {
+  columnTable,
+  projectTable,
+  taskTable,
+  utcNow,
+} from "../../database/schema";
 import createActivities from "../../activity/controllers/create-activities";
 import { publishEvent } from "../../events";
 import {
@@ -125,6 +130,9 @@ export default async function reorderTasks(
         position: sql`changes.position`,
         status: sql`coalesce(changes.status, ${taskTable.status})`,
         columnId: sql`case when changes.status is null then ${taskTable.columnId} else changes.column_id end`,
+        // One drag renumbers its whole column. Without this, $onUpdate would
+        // mark every card in it as just updated.
+        updatedAt: sql`case when coalesce(changes.status, ${taskTable.status}) = ${taskTable.status} then ${taskTable.updatedAt} else ${utcNow} end`,
       })
       .from(
         sql`jsonb_to_recordset(${JSON.stringify(values)}::jsonb) as changes(id text, position integer, status text, column_id text)`,

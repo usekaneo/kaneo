@@ -3678,7 +3678,9 @@
 			"fields": {
 				"position": "手動 (位置)",
 				"createdAt": "作成日",
+				"updatedAt": "最終更新日",
 				"priority": "優先度",
+				"startDate": "開始日",
 				"dueDate": "期限",
 				"title": "タイトル",
 				"number": "タスク番号"
@@ -3912,6 +3914,20 @@
 			"layout": "レイアウト",
 			"includeSubtasks": "サブタスクを含める",
 			"useProjectDefault": "プロジェクトの既定値を使用"
+		},
+		"savedViews": {
+			"title": "保存済みビュー",
+			"empty": "現在のフィルター、並べ替え、レイアウトを保存すると、後で開き直せます。",
+			"saveCurrent": "現在のビューを保存",
+			"name": "ビュー名",
+			"save": "保存",
+			"actions": "{{name}} の操作",
+			"rename": "名前を変更",
+			"update": "現在のビューで更新",
+			"updated": "ビューを更新しました",
+			"deleteTitle": "「{{name}}」を削除しますか？",
+			"deleteDescription": "削除されるのは保存済みビューのみです。タスクは変わりません。",
+			"loadError": "保存済みビューを読み込めませんでした。"
 		},
 		"filterBar": {
 			"label": "適用中のフィルター",

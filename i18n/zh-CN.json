@@ -3736,7 +3736,9 @@
 			"fields": {
 				"position": "手动（位置）",
 				"createdAt": "创建日期",
+				"updatedAt": "最近更新",
 				"priority": "优先级",
+				"startDate": "开始日期",
 				"dueDate": "截止日期",
 				"title": "标题",
 				"number": "任务编号"
@@ -3981,6 +3983,20 @@
 			"layout": "布局",
 			"includeSubtasks": "包含子任务",
 			"useProjectDefault": "使用项目默认设置"
+		},
+		"savedViews": {
+			"title": "已保存的视图",
+			"empty": "保存当前的筛选、排序和布局，以便稍后再次打开。",
+			"saveCurrent": "保存当前视图",
+			"name": "视图名称",
+			"save": "保存",
+			"actions": "{{name}} 的操作",
+			"rename": "重命名",
+			"update": "更新为当前视图",
+			"updated": "视图已更新",
+			"deleteTitle": "删除“{{name}}”？",
+			"deleteDescription": "仅删除已保存的视图，您的任务不会改变。",
+			"loadError": "无法加载已保存的视图。"
 		},
 		"filterBar": {
 			"label": "已应用的筛选",

@@ -3794,7 +3794,9 @@
 			"fields": {
 				"position": "Manual (posição)",
 				"createdAt": "Data de criação",
+				"updatedAt": "Última atualização",
 				"priority": "Prioridade",
+				"startDate": "Data de início",
 				"dueDate": "Data de vencimento",
 				"title": "Título",
 				"number": "Número da tarefa"
@@ -4052,6 +4054,20 @@
 			"layout": "Layout",
 			"includeSubtasks": "Incluir subtarefas",
 			"useProjectDefault": "Usar o padrão do projeto"
+		},
+		"savedViews": {
+			"title": "Visualizações salvas",
+			"empty": "Salve os filtros, a ordenação e o layout atuais para abri-los novamente depois.",
+			"saveCurrent": "Salvar visualização atual",
+			"name": "Nome da visualização",
+			"save": "Salvar",
+			"actions": "Ações para {{name}}",
+			"rename": "Renomear",
+			"update": "Atualizar para a visualização atual",
+			"updated": "Visualização atualizada",
+			"deleteTitle": "Excluir “{{name}}”?",
+			"deleteDescription": "Somente a visualização salva é excluída. Suas tarefas permanecem como estão.",
+			"loadError": "Não foi possível carregar as visualizações salvas."
 		},
 		"filterBar": {
 			"label": "Filtros ativos",

@@ -7707,6 +7707,30 @@
 						"dangerZone": {
 							"type": "string"
 						},
+						"archiveProject": {
+							"type": "string"
+						},
+						"archiveProjectDescription": {
+							"type": "string"
+						},
+						"archiveModalTitle": {
+							"type": "string"
+						},
+						"archiveModalDescription": {
+							"type": "string"
+						},
+						"archiveModalConfirm": {
+							"type": "string"
+						},
+						"archiving": {
+							"type": "string"
+						},
+						"toastArchived": {
+							"type": "string"
+						},
+						"toastArchiveError": {
+							"type": "string"
+						},
 						"deleteProject": {
 							"type": "string"
 						},
@@ -7825,6 +7849,14 @@
 						"backgroundRemoveSuccess",
 						"backgroundRemoveError",
 						"dangerZone",
+						"archiveProject",
+						"archiveProjectDescription",
+						"archiveModalTitle",
+						"archiveModalDescription",
+						"archiveModalConfirm",
+						"archiving",
+						"toastArchived",
+						"toastArchiveError",
 						"deleteProject",
 						"deleteProjectDescription",
 						"deleteModalTitle",
@@ -15237,7 +15269,13 @@
 								"createdAt": {
 									"type": "string"
 								},
+								"updatedAt": {
+									"type": "string"
+								},
 								"priority": {
+									"type": "string"
+								},
+								"startDate": {
 									"type": "string"
 								},
 								"dueDate": {
@@ -15253,7 +15291,9 @@
 							"required": [
 								"position",
 								"createdAt",
+								"updatedAt",
 								"priority",
+								"startDate",
 								"dueDate",
 								"title",
 								"number"
@@ -16479,6 +16519,62 @@
 						"useProjectDefault"
 					]
 				},
+				"savedViews": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"title": {
+							"type": "string"
+						},
+						"empty": {
+							"type": "string"
+						},
+						"saveCurrent": {
+							"type": "string"
+						},
+						"name": {
+							"type": "string"
+						},
+						"save": {
+							"type": "string"
+						},
+						"actions": {
+							"type": "string"
+						},
+						"rename": {
+							"type": "string"
+						},
+						"update": {
+							"type": "string"
+						},
+						"updated": {
+							"type": "string"
+						},
+						"deleteTitle": {
+							"type": "string"
+						},
+						"deleteDescription": {
+							"type": "string"
+						},
+						"loadError": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"title",
+						"empty",
+						"saveCurrent",
+						"name",
+						"save",
+						"actions",
+						"rename",
+						"update",
+						"updated",
+						"deleteTitle",
+						"deleteDescription",
+						"loadError"
+					]
+				},
 				"filterBar": {
 					"type": "object",
 					"additionalProperties": false,
@@ -16833,6 +16929,7 @@
 				"board",
 				"toolbar",
 				"display",
+				"savedViews",
 				"filterBar",
 				"filterMenu",
 				"shortcuts",
@@ -17082,6 +17179,24 @@
 								"notFoundDescription",
 								"backToWorkspace"
 							]
+						},
+						"active": {
+							"type": "string"
+						},
+						"archived": {
+							"type": "string"
+						},
+						"noArchived": {
+							"type": "string"
+						},
+						"retry": {
+							"type": "string"
+						},
+						"restore": {
+							"type": "string"
+						},
+						"restored": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -17099,7 +17214,13 @@
 						"noDueDate",
 						"reorderHandle",
 						"reorderError",
-						"unavailable"
+						"unavailable",
+						"active",
+						"archived",
+						"noArchived",
+						"retry",
+						"restore",
+						"restored"
 					]
 				},
 				"search": {

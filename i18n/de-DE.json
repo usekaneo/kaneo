@@ -3736,7 +3736,9 @@
 			"fields": {
 				"position": "Manuell (Position)",
 				"createdAt": "Erstellungsdatum",
+				"updatedAt": "Zuletzt aktualisiert",
 				"priority": "Priorität",
+				"startDate": "Startdatum",
 				"dueDate": "Fälligkeitsdatum",
 				"title": "Titel",
 				"number": "Aufgabennummer"
@@ -3982,6 +3984,20 @@
 			"layout": "Layout",
 			"includeSubtasks": "Unteraufgaben einbeziehen",
 			"useProjectDefault": "Projektstandard verwenden"
+		},
+		"savedViews": {
+			"title": "Gespeicherte Ansichten",
+			"empty": "Speichere die aktuellen Filter, die Sortierung und das Layout, um sie später wieder zu öffnen.",
+			"saveCurrent": "Aktuelle Ansicht speichern",
+			"name": "Name der Ansicht",
+			"save": "Speichern",
+			"actions": "Aktionen für {{name}}",
+			"rename": "Umbenennen",
+			"update": "Auf aktuelle Ansicht aktualisieren",
+			"updated": "Ansicht aktualisiert",
+			"deleteTitle": "„{{name}}“ löschen?",
+			"deleteDescription": "Nur die gespeicherte Ansicht wird gelöscht. Deine Aufgaben bleiben unverändert.",
+			"loadError": "Gespeicherte Ansichten konnten nicht geladen werden."
 		},
 		"filterBar": {
 			"label": "Aktive Filter",

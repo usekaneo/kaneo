@@ -3736,7 +3736,9 @@
 			"fields": {
 				"position": "Əl ilə (mövqe)",
 				"createdAt": "Yaradılma tarixi",
+				"updatedAt": "Son yenilənmə",
 				"priority": "Prioritet",
+				"startDate": "Başlama tarixi",
 				"dueDate": "Son tarix",
 				"title": "Başlıq",
 				"number": "Tapşırıq nömrəsi"
@@ -3982,6 +3984,20 @@
 			"layout": "Düzən",
 			"includeSubtasks": "Alt tapşırıqları daxil et",
 			"useProjectDefault": "Layihənin standart ayarından istifadə et"
+		},
+		"savedViews": {
+			"title": "Saxlanmış görünüşlər",
+			"empty": "Cari filtrləri, sıralamanı və düzülüşü sonra yenidən açmaq üçün saxlayın.",
+			"saveCurrent": "Cari görünüşü saxla",
+			"name": "Görünüşün adı",
+			"save": "Saxla",
+			"actions": "{{name}} üçün əməliyyatlar",
+			"rename": "Adını dəyiş",
+			"update": "Cari görünüşə yenilə",
+			"updated": "Görünüş yeniləndi",
+			"deleteTitle": "“{{name}}” silinsin?",
+			"deleteDescription": "Yalnız saxlanmış görünüş silinir. Tapşırıqlarınız olduğu kimi qalır.",
+			"loadError": "Saxlanmış görünüşlər yüklənmədi."
 		},
 		"filterBar": {
 			"label": "Aktiv süzgəclər",
