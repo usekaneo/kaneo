@@ -42,17 +42,18 @@ export function NavProjectGroupSection({
   const percentage = group.statistics.completionPercentage;
 
   return (
-    <Collapsible defaultOpen className="group/project-group">
-      <div className="flex items-center gap-0.5">
-        <CollapsibleTrigger className="flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md px-1.5 text-left text-sidebar-foreground/70 text-xs font-medium outline-hidden ring-sidebar-ring transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 data-panel-open:[&_.group-chevron]:rotate-90">
+    <Collapsible defaultOpen>
+      <div className="group/project-group relative flex items-center">
+        <CollapsibleTrigger className="flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md pr-2 pl-1.5 text-left text-sidebar-foreground/70 text-xs font-medium outline-hidden ring-sidebar-ring transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 data-panel-open:[&_.group-chevron]:rotate-90">
           <ChevronRight className="group-chevron size-3.5 shrink-0 transition-transform duration-200" />
           <span className="min-w-0 flex-1 truncate">{group.name}</span>
           <span className="text-[11px] text-sidebar-foreground/50 tabular-nums">
             {percentage}%
           </span>
+          {/* Lines up with the row rings; gives way to the group menu on hover. */}
           <ProjectProgress
             percentage={percentage}
-            className="text-muted-foreground"
+            className="text-muted-foreground max-md:hidden group-focus-within/project-group:opacity-0 group-hover/project-group:opacity-0 group-has-data-popup-open/project-group:opacity-0"
           />
         </CollapsibleTrigger>
         {(canUpdate || canDelete) && (
@@ -61,7 +62,7 @@ export function NavProjectGroupSection({
               render={
                 <button
                   type="button"
-                  className="flex size-6 shrink-0 items-center justify-center rounded-md p-0 text-sidebar-foreground/70 outline-hidden ring-sidebar-ring transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:opacity-100 data-popup-open:bg-sidebar-accent data-popup-open:opacity-100 md:opacity-0 md:group-hover/project-group:opacity-100"
+                  className="absolute top-0.5 right-1 flex size-6 items-center justify-center rounded-md p-0 text-sidebar-foreground/70 outline-hidden ring-sidebar-ring transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:opacity-100 data-popup-open:bg-sidebar-accent data-popup-open:opacity-100 md:opacity-0 md:group-focus-within/project-group:opacity-100 md:group-hover/project-group:opacity-100 [&>svg]:size-4"
                 />
               }
             >
