@@ -8,7 +8,7 @@ A complete Kaneo backup has three parts:
 | Part | What it contains |
 | --- | --- |
 | PostgreSQL | Accounts, workspaces, tasks, comments, settings, avatars, and attachment records |
-| Object storage | The actual files attached to tasks and comments |
+| Object storage or `LOCAL_STORAGE_PATH` | The actual files attached to tasks and comments |
 | Configuration | Compose files, environment files, proxy configuration, and the application image tag or digest |
 
 Keep an encrypted copy away from the server. A backup on the same disk will not help if you lose that disk.
@@ -61,6 +61,8 @@ mkdir -p "$backup_dir/silo-data"
 docker compose cp silo:/data/. "$backup_dir/silo-data/"
 docker compose start silo
 ```
+
+For a local folder, run `docker compose cp kaneo:/app/apps/api/data/. "$backup_dir/uploads/"` instead, after creating that directory.
 
 Check the copy succeeded before restarting Kaneo. For large volumes, a consistent filesystem snapshot may be more practical. Record the volume name and snapshot identifier beside the database dump. See the [Compose copy reference](https://docs.docker.com/reference/cli/docker/compose/cp/).
 
