@@ -3579,7 +3579,7 @@
 				"blocked_by": "engellenen",
 				"related": "ilişkilidir"
 			},
-			"blocked": "Blocked",
+			"blocked": "Engellendi",
 			"blockedBy": "Engelleyen",
 			"parentPlaceholder": "Üst talebi belirle…"
 		},

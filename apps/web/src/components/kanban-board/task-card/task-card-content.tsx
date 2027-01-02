@@ -74,6 +74,8 @@ function TaskCardContent({
   const projectSlug = useCachedProject((project) => project.slug);
   const taskIsCompleted =
     isFinalColumn ?? isTaskCompleted(task.status, columns, task.columnId);
+  // A card dragged into a final column is done before the board data says so.
+  const showBlocked = isBlocked && !taskIsCompleted;
   const hasPriority = Boolean(task.priority) && task.priority !== "no-priority";
   const workspace = useWorkspaceById(task.workspaceId);
   const workspaceId = workspace?.id ?? "";
@@ -167,7 +169,7 @@ function TaskCardContent({
               taskIsCompleted
                 ? "border-board-card-done-border bg-board-card-done"
                 : "border-board-card-border bg-board-card shadow-board-card",
-              isBlocked &&
+              showBlocked &&
                 "border-dashed border-board-card-done-border bg-board-card-done shadow-none",
               isDragging
                 ? "border-board-card-border-hover bg-board-card shadow-[0_8px_24px_rgb(0_0_0/0.12)]"
@@ -187,7 +189,7 @@ function TaskCardContent({
                     <span
                       className={cn(
                         "truncate font-mono text-[11px] leading-3.5",
-                        taskIsCompleted || isBlocked
+                        taskIsCompleted || showBlocked
                           ? "text-board-id-done"
                           : "text-board-id",
                       )}
@@ -219,14 +221,14 @@ function TaskCardContent({
                 taskIsCompleted
                   ? "text-board-title-done"
                   : "font-medium text-board-title",
-                isBlocked && "text-board-title-done",
+                showBlocked && "text-board-title-done",
               )}
             >
               {task.title}
             </div>
 
             <div className="mt-2.5 flex flex-wrap items-center gap-1 empty:hidden">
-              {isBlocked && <BlockedChip />}
+              {showBlocked && <BlockedChip />}
               {!taskIsCompleted && (
                 <>
                   {showPriority && hasPriority && <PriorityChip task={task} />}

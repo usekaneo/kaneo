@@ -237,11 +237,25 @@ it("shows why a blocked card is greyed out", () => {
     <QueryClientProvider client={queryClient}>
       <Board>
         <BlockedTasksContext value={new Set([task.id])}>
-          <TaskCard task={task} />
+          <TaskCard task={task} isFinalColumn={false} />
         </BlockedTasksContext>
       </Board>
     </QueryClientProvider>,
   );
 
   expect(screen.getByText("tasks:relations.blocked")).toBeTruthy();
+});
+
+it("drops the blocked label in a final column", () => {
+  render(
+    <QueryClientProvider client={queryClient}>
+      <Board>
+        <BlockedTasksContext value={new Set([task.id])}>
+          <TaskCard task={task} isFinalColumn />
+        </BlockedTasksContext>
+      </Board>
+    </QueryClientProvider>,
+  );
+
+  expect(screen.queryByText("tasks:relations.blocked")).toBeNull();
 });
