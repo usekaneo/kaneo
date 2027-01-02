@@ -103,6 +103,7 @@ describe("public project link metadata", () => {
         for (const task of publicTasks) {
           expect(task.title).toContain("Current");
           expect(task.description).toBe("Current description");
+          expect(task).not.toHaveProperty("updatedAt");
           for (const link of task.externalLinks) {
             expect(link.metadata).toEqual({
               state: "closed",
@@ -118,6 +119,10 @@ describe("public project link metadata", () => {
       expect(seen.size).toBe(102);
     }
     const authenticated = await getTasks(project.id, {}, member.user.id);
+    expect(
+      authenticated.data.columns.flatMap((column) => column.tasks)[0]
+        ?.updatedAt,
+    ).toBeInstanceOf(Date);
     expect(
       authenticated.data.columns.flatMap((column) => column.tasks)[0]
         ?.externalLinks[0]?.metadata,

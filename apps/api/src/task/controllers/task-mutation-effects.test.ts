@@ -1,6 +1,13 @@
 import { expect, it, vi } from "vite-plus/test";
 import { activityTable } from "../../database/schema";
-import { recordTaskMutation, type TaskBefore } from "./task-mutation-effects";
+import {
+  publishTaskMutation,
+  recordTaskMutation,
+  type TaskBefore,
+} from "./task-mutation-effects";
+
+const publishEvent = vi.hoisted(() => vi.fn());
+vi.mock("../../events", () => ({ publishEvent }));
 
 const task: TaskBefore = {
   id: "task-1",
@@ -9,6 +16,7 @@ const task: TaskBefore = {
   status: "to-do",
   priority: "low",
   userId: "user-2",
+  assignees: [{ id: "user-2", name: "Grace", image: null }],
   dueDate: new Date("2026-12-20"),
 };
 
@@ -27,7 +35,7 @@ it("batches status, priority and unassignment in one activity insert", async () 
   await recordTaskMutation(
     tx,
     task,
-    { status: "done", priority: "high", userId: null },
+    { status: "done", priority: "high", assignees: [] },
     "user-1",
   );
   expect(insert).toHaveBeenCalledExactlyOnceWith(activityTable);
@@ -40,16 +48,38 @@ it("batches status, priority and unassignment in one activity insert", async () 
       type: "priority_changed",
       eventData: { oldPriority: "low", newPriority: "high" },
     },
-    { type: "unassigned", userId: "user-1" },
+    {
+      type: "unassigned",
+      userId: "user-1",
+      eventData: { oldAssigneeId: "user-2", oldAssignee: "Grace" },
+    },
   ]);
 });
 
-it("attributes a reassignment to its actor", async () => {
+it("records each person added or removed, and nobody who stays", async () => {
   const { tx, values } = transaction();
-  await recordTaskMutation(tx, task, { userId: "user-3" }, "user-1", {
-    assigneeName: "Ada",
-  });
+  const [grace] = task.assignees ?? [];
+  await recordTaskMutation(
+    tx,
+    {
+      ...task,
+      assignees: [grace!, { id: "user-4", name: "Alan", image: null }],
+    },
+    {
+      assignees: [
+        grace!,
+        { id: "user-3", name: "Ada", image: null },
+        { id: "user-1", name: "Joan", image: null },
+      ],
+    },
+    "user-1",
+  );
   expect(values.mock.calls[0]?.[0]).toMatchObject([
+    {
+      type: "unassigned",
+      userId: "user-1",
+      eventData: { oldAssigneeId: "user-4", oldAssignee: "Alan" },
+    },
     {
       type: "assignee_changed",
       userId: "user-1",
@@ -58,6 +88,10 @@ it("attributes a reassignment to its actor", async () => {
         newAssignee: "Ada",
         isSelfAssigned: false,
       },
+    },
+    {
+      type: "assignee_changed",
+      eventData: { newAssigneeId: "user-1", isSelfAssigned: true },
     },
   ]);
 });
@@ -72,4 +106,32 @@ it("preserves reminders and history for an unchanged due date", async () => {
   );
   expect(insert).not.toHaveBeenCalled();
   expect(remove).not.toHaveBeenCalled();
+});
+
+it("reports a new first assignee even if the same people stay", async () => {
+  const grace = { id: "user-2", name: "Grace", image: null };
+  const ada = { id: "user-3", name: "Ada", image: null };
+  const assigneeEvents = () =>
+    publishEvent.mock.calls.filter(([type]) => type.includes("assign"));
+  const publish = (assignees: TaskBefore["assignees"]) =>
+    publishTaskMutation(
+      { ...task, assignees: [grace, ada] },
+      { ...task, assignees },
+      "user-1",
+      { workspaceId: "workspace-1" },
+    );
+
+  await publish([grace, ada]);
+  expect(assigneeEvents()).toEqual([]);
+  await publish([ada, grace]);
+  expect(assigneeEvents()).toEqual([
+    [
+      "task.assignee_changed",
+      expect.objectContaining({
+        newAssigneeId: "user-3",
+        oldAssigneeIds: ["user-2", "user-3"],
+        newAssigneeIds: ["user-3", "user-2"],
+      }),
+    ],
+  ]);
 });

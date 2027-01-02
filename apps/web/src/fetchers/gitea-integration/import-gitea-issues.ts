@@ -1,10 +1,10 @@
 import { client } from "@kaneo/libs";
-
 import { HttpError } from "@/lib/http-error";
+import type { ImportIssuesTarget } from "@/types/import-issues-target";
 
-async function importGiteaIssues(projectId: string) {
+async function importGiteaIssues(json: ImportIssuesTarget) {
   const response = await client["gitea-integration"]["import-issues"].$post({
-    json: { projectId },
+    json,
   });
 
   if (!response.ok) {

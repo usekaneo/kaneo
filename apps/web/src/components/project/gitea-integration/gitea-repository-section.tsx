@@ -3,13 +3,14 @@ import { useTranslation } from "react-i18next";
 import { AccessStatusLine } from "@/components/project/code-hosting/access-status-line";
 import type { AccessVerificationResult } from "@/components/project/code-hosting/access-verification-tone";
 import { CommentLinkRow } from "@/components/project/code-hosting/comment-link-row";
+import { CreateIssuesRow } from "@/components/project/code-hosting/create-issues-row";
 import { RepositoryLink } from "@/components/project/code-hosting/repository-link";
 import { StoredTokenRow } from "@/components/project/code-hosting/stored-token-row";
 import { GiteaChangeToken } from "@/components/project/gitea-integration/gitea-change-token";
 import { IntegrationCheckLine } from "@/components/project/integrations/panel/integration-check-line";
 import { IntegrationPanelSection } from "@/components/project/integrations/panel/integration-panel-section";
 import { Button } from "@/components/ui/button";
-import type { GiteaIntegration } from "@/fetchers/gitea-integration/get-gitea-integration";
+import type { GiteaIntegration } from "@/fetchers/gitea-integration/list-gitea-integrations";
 import { useUpdateGiteaIntegration } from "@/hooks/mutations/gitea-integration/use-update-gitea-integration";
 import { toast } from "@/lib/toast";
 
@@ -46,6 +47,7 @@ export function GiteaRepositorySection({
     try {
       await update({
         projectId,
+        integrationId: integration.id,
         json: { commentTaskLinkOnGiteaIssue: next },
       });
       toast.success(
@@ -95,13 +97,26 @@ export function GiteaRepositorySection({
         </IntegrationCheckLine>
       )}
       {isConnected ? (
-        <CommentLinkRow
-          title={t("settings:giteaIntegration.commentTaskLinkTitle")}
-          description={t("settings:giteaIntegration.commentTaskLinkHint")}
-          checked={integration.commentTaskLinkOnGiteaIssue ?? true}
-          disabled={isPending}
-          onCheckedChange={toggleComment}
-        />
+        <>
+          <CreateIssuesRow
+            checked={integration.createIssues}
+            disabled={isPending}
+            onSave={(createIssues) =>
+              update({
+                projectId,
+                integrationId: integration.id,
+                json: { createIssues },
+              })
+            }
+          />
+          <CommentLinkRow
+            title={t("settings:giteaIntegration.commentTaskLinkTitle")}
+            description={t("settings:giteaIntegration.commentTaskLinkHint")}
+            checked={integration.commentTaskLinkOnGiteaIssue ?? true}
+            disabled={isPending}
+            onCheckedChange={toggleComment}
+          />
+        </>
       ) : null}
       <StoredTokenRow
         maskedToken={integration.maskedAccessToken}

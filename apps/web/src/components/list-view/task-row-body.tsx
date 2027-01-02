@@ -27,8 +27,6 @@ type TaskRowBodyProps = {
   projectSlug: string | undefined;
   workspaceId: string;
   isCompleted: boolean;
-  assigneeName: string | null | undefined;
-  assigneeImage: string | null | undefined;
   showPullRequests?: boolean;
 };
 
@@ -37,8 +35,6 @@ export function TaskRowBody({
   projectSlug,
   workspaceId,
   isCompleted,
-  assigneeName,
-  assigneeImage,
   showPullRequests = true,
 }: TaskRowBodyProps) {
   const { t } = useTranslation();
@@ -115,8 +111,6 @@ export function TaskRowBody({
         <AssigneeButton
           task={task}
           workspaceId={workspaceId}
-          name={assigneeName}
-          image={assigneeImage}
           avatarClassName="size-5.5 text-[9px]"
         />
       )}

@@ -14,6 +14,7 @@ import {
   assertAssetsAvailable,
   extractAssetIds,
 } from "../../storage/cleanup-assets";
+import { loadTaskAssignees } from "../../task/assignees/load-task-assignees";
 import { lockTaskUpdateAccess } from "../../task/controllers/lock-task-update-access";
 import { parseMentionIds } from "../../utils/parse-mentions";
 
@@ -33,7 +34,6 @@ async function createComment(
     // its event must use the same scope even when a move is waiting.
     const [task] = await tx
       .select({
-        assigneeId: taskTable.userId,
         projectId: taskTable.projectId,
         title: taskTable.title,
         workspaceId: projectTable.workspaceId,
@@ -79,7 +79,12 @@ async function createComment(
       .from(userTable)
       .where(eq(userTable.id, userId));
 
-    return { task, activity, user };
+    const assignees = await loadTaskAssignees(tx, [taskId]);
+    return {
+      task: { ...task, assignees: assignees.get(taskId) ?? [] },
+      activity,
+      user,
+    };
   });
 
   try {
@@ -116,14 +121,11 @@ async function createComment(
     }
   }
 
-  if (
-    task.assigneeId &&
-    task.assigneeId !== userId &&
-    !mentionedIds.includes(task.assigneeId)
-  ) {
+  for (const { id: assigneeId } of task.assignees) {
+    if (assigneeId === userId || mentionedIds.includes(assigneeId)) continue;
     try {
       await createNotification({
-        userId: task.assigneeId,
+        userId: assigneeId,
         type: "task_comment",
         eventData: {
           taskTitle: task.title,

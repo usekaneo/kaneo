@@ -47,6 +47,24 @@ function change(
   return from === null || to === null ? null : { from, to };
 }
 
+function textList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
+}
+
+function assigneeChange(data: Data): MappedPluginEvent | null {
+  const common = base(data);
+  return common
+    ? {
+        type: "task.assignee_changed",
+        ...common,
+        from: textList(data.oldAssigneeIds),
+        to: textList(data.newAssigneeIds),
+      }
+    : null;
+}
+
 const mappers: Record<string, (data: Data) => MappedPluginEvent | null> = {
   "task.created": (data) => {
     const taskId = text(data, "taskId") ?? text(data, "id");
@@ -103,28 +121,8 @@ const mappers: Record<string, (data: Data) => MappedPluginEvent | null> = {
         }
       : null;
   },
-  "task.assignee_changed": (data) => {
-    const common = base(data);
-    return common
-      ? {
-          type: "task.assignee_changed",
-          ...common,
-          from: nonEmpty(data.oldAssignee),
-          to: nonEmpty(data.newAssigneeId),
-        }
-      : null;
-  },
-  "task.unassigned": (data) => {
-    const common = base(data);
-    return common
-      ? {
-          type: "task.assignee_changed",
-          ...common,
-          from: nonEmpty(data.oldAssignee),
-          to: null,
-        }
-      : null;
-  },
+  "task.assignee_changed": assigneeChange,
+  "task.unassigned": assigneeChange,
   "task.moved": (data) => {
     const common = base(data, "toProjectId");
     const fromProjectId = text(data, "fromProjectId");

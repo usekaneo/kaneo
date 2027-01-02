@@ -81,6 +81,34 @@ describe("generic webhook event handlers", () => {
     expect(postToGenericWebhook).not.toHaveBeenCalled();
   });
 
+  it("names everyone who was unassigned", async () => {
+    const chain = {
+      from: () => chain,
+      innerJoin: () => chain,
+      leftJoin: () => chain,
+      where: () => chain,
+      limit: async () => [{ id: "task-1", title: "Ship the release" }],
+    };
+    selectMock.mockReturnValue(chain);
+    await handleTaskUnassigned(
+      {
+        ...deletedEvent,
+        oldAssigneeIds: ["user-2", "user-3"],
+        newAssigneeIds: [],
+      },
+      {
+        ...context,
+        config: { ...context.config, events: { taskUnassigned: true } },
+      },
+    );
+
+    const [, payload] = vi.mocked(postToGenericWebhook).mock.calls[0] ?? [];
+    expect(payload).toMatchObject({
+      event: "task.unassigned",
+      data: { oldAssigneeIds: ["user-2", "user-3"], newAssigneeIds: [] },
+    });
+  });
+
   it("does not post task.deleted when taskDeleted is disabled", async () => {
     await handleTaskDeleted(deletedEvent, context);
 

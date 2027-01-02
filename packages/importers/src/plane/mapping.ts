@@ -147,12 +147,11 @@ export function mapPlaneProject(data: PlaneProjectData): ImportedProject {
   const items = sortWorkItems(data.workItems, columns);
   const itemIds = new Set(items.map((item) => item.id));
   const usedLabelIds = new Set<string>();
-  let multipleAssignees = 0;
 
   const tasks: ImportedTask[] = items.map((item) => {
-    const assignees = item.assignees ?? [];
-    if (assignees.length > 1) multipleAssignees++;
-    const assignee = resolveAssignee(assignees[0], usersById);
+    const assignees = (item.assignees ?? []).flatMap(
+      (assignee) => resolveAssignee(assignee, usersById) ?? [],
+    );
 
     const labelKeys = [
       ...new Set((item.labels ?? []).filter((id) => labelsById.has(id))),
@@ -175,7 +174,7 @@ export function mapPlaneProject(data: PlaneProjectData): ImportedProject {
       ...(startDate ? { startDate } : {}),
       ...mapDueDate(item.target_date),
       ...(createdAt ? { createdAt } : {}),
-      ...(assignee ? { assignee } : {}),
+      assignees,
       labelKeys,
       comments: mapComments(
         data.comments.get(item.id) ?? [],
@@ -205,11 +204,6 @@ export function mapPlaneProject(data: PlaneProjectData): ImportedProject {
     }));
 
   const warnings: string[] = [];
-  if (multipleAssignees > 0) {
-    warnings.push(
-      `${multipleAssignees} work ${multipleAssignees === 1 ? "item has" : "items have"} more than one assignee. Kaneo keeps one assignee per task, so only the first was assigned.`,
-    );
-  }
   if (data.members === null) warnings.push(MEMBERS_WARNING);
 
   const description = data.project.description?.trim();
@@ -227,10 +221,9 @@ export function mapPlaneProject(data: PlaneProjectData): ImportedProject {
 }
 
 function resolveAssignee(
-  assignee: string | PlaneUser | undefined,
+  assignee: string | PlaneUser,
   usersById: Map<string, PlaneUser>,
 ): ImportedPerson | undefined {
-  if (!assignee) return undefined;
   const user =
     typeof assignee === "string"
       ? usersById.get(assignee)

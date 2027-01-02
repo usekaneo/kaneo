@@ -6,6 +6,7 @@ export type TaskReorder = {
   projectId: string;
   expectedTasks?: { id: string; position: number | null; status: string }[];
   tasks: { id: string; position: number; status?: string }[];
+  moveSubtasks?: boolean;
 };
 export default async function reorderTasks(json: TaskReorder) {
   const rows = json.expectedTasks;

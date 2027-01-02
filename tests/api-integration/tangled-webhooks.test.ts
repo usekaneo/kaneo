@@ -192,6 +192,44 @@ describe("Tangled webhook delivery", () => {
     expect(published).not.toContain("task.status_changed");
   });
 
+  it("lets pushes from two repositories move the same task", async () => {
+    const context = await fixture();
+    const second = await insertFixture(schema.integrationTable, {
+      projectId: context.project.id,
+      type: "tangled",
+      isActive: true,
+      config: context.integration.config,
+    });
+    const columns = await db.query.columnTable.findMany({
+      where: eq(schema.columnTable.projectId, context.project.id),
+    });
+    const column = (slug: string) =>
+      columns.find((item) => item.slug === slug)!.id;
+    const rule = await insertFixture(schema.workflowRuleTable, {
+      projectId: context.project.id,
+      integrationType: "tangled",
+      eventType: "branch_push",
+      columnId: column("in-progress"),
+    });
+    const { app } = createApp();
+    const push = JSON.stringify(payload());
+    expect((await deliver(app, context.integration.id, push)).status).toBe(200);
+    await db
+      .update(schema.workflowRuleTable)
+      .set({ columnId: column("in-review") })
+      .where(eq(schema.workflowRuleTable.id, rule.id));
+    expect((await deliver(app, second.id, push)).status).toBe(200);
+    expect(await db.query.taskTable.findFirst()).toMatchObject({
+      status: "in-review",
+    });
+    // The same branch name is a separate link in each repository.
+    expect(
+      (await db.query.externalLinkTable.findMany())
+        .map(({ integrationId }) => integrationId)
+        .sort(),
+    ).toEqual([context.integration.id, second.id].sort());
+  });
+
   it("preserves a manual status after a push linked the branch before automation existed", async () => {
     const context = await fixture();
     const { app } = createApp();

@@ -13,8 +13,8 @@ vi.mock("../../../apps/api/src/database", () => ({
         findFirst: async () => ({ id: "project-1" }),
       },
       integrationTable: {
-        findFirst: mocks.existingIntegration,
-        findMany: async () => [],
+        findMany: async () =>
+          [await mocks.existingIntegration()].filter(Boolean),
       },
     },
     update: () => ({
@@ -58,14 +58,15 @@ beforeEach(() => {
 });
 
 describe("createGitlabIntegration on an existing integration", () => {
-  it("keeps stored settings and uses only the new token at a new destination", async () => {
+  it("keeps stored settings when the repository is connected with a new token", async () => {
     mocks.existingIntegration.mockResolvedValue({
       id: "integration-1",
+      projectId: "project-1",
       config: JSON.stringify({
-        baseUrl: "https://gitlab.com",
+        baseUrl: "https://other.example/",
         accessToken: "old-token",
         tokenType: "private",
-        projectPath: "acme/web",
+        projectPath: "Acme/Web",
         webhookSecret: "existing-secret",
         branchPattern: "custom",
         customBranchRegex: "^feature/(\\d+)",
@@ -127,6 +128,7 @@ describe("saved GitLab credential destination", () => {
   beforeEach(() => {
     mocks.existingIntegration.mockResolvedValue({
       id: "integration-1",
+      projectId: "project-1",
       config: JSON.stringify({
         baseUrl: input.baseUrl,
         accessToken: "saved-secret",

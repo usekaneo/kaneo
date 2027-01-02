@@ -4,6 +4,7 @@ import { externalLinkTable, taskTable } from "../../database/schema";
 export function reconciliationPredicate(
   integrationId: string,
   outgoing: SQL,
+  mayReceiveIssue: SQL,
   restoreOnly?: SQL,
 ) {
   const linked = sql<boolean>`exists (
@@ -28,11 +29,12 @@ export function reconciliationPredicate(
       and scoped_link.resource_type = 'issue'
       and not coalesce(scoped_link.metadata ~ '"syncFilterPaused"[[:space:]]*:[[:space:]]*true', false)
   )`;
-  if (restoreOnly) return or(and(restoreOnly, not(linked)), pending);
+  if (restoreOnly)
+    return or(and(restoreOnly, not(linked), mayReceiveIssue), pending);
   // Label renames and reconnects also use reconciliation, so excluded links
   // still need pausing even when no rule-save transaction ran beforehand.
   return or(
-    and(outgoing, or(not(linked), pending)),
+    and(outgoing, or(and(not(linked), mayReceiveIssue), pending)),
     and(not(outgoing), unpaused),
   );
 }

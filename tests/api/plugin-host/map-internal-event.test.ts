@@ -98,37 +98,28 @@ describe("mapInternalEvent", () => {
     ).toMatchObject({ from: "2026-10-01T00:00:00.000Z", to: null });
   });
 
-  it("maps assignment and unassignment to task.assignee_changed", () => {
+  it("maps assignment and unassignment to everyone before and after", () => {
     expect(
       mapInternalEvent("task.assignee_changed", {
         ...common,
-        oldAssignee: "user-2",
-        newAssignee: "Alice",
-        newAssigneeId: "user-3",
+        oldAssigneeIds: ["user-2"],
+        newAssigneeIds: ["user-2", "user-3"],
       }),
     ).toMatchObject({
       type: "task.assignee_changed",
-      from: "user-2",
-      to: "user-3",
+      from: ["user-2"],
+      to: ["user-2", "user-3"],
     });
-    expect(
-      mapInternalEvent("task.assignee_changed", {
-        ...common,
-        oldAssignee: undefined,
-        newAssigneeId: "user-3",
-      }),
-    ).toMatchObject({ from: null, to: "user-3" });
     expect(
       mapInternalEvent("task.unassigned", {
         ...common,
-        oldAssignee: "user-2",
-        newAssignee: undefined,
-        newAssigneeId: null,
+        oldAssigneeIds: ["user-2"],
+        newAssigneeIds: [],
       }),
     ).toMatchObject({
       type: "task.assignee_changed",
-      from: "user-2",
-      to: null,
+      from: ["user-2"],
+      to: [],
     });
   });
 

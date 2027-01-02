@@ -18,8 +18,10 @@ import type { WEBHOOK_CATEGORIES } from "../admin/webhooks/categories";
 import type { AuditWebhookPayload } from "../admin/webhooks/audit-webhook-payload";
 import type { GitHubImportState } from "../github-integration/import-state";
 import type { ImportRunProject } from "../import/import-run-project";
+import type { SavedViewConfig } from "../saved-view/config";
 import type { TaskRecurrence } from "../task/recurrence/schema";
 import type { TangledOutcome } from "../plugins/tangled/outcome-types";
+import { singleIntegration } from "./single-integration";
 
 // Timestamp columns without a time zone hold UTC (Drizzle reads and writes
 // them as UTC). A bare now() default would be cast through the session time
@@ -748,6 +750,42 @@ export const calendarFeedTable = pgTable(
   (table) => [index("calendar_feed_project_id_idx").on(table.projectId)],
 );
 
+// Private to userId. The config is opaque here: it can outlive the labels,
+// members, columns and custom fields it names, so nothing references them.
+export const savedViewTable = pgTable(
+  "saved_view",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projectTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => userTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    name: text("name").notNull(),
+    config: jsonb("config").$type<SavedViewConfig>().notNull(),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" })
+      .default(utcNow)
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("saved_view_project_user_idx").on(table.projectId, table.userId),
+    index("saved_view_user_id_idx").on(table.userId),
+  ],
+);
+
 export const taskTable = pgTable(
   "task",
   {
@@ -801,6 +839,31 @@ export const taskTable = pgTable(
     index("task_assigneeId_idx").on(table.userId),
     index("task_columnId_idx").on(table.columnId),
     unique("task_project_number_unique").on(table.projectId, table.number),
+  ],
+);
+
+// task.assignee_id holds the first assignee, which older clients read and
+// write. Everyone else assigned to the task has a row here.
+export const taskCoAssigneeTable = pgTable(
+  "task_co_assignee",
+  {
+    taskId: text("task_id")
+      .notNull()
+      .references(() => taskTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => userTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    position: integer("position").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.taskId, table.userId] }),
+    index("task_co_assignee_userId_idx").on(table.userId),
   ],
 );
 
@@ -1332,7 +1395,10 @@ export const integrationTable = pgTable(
   (table) => [
     index("integration_projectId_idx").on(table.projectId),
     index("integration_type_idx").on(table.type),
-    unique("integration_project_type_unique").on(table.projectId, table.type),
+    // Git providers can connect several repositories to one project.
+    uniqueIndex("integration_project_single_type_unique")
+      .on(table.projectId, table.type)
+      .where(singleIntegration(table.type)),
   ],
 );
 

@@ -25,7 +25,7 @@ export type PlannedImportTask = {
   dueDate: Date | null;
   dueDateTimeZone: string | null;
   createdAt: Date;
-  userId: string | null;
+  assigneeIds: string[];
   labelKeys: readonly string[];
   comments: readonly ImportedComment[];
 };
@@ -37,7 +37,7 @@ type PlanImportTasksInput = {
   numbers: readonly number[];
   now: Date;
   newId: () => string;
-  assign: (person: ImportedPerson | undefined) => string | null;
+  assign: (people: readonly ImportedPerson[]) => string[];
 };
 
 const UNTITLED_TASK = "Untitled task";
@@ -126,7 +126,7 @@ export function planImportTasks({
       startDate: parseImportDate(task.startDate),
       ...planDueDate(task),
       createdAt: parseImportDate(task.createdAt) ?? now,
-      userId: assign(task.assignee),
+      assigneeIds: assign(task.assignees),
       labelKeys: task.labelKeys,
       comments: task.comments,
     };

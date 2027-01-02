@@ -2652,6 +2652,7 @@
 			"disconnectDescription": "Kaneo stops posting to {{provider}} and removes the saved settings."
 		},
 		"codeHosting": {
+			"addRepository": "Add repository",
 			"browse": "Browse",
 			"changeToken": "Change token",
 			"checking": "Checking access…",
@@ -2659,6 +2660,10 @@
 			"chooseRepositoryTitle": "Choose a repository",
 			"connectProject": "Connect project",
 			"connectRepository": "Connect repository",
+			"createIssuesDisabled": "New tasks no longer create issues in this repository.",
+			"createIssuesEnabled": "New tasks now create issues in this repository.",
+			"createIssuesHint": "New tasks open an issue here. Linked issues stay in sync either way.",
+			"createIssuesTitle": "Create issues for new tasks",
 			"copied": "Copied",
 			"copyFailed": "Couldn't copy to the clipboard.",
 			"copySecret": "Copy secret",
@@ -3296,6 +3301,7 @@
 	"activity": {
 		"assignedToSelf": "assigned the task to themselves",
 		"unassigned": "unassigned the task",
+		"unassignedPerson": "unassigned {{name}}",
 		"assignedTo": "assigned the task to {{name}}",
 		"changedStatus": "changed status from {{from}} to {{to}}",
 		"changedPriority": "changed priority from {{from}} to {{to}}",
@@ -3622,7 +3628,13 @@
 			"deleteDialogTitle": "Delete Task?",
 			"deleteDialogDescription": "This will permanently remove the task and all its data. You can't undo this action.",
 			"deleteAction": "Delete Task",
-			"completeAria": "Mark subtask complete"
+			"completeAria": "Mark subtask complete",
+			"nestedCount_one": "{{count}} subtask",
+			"nestedCount_other": "{{count}} subtasks",
+			"moveTitle": "Move the subtasks too?",
+			"moveDescription": "These subtasks can move to {{status}} together with their parent task.",
+			"moveKeep": "Leave subtasks",
+			"moveConfirm": "Move subtasks"
 		},
 		"properties": {
 			"title": "Properties",
@@ -3750,7 +3762,9 @@
 			"fields": {
 				"position": "Manual (position)",
 				"createdAt": "Created date",
+				"updatedAt": "Last updated",
 				"priority": "Priority",
+				"startDate": "Start date",
 				"dueDate": "Due date",
 				"title": "Title",
 				"number": "Task number"
@@ -3995,6 +4009,20 @@
 			"layout": "Layout",
 			"includeSubtasks": "Include Sub Tasks",
 			"useProjectDefault": "Use project default"
+		},
+		"savedViews": {
+			"title": "Saved views",
+			"empty": "Save the current filters, sorting and layout to open them again later.",
+			"saveCurrent": "Save current view",
+			"name": "View name",
+			"save": "Save",
+			"actions": "Actions for {{name}}",
+			"rename": "Rename",
+			"update": "Update to current view",
+			"updated": "View updated",
+			"deleteTitle": "Delete “{{name}}”?",
+			"deleteDescription": "Only the saved view is deleted. Your tasks stay as they are.",
+			"loadError": "Could not load saved views."
 		},
 		"filterBar": {
 			"label": "Active filters",

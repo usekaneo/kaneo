@@ -1,34 +1,37 @@
 import { useTranslation } from "react-i18next";
 import type Task from "@/types/task";
-import { AssigneeAvatar } from "../properties/assignee-avatar";
+import { formatAssigneeNames } from "@/lib/format-assignee-names";
+import { getTaskAssignees } from "@/lib/task-assignees";
+import { AssigneeAvatars } from "../properties/assignee-avatars";
 import SubtaskAssigneePopover from "../subtask-assignee-popover";
 
 type ReferenceAssigneeButtonProps = {
+  /** The task of this row. */
+  task: Task;
+  /** The tasks a change applies to: this one, or the whole selection. */
   tasks: Task[];
   workspaceId: string;
-  name: string | null | undefined;
-  image: string | null | undefined;
 };
 
 export function ReferenceAssigneeButton({
+  task,
   tasks,
   workspaceId,
-  name,
-  image,
 }: ReferenceAssigneeButtonProps) {
   const { t } = useTranslation();
-  const assigned = Boolean(tasks[0]?.userId);
+  const assignees = getTaskAssignees(task);
 
   return (
     <SubtaskAssigneePopover tasks={tasks} workspaceId={workspaceId}>
       <button
         type="button"
         aria-label={
-          assigned && name ? name : t("tasks:popover.assignee.unassigned")
+          formatAssigneeNames(assignees) ||
+          t("tasks:popover.assignee.unassigned")
         }
         className="relative flex shrink-0 rounded-full outline-none before:absolute before:-inset-1 focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <AssigneeAvatar name={name} image={image} assigned={assigned} />
+        <AssigneeAvatars assignees={assignees} />
       </button>
     </SubtaskAssigneePopover>
   );

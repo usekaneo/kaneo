@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { TextInput, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
-import { Avatar } from "@/components/avatar";
+import { Avatar, AvatarStack } from "@/components/avatar";
 import { PriorityIcon, StatusIcon } from "@/components/icons";
 import { MarkdownText } from "@/components/markdown";
 import { Calendar, TextInputSheet } from "@/components/pickers";
@@ -18,6 +18,7 @@ import {
   Sheet,
 } from "@/components/sheet";
 import { Txt } from "@/components/text";
+import { taskAssignees } from "@/lib/task-assignees";
 import { useToast } from "@/components/toast";
 import {
   Button,
@@ -308,7 +309,7 @@ export function Subtasks({
               {t("mobile:taskDetail.status.archived")}
             </Txt>
           ) : null}
-          {s.assigneeName ? <Avatar name={s.assigneeName} size={20} /> : null}
+          <AvatarStack people={taskAssignees(s)} />
         </Touch>
       ))}
       {!subtasks.length && !parent ? (

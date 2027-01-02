@@ -2518,6 +2518,7 @@
 			"webhookUrlLabel": "Webhook-URL"
 		},
 		"codeHosting": {
+			"addRepository": "Repository toevoegen",
 			"browse": "Bladeren",
 			"changeToken": "Token wijzigen",
 			"checking": "Toegang controleren…",
@@ -2525,6 +2526,10 @@
 			"chooseRepositoryTitle": "Kies een repository",
 			"connectProject": "Project koppelen",
 			"connectRepository": "Repository koppelen",
+			"createIssuesDisabled": "Nieuwe taken maken geen issues meer aan in deze repository.",
+			"createIssuesEnabled": "Nieuwe taken maken nu issues aan in deze repository.",
+			"createIssuesHint": "Nieuwe taken openen hier een issue. Gekoppelde issues blijven in beide gevallen gesynchroniseerd.",
+			"createIssuesTitle": "Issues aanmaken voor nieuwe taken",
 			"copied": "Gekopieerd",
 			"copyFailed": "Kopiëren naar het klembord is mislukt.",
 			"copySecret": "Geheim kopiëren",
@@ -3296,6 +3301,7 @@
 	"activity": {
 		"assignedToSelf": "heeft de taak aan zichzelf toegewezen",
 		"unassigned": "heeft de toewijzing verwijderd",
+		"unassignedPerson": "heeft de toewijzing van {{name}} verwijderd",
 		"assignedTo": "heeft de taak toegewezen aan {{name}}",
 		"changedStatus": "heeft de status gewijzigd van {{from}} naar {{to}}",
 		"changedPriority": "heeft de prioriteit gewijzigd van {{from}} naar {{to}}",
@@ -3635,7 +3641,13 @@
 			"searchError": "Taken laden mislukt",
 			"searchPlaceholder": "Taken zoeken...",
 			"searchPrompt": "Typ om taken te zoeken",
-			"parentIndicator": "Subtaak van {{title}}"
+			"parentIndicator": "Subtaak van {{title}}",
+			"nestedCount_one": "{{count}} subtaak",
+			"nestedCount_other": "{{count}} subtaken",
+			"moveTitle": "De subtaken ook verplaatsen?",
+			"moveDescription": "Deze subtaken kunnen samen met hun hoofdtaak naar {{status}} worden verplaatst.",
+			"moveKeep": "Subtaken laten staan",
+			"moveConfirm": "Subtaken verplaatsen"
 		},
 		"properties": {
 			"title": "Eigenschappen",
@@ -3752,7 +3764,9 @@
 			"fields": {
 				"position": "Handmatig (positie)",
 				"createdAt": "Aanmaakdatum",
+				"updatedAt": "Laatst bijgewerkt",
 				"priority": "Prioriteit",
+				"startDate": "Startdatum",
 				"dueDate": "Einddatum",
 				"title": "Titel",
 				"number": "Taaknummer"
@@ -4009,6 +4023,20 @@
 			"layout": "Indeling",
 			"includeSubtasks": "Subtaken opnemen",
 			"useProjectDefault": "Projectstandaard gebruiken"
+		},
+		"savedViews": {
+			"title": "Opgeslagen weergaven",
+			"empty": "Sla de huidige filters, sortering en indeling op om ze later weer te openen.",
+			"saveCurrent": "Huidige weergave opslaan",
+			"name": "Naam van weergave",
+			"save": "Opslaan",
+			"actions": "Acties voor {{name}}",
+			"rename": "Naam wijzigen",
+			"update": "Bijwerken naar huidige weergave",
+			"updated": "Weergave bijgewerkt",
+			"deleteTitle": "‘{{name}}’ verwijderen?",
+			"deleteDescription": "Alleen de opgeslagen weergave wordt verwijderd. Je taken blijven ongewijzigd.",
+			"loadError": "Opgeslagen weergaven konden niet worden geladen."
 		},
 		"filterBar": {
 			"label": "Actieve filters",

@@ -8,12 +8,14 @@ export type UpdateGiteaIntegrationRequest = InferRequestType<
 
 async function updateGiteaIntegration(
   projectId: string,
+  integrationId: string,
   json: UpdateGiteaIntegrationRequest,
 ) {
   const response = await client["gitea-integration"].project[
     ":projectId"
   ].$patch({
     param: { projectId },
+    query: { integrationId },
     json,
   });
 

@@ -5,6 +5,7 @@ import icons from "@/constants/project-icons";
 import { cn } from "@/lib/cn";
 import { getColumnIcon } from "@/lib/column";
 import { formatDateShort } from "@/lib/format";
+import { formatAssigneeNames } from "@/lib/format-assignee-names";
 import { getPriorityLabel } from "@/lib/i18n/domain";
 import { getPriorityIcon } from "@/lib/priority";
 import { TaskCustomFieldChips } from "../custom-fields/task-custom-field-chips";
@@ -16,7 +17,7 @@ import TaskPriorityPopover from "../task-priority-popover";
 import { TaskRecurrenceBadge } from "../task-recurrence-badge";
 import TaskStartDatePopover from "../task-start-date-popover";
 import TaskStatusPopover from "../task-status-popover";
-import { AssigneeAvatar } from "./assignee-avatar";
+import { AssigneeAvatars } from "./assignee-avatars";
 import { dueDateTextClass } from "./due-date-text-class";
 import { LabelsValue } from "./labels-value";
 import { useTaskProperties } from "./use-task-properties";
@@ -47,7 +48,7 @@ export function PropertyChips({
     project,
     labels,
     status,
-    assignee,
+    assignees,
     dueDate,
     dueStatus,
     canMoveTask,
@@ -87,19 +88,14 @@ export function PropertyChips({
             data-task-action="assignee"
             className={cn(chip, "pl-1.5")}
           >
-            <AssigneeAvatar
-              name={assignee?.user?.name || task.assigneeName}
-              image={assignee?.user?.image}
-              assigned={Boolean(task.userId)}
-            />
+            <AssigneeAvatars assignees={assignees} />
             <span
               className={cn(
                 "max-w-32 truncate",
-                !task.userId && "text-muted-foreground",
+                assignees.length === 0 && "text-muted-foreground",
               )}
             >
-              {assignee?.user?.name ||
-                task.assigneeName ||
+              {formatAssigneeNames(assignees) ||
                 t("tasks:popover.assignee.unassigned")}
             </span>
           </button>

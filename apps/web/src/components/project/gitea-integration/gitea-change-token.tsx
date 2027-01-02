@@ -4,7 +4,7 @@ import { isAccessVerified } from "@/components/project/code-hosting/access-verif
 import { ChangeTokenForm } from "@/components/project/code-hosting/change-token-form";
 import { useGiteaVerification } from "@/components/project/gitea-integration/use-gitea-verification";
 import { useSaveGiteaIntegration } from "@/components/project/gitea-integration/use-save-gitea-integration";
-import type { GiteaIntegration } from "@/fetchers/gitea-integration/get-gitea-integration";
+import type { GiteaIntegration } from "@/fetchers/gitea-integration/list-gitea-integrations";
 
 type GiteaChangeTokenProps = {
   projectId: string;

@@ -28,6 +28,7 @@ import notificationPreferences from "./notification-preferences";
 import oauth from "./oauth";
 import project from "./project";
 import projectGroup from "./project-group";
+import savedView from "./saved-view";
 import search from "./search";
 import task from "./task";
 import taskRelation from "./task-relation";
@@ -57,6 +58,7 @@ export function registerAuthenticatedRoutes(api: OpenAPIHono<ApiEnvironment>) {
     "/notification-preferences",
     notificationPreferences,
   );
+  const savedViewApi = api.route("/saved-view", savedView);
   const searchApi = api.route("/search", search);
   // Turned-off providers: registered before their routes so they run first.
   // Inbound provider webhooks are mounted earlier and answer on their own;
@@ -127,6 +129,7 @@ export function registerAuthenticatedRoutes(api: OpenAPIHono<ApiEnvironment>) {
     labelApi,
     notificationApi,
     notificationPreferencesApi,
+    savedViewApi,
     searchApi,
     integrationSyncApi,
     githubIntegrationApi,

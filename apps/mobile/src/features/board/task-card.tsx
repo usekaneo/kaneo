@@ -2,9 +2,10 @@ import { useTranslation } from "react-i18next";
 import { CalendarDays, ListTree } from "lucide-react-native";
 import { View } from "react-native";
 
-import { Avatar } from "@/components/avatar";
+import { AvatarStack } from "@/components/avatar";
 import { PriorityIcon } from "@/components/icons";
 import { Txt } from "@/components/text";
+import { taskAssignees } from "@/lib/task-assignees";
 import { LabelTag, Touch } from "@/components/ui";
 import type { BoardTask } from "@/lib/api/types";
 import { displayDueDate } from "@/lib/display-due-date";
@@ -73,13 +74,7 @@ export function TaskCard({
         <Txt variant="mono" tone="muted">
           {ticketId(projectSlug, task.number)}
         </Txt>
-        {task.assigneeName ? (
-          <Avatar
-            name={task.assigneeName}
-            image={task.assigneeImage}
-            size={22}
-          />
-        ) : null}
+        <AvatarStack people={taskAssignees(task)} size={26} />
       </View>
       <Txt variant="card" color={c.ink}>
         {task.title}

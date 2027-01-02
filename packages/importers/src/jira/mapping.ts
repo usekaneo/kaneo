@@ -68,7 +68,7 @@ export function mapIssue(
     priority: mapPriority(fields.priority?.name),
     ...mapDueDate(fields.duedate),
     ...(createdAt ? { createdAt } : {}),
-    ...(assignee ? { assignee } : {}),
+    assignees: assignee ? [assignee] : [],
     labelKeys: issueLabels(issue),
     comments: context.comments,
   };

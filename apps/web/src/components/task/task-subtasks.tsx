@@ -21,14 +21,12 @@ import useDeleteTaskRelation from "@/hooks/mutations/task-relation/use-delete-ta
 import { useGetColumns } from "@/hooks/queries/column/use-get-columns";
 import useGetTaskRelations from "@/hooks/queries/task-relation/use-get-task-relations";
 import useWorkspaceById from "@/hooks/queries/workspace/use-workspace-by-id";
-import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { toast } from "@/lib/toast";
 import queryClient from "@/query-client";
 import type Task from "@/types/task";
 import { SectionAddButton } from "./sections/section-add-button";
 import { SectionHeader } from "./sections/section-header";
-import { useProjectSlugs } from "./sections/use-project-slugs";
 import SubtaskRow from "./subtask-row";
 import { SubtaskLinkPicker } from "./subtask-link-picker";
 import { useToggleTaskCompletion } from "./use-toggle-task-completion";
@@ -60,16 +58,12 @@ export default function TaskSubtasks({
   const { data: relations = [], isSuccess: relationsLoaded } =
     useGetTaskRelations(taskId);
   const workspace = useWorkspaceById(workspaceId);
-  const { data: workspaceUsers } = useGetActiveWorkspaceUsers(
-    workspace?.id ?? "",
-  );
   const { mutateAsync: deleteTask } = useDeleteTask();
   const { mutateAsync: deleteRelation, isPending: unlinkPending } =
     useDeleteTaskRelation(taskId);
   const { data: columns = [], isLoading: isLoadingColumns } =
     useGetColumns(projectId);
   const { canCreateTasks, canUpdateTasks } = useWorkspacePermission();
-  const displayIdOf = useProjectSlugs(workspaceId);
   const canEdit = canUpdateTasks();
   const canCreate = canCreateTasks();
 
@@ -125,6 +119,7 @@ export default function TaskSubtasks({
     userId: subtask.task.userId,
     assigneeId: subtask.task.userId,
     assigneeName: subtask.task.assigneeName,
+    assignees: subtask.task.assignees,
     projectId: subtask.task.projectId,
   });
 
@@ -138,13 +133,6 @@ export default function TaskSubtasks({
   };
 
   const handleToggleComplete = useToggleTaskCompletion();
-
-  const getAssignee = (userId: string | null) => {
-    if (!userId || !workspaceUsers?.members) return null;
-    return (
-      workspaceUsers.members.find((member) => member.userId === userId) ?? null
-    );
-  };
 
   const getSelectionRadius = (index: number, isSelected: boolean) => {
     if (!isSelected) return "rounded-md";
@@ -361,11 +349,8 @@ export default function TaskSubtasks({
                   key={subtask.task.id}
                   task={taskObj}
                   tasks={getTargetTasks(taskObj)}
-                  displayId={displayIdOf(
-                    subtask.task.projectId,
-                    subtask.task.number,
-                  )}
                   projectId={subtask.task.projectId}
+                  parentProjectId={projectId}
                   workspaceId={workspaceId}
                   workspaceSlug={workspace?.slug}
                   isSelected={isSelected}
@@ -373,7 +358,6 @@ export default function TaskSubtasks({
                   isCompleted={subtask.task.isCompleted}
                   canEdit={canEdit}
                   selectionRadius={getSelectionRadius(index, isSelected)}
-                  assignee={getAssignee(subtask.task.userId)}
                   onToggleComplete={() =>
                     handleToggleComplete(taskObj, subtask.task.isCompleted)
                   }

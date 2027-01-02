@@ -6,6 +6,7 @@ import {
   taskTable,
   userTable,
 } from "../../database/schema";
+import { loadTaskAssignees } from "../../task/assignees/load-task-assignees";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
 import {
   subtaskIsCompleted,
@@ -64,10 +65,17 @@ async function getTaskRelations(
       ),
     );
 
+  const assignees = await loadTaskAssignees(
+    db,
+    taskRows.map((task) => task.id),
+  );
   const tasks = new Map(
     taskRows.map(({ subtaskIsCompleted, ...task }) => [
       task.id,
-      { task, subtaskIsCompleted },
+      {
+        task: { ...task, assignees: assignees.get(task.id) ?? [] },
+        subtaskIsCompleted,
+      },
     ]),
   );
 

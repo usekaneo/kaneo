@@ -38,6 +38,19 @@ describe("matches", () => {
     expect(matches(f, task({ assigneeId: "u1" }), "kan")).toBe(false);
   });
 
+  it("finds a task through any of its assignees", () => {
+    const shared = task({
+      assigneeId: "u1",
+      assignees: [
+        { id: "u1", name: "Ada" },
+        { id: "u2", name: "Ben" },
+      ],
+    });
+    const byUser = (id: string) => ({ ...emptyFilters, assignees: [id] });
+    expect(matches(byUser("u2"), shared, "kan")).toBe(true);
+    expect(matches(byUser("u3"), shared, "kan")).toBe(false);
+  });
+
   it("treats tasks without a priority as no-priority", () => {
     const f = { ...emptyFilters, priorities: ["no-priority"] };
     expect(matches(f, task(), "kan")).toBe(true);

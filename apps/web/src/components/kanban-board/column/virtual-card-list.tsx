@@ -6,37 +6,38 @@ import {
 import { useEffect } from "react";
 import { focusTaskElement } from "@/components/project/task-view-keys/focus-task-element";
 import useBulkSelectionStore from "@/store/bulk-selection";
-import type { ProjectWithTasks } from "@/types/project";
+import type { CardRow } from "../nesting/nest-column-tasks";
 import TaskCard from "../task-card";
 
 const CARD_ESTIMATE = 92;
 const CARD_GAP = 6;
 
 type VirtualCardListProps = {
-  column: ProjectWithTasks["columns"][number];
+  rows: CardRow[];
+  isFinalColumn?: boolean;
   activeTaskId: string | null;
   disableDragDrop: boolean;
   scrollElement: HTMLDivElement | null;
 };
 
 export function VirtualCardList({
-  column,
+  rows,
+  isFinalColumn,
   activeTaskId,
   disableDragDrop,
   scrollElement,
 }: VirtualCardListProps) {
   "use no memo";
-  const tasks = column.tasks;
   const activeIndex = activeTaskId
-    ? tasks.findIndex((task) => task.id === activeTaskId)
+    ? rows.findIndex((row) => row.task.id === activeTaskId)
     : -1;
   const virtualizer = useVirtualizer({
-    count: tasks.length,
+    count: rows.length,
     getScrollElement: () => scrollElement,
     estimateSize: () => CARD_ESTIMATE,
     gap: CARD_GAP,
     overscan: 8,
-    getItemKey: (index) => tasks[index].id,
+    getItemKey: (index) => rows[index].task.id,
     rangeExtractor: (range: Range) => {
       const indexes = defaultRangeExtractor(range);
       return activeIndex < 0 || indexes.includes(activeIndex)
@@ -47,7 +48,7 @@ export function VirtualCardList({
 
   const focusedTaskId = useBulkSelectionStore((state) => state.focusedTaskId);
   const focusedIndex = focusedTaskId
-    ? tasks.findIndex((task) => task.id === focusedTaskId)
+    ? rows.findIndex((row) => row.task.id === focusedTaskId)
     : -1;
 
   useEffect(() => {
@@ -71,9 +72,12 @@ export function VirtualCardList({
           style={{ transform: `translateY(${item.start}px)` }}
         >
           <TaskCard
-            task={tasks[item.index]}
+            task={rows[item.index].task}
+            depth={rows[item.index].depth}
+            nestedCount={rows[item.index].nestedCount}
+            isExpanded={rows[item.index].isExpanded}
             disableDragDrop={disableDragDrop}
-            isFinalColumn={column.isFinal}
+            isFinalColumn={isFinalColumn}
           />
         </div>
       ))}

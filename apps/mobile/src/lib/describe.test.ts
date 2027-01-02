@@ -75,6 +75,13 @@ describe("custom field activity on tasks and in the workspace", () => {
   });
 });
 
+it("names the person who was unassigned, unless the entry is too old to know", () => {
+  expect(describeActivity("unassigned", { oldAssignee: "Ada" })).toBe(
+    "unassigned Ada",
+  );
+  expect(describeActivity("unassigned", {})).toBe("removed the assignee");
+});
+
 it("describes the due day in the original calendar zone", () => {
   const message = describeActivity("due_date_changed", {
     newDueDate: "2026-04-05T17:00:00.000Z",

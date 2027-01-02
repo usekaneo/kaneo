@@ -5,19 +5,29 @@ import { integrationTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { pauseIssueLinks } from "../../plugins/sync/pause-issue-links";
 import { outgoingPredicate } from "../../plugins/sync/task-predicate";
-import { readSyncRules, type SyncRules } from "../../plugins/sync/rules";
+import {
+  readSyncRules,
+  type SyncRules,
+  type SyncProvider,
+} from "../../plugins/sync/rules";
 import { getSyncIntegration } from "./get-integration";
 import { getAuthorizedSyncProject } from "./authorized-project";
 import { previewSyncRules } from "./preview-rules";
 
 export async function saveSyncRules(
   projectId: string,
-  provider: string,
+  provider: SyncProvider,
   rules: SyncRules,
   previewToken: string,
   authorizedWorkspaceId: string,
+  integrationId?: string,
 ) {
-  const integration = await getSyncIntegration(projectId, provider);
+  const integration = await getSyncIntegration(
+    projectId,
+    provider,
+    db,
+    integrationId,
+  );
   const savedPreview = await db.transaction(async (tx) => {
     // Keep the workspace authorized by middleware stable through the save.
     const project = await getAuthorizedSyncProject(

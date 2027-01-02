@@ -8,12 +8,11 @@ type TaskPatch = InferRequestType<
 >["json"];
 
 export async function patchTask(taskId: string, changes: TaskChanges) {
-  const { assigneeId, priority, ...fields } = changes;
+  const { priority, ...fields } = changes;
   const response = await client.task[":id"].$patch({
     param: { id: taskId },
     json: {
       ...fields,
-      userId: assigneeId,
       priority: priority as TaskPatch["priority"],
     },
   });
