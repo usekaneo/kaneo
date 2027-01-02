@@ -369,8 +369,9 @@ describe("auth registration and bootstrap boundaries", () => {
       ).status,
     ).toBe(200);
     const rows = await db.select().from(schema.verificationTable);
-    expect(rows).toHaveLength(1);
-    const [verification] = rows;
+    const verification = rows.find(
+      (row) => row.identifier === `sign-in-otp-${member.user.email}`,
+    );
     if (!verification) throw new Error("Missing OTP verification");
     const expiresAt = verification.expiresAt.getTime();
     expect(expiresAt).toBeGreaterThanOrEqual(before + 300_000);

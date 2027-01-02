@@ -20,6 +20,24 @@ describe("OtpEmail", () => {
     expect(text.match(/001234/g)).toHaveLength(1);
   });
 
+  it("offers a one-time sign-in link next to the code", async () => {
+    const signInLink =
+      "https://kaneo.example/api/auth/otp-link/verify?token=abc123";
+    const email = createElement(OtpEmail, {
+      otp: "001234",
+      signInLink,
+      locale: "de-DE",
+    });
+    const html = await render(email);
+    const text = await render(email, { plainText: true });
+
+    expect(html).toContain(`href="${signInLink}"`);
+    expect(html).toContain("Bei Kaneo anmelden");
+    expect(text).toContain(signInLink);
+    expect(html.match(/001234/g)).toHaveLength(1);
+    expect(text.match(/001234/g)).toHaveLength(1);
+  });
+
   it("renders the request details in the recipient's language", async () => {
     const html = await render(
       createElement(OtpEmail, {
