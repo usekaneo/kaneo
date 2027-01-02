@@ -318,6 +318,9 @@ extraVolumes:
       claimName: kaneo-uploads
 
 kaneo:
+  env:
+    clientUrl: "https://kaneo.example.com"
+    authSecret: "replace-with-at-least-32-random-characters"
   extraEnv:
     - name: LOCAL_STORAGE_PATH
       value: /app/apps/api/data
