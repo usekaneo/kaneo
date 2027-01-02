@@ -148,12 +148,6 @@ import { isDisposableEmail } from "./utils/is-disposable-email";
 import { isLocalSignInPath } from "./utils/is-local-sign-in-path";
 import { trackPasswordResetDelivery } from "./utils/password-reset-delivery";
 import {
-  buildOtpSignInLink,
-  createOtpSignInLinkToken,
-  otpSignInLinkIdentifier,
-  serializeOtpSignInLinkPayload,
-} from "./utils/otp-sign-in-link";
-import {
   assertEmailCodeRecipientAllowed,
   assertGuestRegistrationAllowed,
   assertUserRegistrationAllowed,
@@ -420,35 +414,17 @@ export const auth = betterAuth({
                 const requestContext = getEmailRequestContext(
                   ctx?.request?.headers ?? ctx?.headers,
                 );
-                const internalAdapter = ctx?.context.internalAdapter;
-                const baseURL = ctx?.context.baseURL;
                 queueSignInEmail(async () => {
                   if (!(await shouldDeliverSignInEmail(email))) {
                     return;
                   }
                   const locale = await getUserLocale(email);
-                  let signInLink: string | undefined;
-                  if (internalAdapter && baseURL) {
-                    const token = createOtpSignInLinkToken();
-                    const stored =
-                      await internalAdapter.createVerificationValue({
-                        identifier: otpSignInLinkIdentifier(token),
-                        value: serializeOtpSignInLinkPayload(email, otp),
-                        expiresAt: new Date(
-                          Date.now() + OTP_EXPIRY_SECONDS * 1000,
-                        ),
-                      });
-                    if (stored) {
-                      signInLink = buildOtpSignInLink(baseURL, token);
-                    }
-                  }
                   await sendOtpEmail(
                     email,
                     (name) =>
                       getAuthEmailSubjects(locale, name).otpSubject(otp),
                     {
                       otp,
-                      signInLink,
                       locale,
                       ...requestContext,
                     },

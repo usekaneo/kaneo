@@ -13,7 +13,6 @@ import { compress } from "hono/compress";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { auth } from "./auth";
-import { handleOtpLinkVerify } from "./auth-otp-link";
 import { forwardAuthRequest } from "./utils/forward-auth-request";
 import { organizationRoutes } from "./auth-openapi";
 import config from "./config";
@@ -360,8 +359,6 @@ export function createApp() {
       return withJsonRateLimit(await auth.handler(c.req.raw));
     },
   );
-
-  api.get("/auth/otp-link/verify", handleOtpLinkVerify);
 
   api.on(
     ["POST", "GET", "PUT", "PATCH", "DELETE"],
