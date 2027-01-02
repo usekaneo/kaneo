@@ -3608,7 +3608,13 @@
 			"searchError": "Taken laden mislukt",
 			"searchPlaceholder": "Taken zoeken...",
 			"searchPrompt": "Typ om taken te zoeken",
-			"parentIndicator": "Subtaak van {{title}}"
+			"parentIndicator": "Subtaak van {{title}}",
+			"nestedCount_one": "{{count}} subtaak",
+			"nestedCount_other": "{{count}} subtaken",
+			"moveTitle": "De subtaken ook verplaatsen?",
+			"moveDescription": "Deze subtaken kunnen samen met hun hoofdtaak naar {{status}} worden verplaatst.",
+			"moveKeep": "Subtaken laten staan",
+			"moveConfirm": "Subtaken verplaatsen"
 		},
 		"properties": {
 			"title": "Eigenschappen",

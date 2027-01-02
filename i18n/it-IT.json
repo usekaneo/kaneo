@@ -3662,7 +3662,14 @@
 			"searchError": "Impossibile caricare le attività",
 			"searchPlaceholder": "Cerca attività...",
 			"searchPrompt": "Digita per cercare attività",
-			"parentIndicator": "Sottoattività di {{title}}"
+			"parentIndicator": "Sottoattività di {{title}}",
+			"nestedCount_one": "{{count}} sottoattività",
+			"nestedCount_many": "{{count}} sottoattività",
+			"nestedCount_other": "{{count}} sottoattività",
+			"moveTitle": "Spostare anche le sottoattività?",
+			"moveDescription": "Queste sottoattività possono passare a {{status}} insieme all’attività principale.",
+			"moveKeep": "Lascia le sottoattività",
+			"moveConfirm": "Sposta le sottoattività"
 		},
 		"properties": {
 			"title": "Proprietà",

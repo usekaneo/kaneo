@@ -3716,7 +3716,15 @@
 			"searchError": "Не вдалося завантажити завдання",
 			"searchPlaceholder": "Пошук завдань...",
 			"searchPrompt": "Введіть текст для пошуку завдань",
-			"parentIndicator": "Підзавдання для {{title}}"
+			"parentIndicator": "Підзавдання для {{title}}",
+			"nestedCount_one": "{{count}} підзавдання",
+			"nestedCount_few": "{{count}} підзавдання",
+			"nestedCount_many": "{{count}} підзавдань",
+			"nestedCount_other": "{{count}} підзавдання",
+			"moveTitle": "Перемістити й підзавдання?",
+			"moveDescription": "Ці підзавдання можна перемістити до {{status}} разом із батьківським завданням.",
+			"moveKeep": "Залишити підзавдання",
+			"moveConfirm": "Перемістити підзавдання"
 		},
 		"properties": {
 			"title": "Властивості",

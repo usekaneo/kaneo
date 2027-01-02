@@ -8,6 +8,9 @@ const CARD_EXIT = { duration: 0.15, ease: [0.23, 1, 0.32, 1] } as const;
 
 type DropzoneCardProps = {
   task: Task;
+  depth: number;
+  nestedCount: number;
+  isExpanded: boolean;
   isActive: boolean;
   animateEntry: boolean;
   reduceMotion: boolean;
@@ -18,6 +21,9 @@ type DropzoneCardProps = {
 
 function DropzoneCard({
   task,
+  depth,
+  nestedCount,
+  isExpanded,
   isActive,
   animateEntry,
   reduceMotion,
@@ -42,6 +48,9 @@ function DropzoneCard({
     >
       <TaskCard
         task={task}
+        depth={depth}
+        nestedCount={nestedCount}
+        isExpanded={isExpanded}
         disableDragDrop={disableDragDrop}
         isFinalColumn={isFinalColumn}
       />

@@ -3608,7 +3608,13 @@
 			"searchError": "Αποτυχία φόρτωσης εργασιών",
 			"searchPlaceholder": "Αναζήτηση εργασιών...",
 			"searchPrompt": "Πληκτρολογήστε για αναζήτηση εργασιών",
-			"parentIndicator": "Δευτερεύουσα εργασία της {{title}}"
+			"parentIndicator": "Δευτερεύουσα εργασία της {{title}}",
+			"nestedCount_one": "{{count}} υποεργασία",
+			"nestedCount_other": "{{count}} υποεργασίες",
+			"moveTitle": "Μετακίνηση και των υποεργασιών;",
+			"moveDescription": "Αυτές οι υποεργασίες μπορούν να μετακινηθούν στην κατάσταση {{status}} μαζί με τη γονική εργασία τους.",
+			"moveKeep": "Να μείνουν ως έχουν",
+			"moveConfirm": "Μετακίνηση υποεργασιών"
 		},
 		"properties": {
 			"title": "Ιδιότητες",

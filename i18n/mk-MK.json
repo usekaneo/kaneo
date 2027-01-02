@@ -3608,7 +3608,13 @@
 			"searchError": "Неуспешно вчитување задачи",
 			"searchPlaceholder": "Пребарај задачи...",
 			"searchPrompt": "Внесете текст за пребарување задачи",
-			"parentIndicator": "Подзадача на {{title}}"
+			"parentIndicator": "Подзадача на {{title}}",
+			"nestedCount_one": "{{count}} подзадача",
+			"nestedCount_other": "{{count}} подзадачи",
+			"moveTitle": "Да се преместат и подзадачите?",
+			"moveDescription": "Овие подзадачи можат да се преместат во {{status}} заедно со нивната главна задача.",
+			"moveKeep": "Остави ги подзадачите",
+			"moveConfirm": "Премести ги подзадачите"
 		},
 		"properties": {
 			"title": "Својства",

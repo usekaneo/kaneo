@@ -4339,7 +4339,15 @@
 			"searchError": "Nie udało się załadować zadań",
 			"searchPlaceholder": "Szukaj zadań...",
 			"searchPrompt": "Wpisz tekst, aby wyszukać zadania",
-			"parentIndicator": "Podzadanie zadania {{title}}"
+			"parentIndicator": "Podzadanie zadania {{title}}",
+			"nestedCount_one": "{{count}} podzadanie",
+			"nestedCount_few": "{{count}} podzadania",
+			"nestedCount_many": "{{count}} podzadań",
+			"nestedCount_other": "{{count}} podzadania",
+			"moveTitle": "Przenieść też podzadania?",
+			"moveDescription": "Te podzadania można przenieść do {{status}} razem z zadaniem nadrzędnym.",
+			"moveKeep": "Zostaw podzadania",
+			"moveConfirm": "Przenieś podzadania"
 		},
 		"update": {
 			"error": "Nie udało się zaktualizować zadania"

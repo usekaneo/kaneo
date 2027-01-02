@@ -3554,7 +3554,12 @@
 			"searchError": "タスクを読み込めませんでした",
 			"searchPlaceholder": "タスクを検索...",
 			"searchPrompt": "入力してタスクを検索",
-			"parentIndicator": "{{title}} のサブタスク"
+			"parentIndicator": "{{title}} のサブタスク",
+			"nestedCount_other": "サブタスク {{count}} 件",
+			"moveTitle": "サブタスクも移動しますか？",
+			"moveDescription": "これらのサブタスクは、親タスクと一緒に {{status}} へ移動できます。",
+			"moveKeep": "サブタスクはそのまま",
+			"moveConfirm": "サブタスクを移動"
 		},
 		"properties": {
 			"title": "プロパティ",
