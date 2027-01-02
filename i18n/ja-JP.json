@@ -1187,7 +1187,13 @@
 			"archiveProjectDescription": "“{{name}}” — プロジェクト一覧から非表示になります。後で復元できます。",
 			"archiving": "アーカイブ中…",
 			"toastArchived": "プロジェクトをアーカイブしました",
-			"toastArchiveError": "プロジェクトをアーカイブできませんでした"
+			"toastArchiveError": "プロジェクトをアーカイブできませんでした",
+			"duplicateAction": "複製",
+			"duplicateDescription": "ボードの列とカスタムフィールドを新しいプロジェクトにコピーします。タスクと連携はコピーされません。",
+			"duplicateError": "プロジェクトを複製できませんでした",
+			"duplicateSuccess": "プロジェクトを複製しました",
+			"duplicateTitle": "プロジェクトを複製",
+			"duplicateSaveError": "プロジェクト設定を保存できなかったため、複製をキャンセルしました"
 		},
 		"projectIntegrations": {
 			"pageTitle": "連携",

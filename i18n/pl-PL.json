@@ -1814,7 +1814,13 @@
 			"archiveProjectDescription": "“{{name}}” — Zniknie z listy projektów. Możesz go później przywrócić.",
 			"archiving": "Archiwizowanie…",
 			"toastArchived": "Zarchiwizowano projekt",
-			"toastArchiveError": "Nie udało się zarchiwizować projektu"
+			"toastArchiveError": "Nie udało się zarchiwizować projektu",
+			"duplicateAction": "Duplikuj",
+			"duplicateDescription": "Skopiuj kolumny tablicy i pola niestandardowe do nowego projektu. Zadania i integracje nie są kopiowane.",
+			"duplicateError": "Nie udało się zduplikować projektu",
+			"duplicateSuccess": "Projekt zduplikowany",
+			"duplicateTitle": "Zduplikuj projekt",
+			"duplicateSaveError": "Nie udało się zapisać ustawień projektu, więc duplikowanie zostało anulowane"
 		},
 		"projectIntegrations": {
 			"discordSectionSubtitle": "Wysyłaj aktualizacje zadań projektu na kanał Discord za pomocą webhooka.",

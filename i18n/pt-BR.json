@@ -1205,7 +1205,13 @@
 			"archiveProjectDescription": "“{{name}}” — Ele sai da lista de projetos. Você pode restaurá-lo depois.",
 			"archiving": "Arquivando…",
 			"toastArchived": "Projeto arquivado",
-			"toastArchiveError": "Não foi possível arquivar o projeto"
+			"toastArchiveError": "Não foi possível arquivar o projeto",
+			"duplicateAction": "Duplicar",
+			"duplicateDescription": "Copie as colunas do quadro e os campos personalizados para um novo projeto. Tarefas e integrações não são copiadas.",
+			"duplicateError": "Não foi possível duplicar o projeto",
+			"duplicateSuccess": "Projeto duplicado",
+			"duplicateTitle": "Duplicar projeto",
+			"duplicateSaveError": "Não foi possível salvar as configurações do projeto, portanto a duplicação foi cancelada"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Integrações",

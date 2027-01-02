@@ -944,7 +944,13 @@
 			"archiveProjectDescription": "“{{name}}” — Proje listesinden kaybolur. Daha sonra geri yükleyebilirsiniz.",
 			"archiving": "Arşivleniyor…",
 			"toastArchived": "Proje arşivlendi",
-			"toastArchiveError": "Proje arşivlenemedi"
+			"toastArchiveError": "Proje arşivlenemedi",
+			"duplicateAction": "Kopyala",
+			"duplicateDescription": "Pano sütunlarını ve özel alanları yeni bir projeye kopyalayın. Görevler ve entegrasyonlar kopyalanmaz.",
+			"duplicateError": "Proje kopyalanamadı",
+			"duplicateSuccess": "Proje kopyalandı",
+			"duplicateTitle": "Projeyi kopyala",
+			"duplicateSaveError": "Proje ayarları kaydedilemediği için kopyalama iptal edildi"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Entegrasyonlar",

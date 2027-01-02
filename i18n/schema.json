@@ -7785,6 +7785,24 @@
 						"tasksTitle": {
 							"type": "string"
 						},
+						"duplicateTitle": {
+							"type": "string"
+						},
+						"duplicateDescription": {
+							"type": "string"
+						},
+						"duplicateAction": {
+							"type": "string"
+						},
+						"duplicateSuccess": {
+							"type": "string"
+						},
+						"duplicateError": {
+							"type": "string"
+						},
+						"duplicateSaveError": {
+							"type": "string"
+						},
 						"moveTargetLabel": {
 							"type": "string"
 						},
@@ -7844,6 +7862,12 @@
 						"toastMovedWithUnassigned",
 						"toastMoveError",
 						"tasksTitle",
+						"duplicateTitle",
+						"duplicateDescription",
+						"duplicateAction",
+						"duplicateSuccess",
+						"duplicateError",
+						"duplicateSaveError",
 						"moveTargetLabel",
 						"moveDialogTitle",
 						"moveDialogDescription",

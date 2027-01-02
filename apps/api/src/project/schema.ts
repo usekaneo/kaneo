@@ -18,6 +18,12 @@ export const createProjectBody = z.object({
   slug: z.string(),
 });
 
+export const duplicateProjectBody = z.object({
+  name: z.string().trim().min(1),
+  slug: z.string().trim().min(1).max(8),
+  icon: z.string(),
+});
+
 export const updateProjectBody = z.object({
   name: z.string(),
   icon: z.string(),

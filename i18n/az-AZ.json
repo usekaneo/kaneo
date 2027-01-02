@@ -1196,7 +1196,13 @@
 			"archiveProjectDescription": "“{{name}}” — Layihə siyahısından yox olur. Sonradan bərpa edə bilərsiniz.",
 			"archiving": "Arxivləşdirilir…",
 			"toastArchived": "Layihə arxivləşdirildi",
-			"toastArchiveError": "Layihə arxivləşdirilə bilmədi"
+			"toastArchiveError": "Layihə arxivləşdirilə bilmədi",
+			"duplicateAction": "Kopyala",
+			"duplicateDescription": "Lövhə sütunlarını və fərdi sahələri yeni layihəyə kopyalayın. Tapşırıqlar və inteqrasiya kopyalanmır.",
+			"duplicateError": "Layihəni kopyalamaq mümkün olmadı",
+			"duplicateSuccess": "Layihə kopyalandı",
+			"duplicateTitle": "Layihəni kopyala",
+			"duplicateSaveError": "Layihə parametrləri saxlanmadığı üçün kopyalama ləğv edildi"
 		},
 		"projectIntegrations": {
 			"pageTitle": "İnteqrasiyalar",

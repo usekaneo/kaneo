@@ -1196,7 +1196,13 @@
 			"archiveProjectDescription": "“{{name}}” — 项目将从列表中隐藏，你可以稍后恢复。",
 			"archiving": "正在归档…",
 			"toastArchived": "项目已归档",
-			"toastArchiveError": "无法归档项目"
+			"toastArchiveError": "无法归档项目",
+			"duplicateAction": "复制",
+			"duplicateDescription": "将看板列和自定义字段复制到新项目。不会复制任务和集成。",
+			"duplicateError": "无法复制项目",
+			"duplicateSuccess": "项目已复制",
+			"duplicateTitle": "复制项目",
+			"duplicateSaveError": "无法保存项目设置，因此已取消复制"
 		},
 		"projectIntegrations": {
 			"pageTitle": "集成",

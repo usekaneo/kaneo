@@ -2,6 +2,7 @@ import { useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import PageTitle from "@/components/page-title";
 import { AutosaveNote } from "@/components/settings/autosave-note";
+import { DuplicateProjectSection } from "@/components/settings/project-general/duplicate-project-section";
 import { ProjectDangerZone } from "@/components/settings/project-general/project-danger-zone";
 import { ProjectDetailsSection } from "@/components/settings/project-general/project-details-section";
 import { ProjectTasksSection } from "@/components/settings/project-general/project-tasks-section";
@@ -19,7 +20,8 @@ export function ProjectGeneralPage() {
   const projectId = rawProjectId ?? "";
   const { data: project } = useGetTasks(projectId);
   const isCurrentProject = project?.id === projectId;
-  const { canUpdateProjects, canDeleteProjects } = useWorkspacePermission();
+  const { canCreateProjects, canUpdateProjects, canDeleteProjects } =
+    useWorkspacePermission();
   const canEdit = isCurrentProject && canUpdateProjects();
   const { data: activeProjects } = useGetProjects({
     workspaceId: workspace?.id ?? "",
@@ -54,6 +56,13 @@ export function ProjectGeneralPage() {
           <ProjectTasksSection
             project={project}
             isCurrentProject={isCurrentProject}
+            flushPendingSave={flushPendingSave}
+          />
+        ) : null}
+        {project && isCurrentProject && workspace?.id && canCreateProjects() ? (
+          <DuplicateProjectSection
+            projectId={project.id}
+            projectName={project.name}
             flushPendingSave={flushPendingSave}
           />
         ) : null}

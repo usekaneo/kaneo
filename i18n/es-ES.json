@@ -827,7 +827,13 @@
 			"archiveProjectDescription": "Oculta {{name}} de la lista de proyectos. Sus tareas se conservan.",
 			"archiving": "Archivando…",
 			"toastArchived": "Proyecto archivado",
-			"toastArchiveError": "No se pudo archivar el proyecto"
+			"toastArchiveError": "No se pudo archivar el proyecto",
+			"duplicateAction": "Duplicar",
+			"duplicateDescription": "Copia las columnas del tablero y los campos personalizados en un nuevo proyecto. Las tareas y las integraciones no se copian.",
+			"duplicateError": "No se pudo duplicar el proyecto",
+			"duplicateSuccess": "Proyecto duplicado",
+			"duplicateTitle": "Duplicar proyecto",
+			"duplicateSaveError": "No se pudieron guardar los ajustes del proyecto, por lo que se canceló la duplicación"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Integraciones",

@@ -30,6 +30,7 @@ import { validateWorkspaceAccess } from "../utils/validate-workspace-access";
 import { workspaceAccess } from "../utils/workspace-access-middleware";
 import archiveProjectCtrl from "./controllers/archive-project";
 import createProjectCtrl from "./controllers/create-project";
+import duplicateProjectCtrl from "./controllers/duplicate-project";
 import deleteProjectCtrl from "./controllers/delete-project";
 import getProjectCtrl from "./controllers/get-project";
 import getProjectsCtrl from "./controllers/get-projects";
@@ -47,6 +48,7 @@ import {
 } from "./response";
 import {
   createProjectBody,
+  duplicateProjectBody,
   finalizeProjectBackgroundBody,
   listProjectsQuery,
   moveProjectBody,
@@ -156,6 +158,37 @@ const getProjectRoute = createRoute({
     200: jsonResponse("Project details", projectSchema),
     403: errorResponse("No access to the project, or missing read permission"),
     404: errorResponse("Project not found"),
+  },
+});
+
+const duplicateProjectRoute = createRoute({
+  method: "post",
+  operationId: "duplicateProject",
+  path: "/{id}/duplicate",
+  tags: ["Projects"],
+  summary: "Duplicate project configuration",
+  description:
+    "Create a project in the same workspace with the source board columns and custom field definitions. Tasks and integrations are not copied.",
+  middleware: [
+    workspaceAccess.fromProject(),
+    requireWorkspacePermission({ project: ["read", "create"] }),
+    requireEntitlement,
+  ] as const,
+  request: {
+    params: projectParam,
+    body: {
+      required: true,
+      content: { "application/json": { schema: duplicateProjectBody } },
+    },
+  },
+  responses: {
+    200: jsonResponse("The duplicated project", projectSchema),
+    400: errorResponse("Invalid or unchanged project name"),
+    401: errorResponse("Unauthorized"),
+    402: errorResponse("Workspace plan has expired"),
+    403: errorResponse("No access to the project or missing permissions"),
+    404: errorResponse("Project not found"),
+    409: errorResponse("Another project in the workspace uses this key"),
   },
 });
 
@@ -450,6 +483,17 @@ const project = apiRouter<BaseVariables & { workspaceId: string }>()
       name,
       icon,
       slug,
+      c.get("userId"),
+    );
+    return c.json(toPublicProject(newProject), 200);
+  })
+  .openapi(duplicateProjectRoute, async (c) => {
+    const { id } = c.req.valid("param");
+    const body = c.req.valid("json");
+    const newProject = await duplicateProjectCtrl(
+      id,
+      c.get("workspaceId"),
+      body,
       c.get("userId"),
     );
     return c.json(toPublicProject(newProject), 200);

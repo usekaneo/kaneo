@@ -25,6 +25,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import icons from "@/constants/project-icons";
+import { duplicateProject } from "@/fetchers/project/duplicate-project";
 import useCreateProject from "@/hooks/mutations/project/use-create-project";
 import { prefetchBoard } from "@/hooks/queries/task/prefetch-board";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
@@ -36,9 +37,18 @@ import { toast } from "@/lib/toast";
 type CreateProjectModalProps = {
   open: boolean;
   onClose: () => void;
+  duplicateOf?: {
+    projectId: string;
+    projectName: string;
+    flushPendingSave: () => Promise<boolean>;
+  };
 };
 
-function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
+function CreateProjectModal({
+  open,
+  onClose,
+  duplicateOf,
+}: CreateProjectModalProps) {
   const { t } = useTranslation();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -61,6 +71,23 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
     iconName.toLowerCase().includes(iconSearch.trim().toLowerCase()),
   );
   const navigate = useNavigate();
+  const isSameName =
+    name.trim().toLowerCase() === duplicateOf?.projectName.trim().toLowerCase();
+  const title = duplicateOf
+    ? t("settings:projectGeneral.duplicateTitle")
+    : t("common:modals.createProject.title");
+
+  const createOrDuplicate = async () => {
+    if (!duplicateOf) return mutateAsync();
+    if (!(await duplicateOf.flushPendingSave())) {
+      throw new Error(t("settings:projectGeneral.duplicateSaveError"));
+    }
+    return duplicateProject(duplicateOf.projectId, {
+      name: name.trim(),
+      slug,
+      icon: selectedIcon,
+    });
+  };
 
   const handleClose = () => {
     setName("");
@@ -73,11 +100,11 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || isSameName || isSubmitting) return;
 
     setIsSubmitting(true);
     try {
-      const { id } = await mutateAsync();
+      const { id } = await createOrDuplicate();
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["projects"] }),
         prefetchBoard(queryClient, id),
@@ -91,13 +118,20 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
         },
       });
 
-      toast.success("Project created successfully", { icon: SquarePlusIcon });
+      toast.success(
+        duplicateOf
+          ? t("settings:projectGeneral.duplicateSuccess")
+          : t("common:modals.createProject.successToast"),
+        { icon: SquarePlusIcon },
+      );
       handleClose();
     } catch (error) {
       toast.error(
         error instanceof Error
           ? error.message
-          : t("common:modals.createProject.errorToast"),
+          : duplicateOf
+            ? t("settings:projectGeneral.duplicateError")
+            : t("common:modals.createProject.errorToast"),
       );
     } finally {
       setIsSubmitting(false);
@@ -114,9 +148,7 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="max-w-md" showCloseButton={false}>
         <DialogHeader className="px-3 pt-4 pb-1 gap-1.5">
-          <DialogTitle className="sr-only">
-            {t("common:modals.createProject.title")}
-          </DialogTitle>
+          <DialogTitle className="sr-only">{title}</DialogTitle>
           <Breadcrumb>
             <BreadcrumbList className="gap-1 text-xs">
               <BreadcrumbItem className="text-muted-foreground font-medium tracking-wide">
@@ -125,12 +157,16 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
               </BreadcrumbItem>
               <BreadcrumbSeparator className="[&>svg]:size-3.5" />
               <BreadcrumbItem className="text-foreground font-medium">
-                {t("common:modals.createProject.breadcrumbNew")}
+                {duplicateOf
+                  ? title
+                  : t("common:modals.createProject.breadcrumbNew")}
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
           <DialogDescription className="sr-only">
-            {t("common:modals.createProject.description")}
+            {duplicateOf
+              ? t("settings:projectGeneral.duplicateDescription")
+              : t("common:modals.createProject.description")}
           </DialogDescription>
         </DialogHeader>
 
@@ -228,7 +264,7 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
                 })}
               </div>
             </div>
-            {canImport && (
+            {canImport && !duplicateOf && (
               <p className="text-muted-foreground text-xs">
                 {t("settings:workspaceImport.entry.createProjectPrompt")}{" "}
                 <Link
@@ -254,12 +290,14 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
             </Button>
             <Button
               type="submit"
-              disabled={!name.trim() || !slug.trim()}
+              disabled={!name.trim() || !slug.trim() || isSameName}
               loading={isSubmitting}
               size="sm"
               className="bg-primary hover:bg-primary/90  disabled:opacity-50"
             >
-              {t("common:modals.createProject.createButton")}
+              {duplicateOf
+                ? t("settings:projectGeneral.duplicateAction")
+                : t("common:modals.createProject.createButton")}
             </Button>
           </DialogFooter>
         </form>

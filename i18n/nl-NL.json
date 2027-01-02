@@ -822,7 +822,13 @@
 			"archiveProjectDescription": "“{{name}}” — Het verdwijnt uit de projectenlijst. Je kunt het later herstellen.",
 			"archiving": "Archiveren…",
 			"toastArchived": "Project gearchiveerd",
-			"toastArchiveError": "Project archiveren is mislukt"
+			"toastArchiveError": "Project archiveren is mislukt",
+			"duplicateAction": "Dupliceren",
+			"duplicateDescription": "Kopieer bordkolommen en aangepaste velden naar een nieuw project. Taken en integraties worden niet gekopieerd.",
+			"duplicateError": "Project dupliceren is mislukt",
+			"duplicateSuccess": "Project gedupliceerd",
+			"duplicateTitle": "Project dupliceren",
+			"duplicateSaveError": "Projectinstellingen konden niet worden opgeslagen, dus dupliceren is geannuleerd"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Integraties",

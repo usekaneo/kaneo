@@ -16,6 +16,8 @@ export type NewProject = {
   icon: string;
   slug: string;
   userId: string;
+  seedDefaultColumns?: boolean;
+  projectOrderingLocked?: boolean;
 };
 
 export type ProjectPlacement = {
@@ -45,13 +47,23 @@ async function seedDefaultColumns(tx: Transaction, projectId: string) {
 
 export async function insertProject(
   tx: Transaction,
-  { workspaceId, name, icon, slug, userId }: NewProject,
+  {
+    workspaceId,
+    name,
+    icon,
+    slug,
+    userId,
+    seedDefaultColumns: shouldSeedDefaultColumns = true,
+    projectOrderingLocked = false,
+  }: NewProject,
 ) {
   // Serialize ordering writes per workspace: without this, two concurrent
   // creates can read the same max(position) and land on the same slot, and a
   // create can interleave with a reorder's renumber. `reorderProjects` takes
   // the same lock with the same key.
-  await lockProjectOrdering(tx, workspaceId);
+  if (!projectOrderingLocked) {
+    await lockProjectOrdering(tx, workspaceId);
+  }
   await assertProjectKeyAvailable(tx, workspaceId, slug);
 
   // New projects go to the bottom of the workspace's ordering.
@@ -63,7 +75,9 @@ export async function insertProject(
     .returning();
 
   if (createdProject) {
-    await seedDefaultColumns(tx, createdProject.id);
+    if (shouldSeedDefaultColumns) {
+      await seedDefaultColumns(tx, createdProject.id);
+    }
     await grantProjectToRestrictedMember(tx, {
       workspaceId,
       userId,

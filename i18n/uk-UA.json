@@ -960,7 +960,13 @@
 			"archiveProjectDescription": "“{{name}}” — Він зникне зі списку проєктів. Пізніше його можна відновити.",
 			"archiving": "Архівування…",
 			"toastArchived": "Проєкт архівовано",
-			"toastArchiveError": "Не вдалося архівувати проєкт"
+			"toastArchiveError": "Не вдалося архівувати проєкт",
+			"duplicateAction": "Дублювати",
+			"duplicateDescription": "Скопіювати стовпці дошки та власні поля в новий проєкт. Завдання й інтеграції не копіюються.",
+			"duplicateError": "Не вдалося дублювати проєкт",
+			"duplicateSuccess": "Проєкт дубльовано",
+			"duplicateTitle": "Дублювати проєкт",
+			"duplicateSaveError": "Не вдалося зберегти налаштування проєкту, тому дублювання скасовано"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Інтеграції",

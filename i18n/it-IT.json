@@ -1205,7 +1205,13 @@
 			"archiveProjectDescription": "“{{name}}” — Scompare dall'elenco dei progetti. Potrai ripristinarlo in seguito.",
 			"archiving": "Archiviazione…",
 			"toastArchived": "Progetto archiviato",
-			"toastArchiveError": "Impossibile archiviare il progetto"
+			"toastArchiveError": "Impossibile archiviare il progetto",
+			"duplicateAction": "Duplica",
+			"duplicateDescription": "Copia le colonne della bacheca e i campi personalizzati in un nuovo progetto. Attività e integrazioni non vengono copiate.",
+			"duplicateError": "Impossibile duplicare il progetto",
+			"duplicateSuccess": "Progetto duplicato",
+			"duplicateTitle": "Duplica progetto",
+			"duplicateSaveError": "Impossibile salvare le impostazioni del progetto, quindi la duplicazione è stata annullata"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Integrazioni",

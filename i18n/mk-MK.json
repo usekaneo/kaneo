@@ -944,7 +944,13 @@
 			"archiveProjectDescription": "“{{name}}” — Ќе исчезне од листата на проекти. Можеш да го вратиш подоцна.",
 			"archiving": "Архивирање…",
 			"toastArchived": "Проектот е архивиран",
-			"toastArchiveError": "Проектот не можеше да се архивира"
+			"toastArchiveError": "Проектот не можеше да се архивира",
+			"duplicateAction": "Дуплирај",
+			"duplicateDescription": "Копирај ги колоните од таблата и сопствените полиња во нов проект. Задачите и интеграциите не се копираат.",
+			"duplicateError": "Проектот не можеше да се дуплира",
+			"duplicateSuccess": "Проектот е дуплиран",
+			"duplicateTitle": "Дуплирај проект",
+			"duplicateSaveError": "Поставките на проектот не можеше да се зачуваат, па дуплирањето беше откажано"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Интеграции",

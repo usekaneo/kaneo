@@ -1186,7 +1186,13 @@
 			"archiveProjectDescription": "“{{name}}” — 專案會從清單中隱藏，你可以稍後還原。",
 			"archiving": "正在封存…",
 			"toastArchived": "專案已封存",
-			"toastArchiveError": "無法封存專案"
+			"toastArchiveError": "無法封存專案",
+			"duplicateAction": "複製",
+			"duplicateDescription": "將看板欄位和自訂欄位複製到新專案。不會複製任務和整合。",
+			"duplicateError": "無法複製專案",
+			"duplicateSuccess": "專案已複製",
+			"duplicateTitle": "複製專案",
+			"duplicateSaveError": "無法儲存專案設定，因此已取消複製"
 		},
 		"projectIntegrations": {
 			"pageTitle": "整合",

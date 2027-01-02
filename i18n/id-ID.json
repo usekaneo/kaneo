@@ -936,7 +936,13 @@
 			"archiveProjectDescription": "“{{name}}” — Proyek akan hilang dari daftar proyek. Anda bisa memulihkannya nanti.",
 			"archiving": "Mengarsipkan…",
 			"toastArchived": "Proyek diarsipkan",
-			"toastArchiveError": "Gagal mengarsipkan proyek"
+			"toastArchiveError": "Gagal mengarsipkan proyek",
+			"duplicateAction": "Duplikasikan",
+			"duplicateDescription": "Salin kolom papan dan bidang khusus ke proyek baru. Tugas dan integrasi tidak disalin.",
+			"duplicateError": "Gagal menduplikasikan proyek",
+			"duplicateSuccess": "Proyek berhasil diduplikasikan",
+			"duplicateTitle": "Duplikasikan proyek",
+			"duplicateSaveError": "Pengaturan proyek tidak dapat disimpan, sehingga duplikasi dibatalkan"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Integrasi",

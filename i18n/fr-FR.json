@@ -952,7 +952,13 @@
 			"archiveProjectDescription": "“{{name}}” — Il disparaît de la liste des projets. Vous pourrez le restaurer plus tard.",
 			"archiving": "Archivage…",
 			"toastArchived": "Projet archivé",
-			"toastArchiveError": "Impossible d’archiver le projet"
+			"toastArchiveError": "Impossible d’archiver le projet",
+			"duplicateAction": "Dupliquer",
+			"duplicateDescription": "Copiez les colonnes du tableau et les champs personnalisés dans un nouveau projet. Les tâches et les intégrations ne sont pas copiées.",
+			"duplicateError": "Impossible de dupliquer le projet",
+			"duplicateSuccess": "Projet dupliqué",
+			"duplicateTitle": "Dupliquer le projet",
+			"duplicateSaveError": "Les paramètres du projet n’ont pas pu être enregistrés, donc la duplication a été annulée"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Intégrations",

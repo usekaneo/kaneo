@@ -960,7 +960,13 @@
 			"archiveProjectDescription": "“{{name}}” — Он исчезнет из списка проектов. Позже его можно будет восстановить.",
 			"archiving": "Архивация…",
 			"toastArchived": "Проект архивирован",
-			"toastArchiveError": "Не удалось архивировать проект"
+			"toastArchiveError": "Не удалось архивировать проект",
+			"duplicateAction": "Дублировать",
+			"duplicateDescription": "Скопировать столбцы доски и пользовательские поля в новый проект. Задачи и интеграции не копируются.",
+			"duplicateError": "Не удалось дублировать проект",
+			"duplicateSuccess": "Проект дублирован",
+			"duplicateTitle": "Дублировать проект",
+			"duplicateSaveError": "Не удалось сохранить настройки проекта, поэтому дублирование отменено"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Интеграции",
